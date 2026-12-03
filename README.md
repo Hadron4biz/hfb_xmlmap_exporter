@@ -51,7 +51,6 @@ Warstwa odpowiedzialna za definicję struktury danych i mapowanie:
 **Modele bazowe:**
 - `xml_template`
 - `xml_export_template`
-- `xml_import_template`
 - `xml_validation_log`
 - `xml_xsd_import_wizard`
 
@@ -98,7 +97,7 @@ Modele wykorzystujące warstwę komunikacyjną:
 
 Provider **KSeF** prezentuje pełne możliwości architektury XET:
 
-- generowanie faktur FA(3 na podstawie oficjalnych XSD),
+- generowanie faktur FA(3) na podstawie oficjalnych XSD,
 - import faktur przychodzących do `account.move`,
 - obsługa sesji i komunikacji z KSeF,
 - przetwarzanie oraz wizualizacja UPO,
@@ -124,24 +123,26 @@ Moduł udostępnia kompletne UI do:
 
 ## ⚙️ Wymagania
 
-- 🧩 Odoo 18+
-- 🐍 Python 3.x
+- 🧩 Odoo 19
+- 🐍 Python w wersji wymaganej przez Odoo 19 oraz biblioteki z `requirements.txt`
 - 🗄️ PostgreSQL
 
 **Opcjonalnie (zależnie od providera):**
-- ☕ Java (wybrane operacje kryptograficzne KSeF),
-- 🔐 certyfikaty testowe lub kwalifikowane.
+- ☕ Java 17 – tylko dla backendu **Java Client** (patrz [JAVA-CLIENT.md](JAVA-CLIENT.md)),
+- 🔐 certyfikaty KSeF (.p12) z aplikacji Ministerstwa Finansów lub token.
 
 ---
 
 ## 📦 Instalacja
 
-1. Umieść moduł w katalogu `addons` Odoo.
+1. Umieść moduł w katalogu `addons` Odoo i zainstaluj zależności: `pip install -r requirements.txt`.
 2. Zaktualizuj listę aplikacji.
 3. Zainstaluj **eXtensible Exchange Template – Base Provider**.
-4. Skonfiguruj providery i szablony z poziomu interfejsu.
+4. Zaimportuj szablon z `templates/` (**XET Provider → Kreatory → Import szablonu XET JSON**) i skonfiguruj
+   providera: wskaż ten szablon jako **Szablon eksportu faktur** (rekord providera) oraz **Szablon importu
+   faktur** (konfiguracja KSeF / LocalDir). Szablon eksportu trafia na nowe faktury sprzedaży automatycznie.
 
-Zapoznaj się z treścią pliku USER_GUIDE_🍀.md
+Pełna instrukcja: [USER_GUIDE.md](USER_GUIDE.md).
 
 ---
 
@@ -157,13 +158,32 @@ Zapoznaj się z treścią pliku USER_GUIDE_🍀.md
 
 ## 📚 Dokumentacja
 
-Szczegółowa dokumentacja techniczna (PL) zostanie udostępniona w nowej strukturze `/docs` i obejmie m.in.:
+**Użytkowanie i wdrożenie**
+- [USER_GUIDE.md](USER_GUIDE.md) – instrukcja instalacji, konfiguracji i pracy z modułem,
+- [INSTALLATION.md](INSTALLATION.md) – skrypt weryfikacji środowiska,
+- [JAVA-CLIENT.md](JAVA-CLIENT.md) – kompilacja i konfiguracja klienta Java,
+- [docs/przygotowanie-certyfikatow.md](docs/przygotowanie-certyfikatow.md) – certyfikaty KSeF (.p12),
+- [tests/README.md](tests/README.md) – testy automatyczne, GitLab CI i runner,
+- [docs/szablony-xet.md](docs/szablony-xet.md) – konwencja nazw szablonów XET,
+- [docs/pola_podatkow.md](docs/pola_podatkow.md) – podatki KSeF (nazwy z `TStawkaPodatku`) i węzły podsumowania VAT w szablonie.
 
-- specyfikację formatu XET,
-- silnik renderowania XML,
-- silnik importu XML,
-- tworzenie własnych providerów,
-- integrację z KSeF.
+**Architektura i bezpieczeństwo**
+- [ARCHITECTURE.md](ARCHITECTURE.md) – warstwy modułu i przepływ komunikacji,
+- [security/SECURITY.md](security/SECURITY.md) – grupy, prawa dostępu, dane wrażliwe,
+- [reports/README_KSEF_REPORTS.md](reports/README_KSEF_REPORTS.md) – raport PDF faktury FA(3),
+- [wizard/README.md](wizard/README.md) – kreator nazwy szablonu.
+
+**Dla zespołów wdrożeniowych**
+- [docs/about.md](docs/about.md) – XET z perspektywy biznesowej,
+- [docs/xet-dla-wdrozeniowcow.md](docs/xet-dla-wdrozeniowcow.md) – podsumowanie dla zespołów wdrożeniowych,
+- [docs/onboarding_konsultant.md](docs/onboarding_konsultant.md) – wprowadzenie dla konsultanta,
+- [docs/onboarding-FAQ.md](docs/onboarding-FAQ.md) – najczęstsze pytania,
+- [docs/business-role.md](docs/business-role.md) – role w projektach XET.
+
+**Projekt**
+- [docs/changelog.md](docs/changelog.md) – historia zmian,
+- [CONTRIBUTING.md](CONTRIBUTING.md) – zasady współpracy,
+- [AUTHOR.md](AUTHOR.md) – od autora.
 
 ---
 
