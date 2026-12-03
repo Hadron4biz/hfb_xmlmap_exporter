@@ -87,9 +87,25 @@ class TestUpoIPodglad(KsefTestCommon):
 		self.env["res.lang"]._activate_lang("pl_PL")
 		raport = self.env.ref("hfb_xmlmap_exporter.action_report_ksef_invoice").sudo()
 		raport.with_context(lang="pl_PL").name = "KSeF-1234563218-20261202-0000000000-00.pdf"
+		raport.with_context(lang="pl_PL").print_report_name = "Faktura KSeF-XML"  # wartość do 2.8 (#14)
 		self.assertNotEqual(raport.with_context(lang="pl_PL").name, "Faktura XML-KSeF")
 
 		self.env["account.move"]._ksef_przywroc_nazwe_raportu()
 
 		self.assertEqual(raport.with_context(lang="pl_PL").name, "Faktura XML-KSeF")
 		self.assertEqual(raport.with_context(lang="en_US").name, "Faktura XML-KSeF")
+		for jezyk in ("pl_PL", "en_US"):
+			self.assertEqual(raport.with_context(lang=jezyk).print_report_name,
+				"'KSeF-%s' % (object.ksef_number or object.name)")
+
+	def test_nazwa_pliku_przy_drukowaniu_z_menu(self):
+		"""Menu Drukuj -> „Faktura XML-KSeF”: Odoo oblicza print_report_name jako wyrażenie Python
+		(web/controllers/report.py: safe_eval(print_report_name, {'object': ..., 'time': time}))."""
+		from odoo.tools.safe_eval import safe_eval, time  # jak kontroler Odoo (moduł time opakowany)
+		raport = self.env.ref("hfb_xmlmap_exporter.action_report_ksef_invoice")
+		faktura, _log = self._wyslana()
+		try:
+			nazwa = safe_eval(raport.print_report_name, {"object": faktura, "time": time})
+		except Exception as e:  # noqa: BLE001 - kontroler Odoo łapie każdy wyjątek i zwraca błąd raportu
+			self.fail(f"print_report_name „{raport.print_report_name}” nie jest poprawnym wyrażeniem: {e!r}")
+		self.assertEqual(nazwa, f"KSeF-{faktura.ksef_number}")
