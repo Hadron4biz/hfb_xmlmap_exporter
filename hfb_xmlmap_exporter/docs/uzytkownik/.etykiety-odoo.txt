@@ -1,0 +1,25 @@
+Zatwierdź
+Zaksięgowano
+Księgowość
+Klienci
+Faktury
+Pozycje faktury
+Nr KSeF
+Data przesłania
+⋮
+Potwierdź
+Przywróć do wersji roboczej
+Nota Kredytowa
+Odwrócone
+VAT
+KOR
+KOR_ZAL
+KOR_ROZ
+ZAL
+ROZ
+Dostawcy
+Faktury zakupu
+Wersja robocza
+Odnośnik
+Odnośnik rachunku
+Rodzaj faktury

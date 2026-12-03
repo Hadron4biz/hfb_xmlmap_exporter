@@ -1,0 +1,30 @@
+# Środowisko testów hfb_xmlmap_exporter. Wersja Odoo i ścieżka modułu z testy.sh (zmienne).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+      POSTGRES_DB: postgres
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo"]
+      interval: 2s
+      retries: 30
+
+  odoo:
+    build:
+      context: .
+      args:
+        ODOO_VERSION: ${ODOO_VERSION:-20}
+    image: hfb-ksef-test:${ODOO_VERSION:-20}
+    depends_on:
+      db:
+        condition: service_healthy
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      HOME: /tmp
+      HFB_KSEF_ZAPISZ_WZORCE: ${HFB_KSEF_ZAPISZ_WZORCE:-0}
+    volumes:
+      - ${MODUL_DIR}:/mnt/extra-addons/hfb_xmlmap_exporter

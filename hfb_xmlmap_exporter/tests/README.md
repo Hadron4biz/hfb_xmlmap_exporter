@@ -1,0 +1,450 @@
+# Testy automatyczne hfb_xmlmap_exporter
+
+Testy sprawdzają, że moduł instaluje się poprawnie, generuje XML faktur zgodny ze schemą KSeF FA(3)
+i z zatwierdzonymi wzorcami, poprawnie importuje faktury zakupowe i stosuje ustawienia providera.
+Działają bez połączenia z KSeF i bez dostępu do instancji klientów – w jednorazowym Odoo
+z bazą w pamięci, lokalnie (Docker) i w GitLab CI przy każdym pushu.
+
+Spis treści
+
+1. [Szybki start](#1-szybki-start)
+2. [Co jest testowane](#2-co-jest-testowane)
+3. [Uruchamianie lokalne](#3-uruchamianie-lokalne)
+4. [Jak czytać wynik](#4-jak-czytać-wynik)
+5. [Pisanie testów](#5-pisanie-testów)
+6. [Wzorce XML](#6-wzorce-xml)
+7. [Pokrycie kodu](#7-pokrycie-kodu)
+8. [GitLab CI](#8-gitlab-ci)
+9. [Runner GitLaba](#9-runner-gitlaba)
+10. [Rozwiązywanie problemów](#10-rozwiązywanie-problemów)
+11. [Inne wersje Odoo](#11-inne-wersje-odoo)
+
+---
+
+## 1. Szybki start
+
+Wymagany Docker z `docker compose`, a użytkownik w grupie `docker` (patrz
+[Rozwiązywanie problemów](#10-rozwiązywanie-problemów), jeśli pojawia się „permission denied”).
+
+```bash
+cd tests/docker
+./testy.sh 20                 # wszystkie testy modułu na Odoo 20 (~2 min, pierwszy raz dłużej)
+```
+
+Na końcu skrypt pokazuje podsumowanie, np. `0 failed, 0 error(s) of 53 tests`, i kończy się kodem
+0 (sukces) albo różnym od zera (błąd).
+
+**Raport:** `tests/docker/wyniki/raport-20.html` – otwórz w przeglądarce (jeden plik: wyniki, czasy,
+znane błędy, a po `POKRYCIE=1` także pokrycie kodu). Pełny log: `tests/docker/wyniki/odoo20-<data>.log`.
+
+> **Logi i raporty testów nigdy nie trafiają do gita ani do GitLaba.** `tests/docker/wyniki/`
+> jest w `.gitignore`; CI wysyła do GitLaba wyłącznie wynik, procent pokrycia i listę testów
+> ([rozdział 8](#8-gitlab-ci)). Nie dodawaj plików z `wyniki/` do commitów ani do zgłoszeń
+> w GitLabie.
+
+**Zasada zespołu:** przed każdą zmianą kodu, która nie powinna zmieniać działania (refaktoring,
+porządki), najpierw uruchom testy – a jeśli zmieniany fragment nie ma testu, najpierw go dopisz
+(utrwal obecne zachowanie, np. wzorcem XML). W opisie commita podaj, które testy przeszły.
+
+---
+
+## 2. Co jest testowane
+
+Testy są podzielone na grupy (tagi Odoo). Każdą grupę można uruchomić osobno.
+
+| Grupa (tag) | Katalog | Co sprawdza |
+|---|---|---|
+| `hfb_ksef_konfiguracja` | `konfiguracja/` | stan po instalacji (zadania cykliczne), import szablonu z `templates/`, zgodność XML ze schemą, szablon eksportu z konfiguracji providera |
+| `hfb_ksef_uzytkowe` | `uzytkowe/` | scenariusze użytkownika: faktura VAT (wzorce XML, numeracja pozycji), korekta KSeF, zaliczka ZAL i faktura końcowa ROZ, import faktur zakupowych (VAT, ZAL+ROZ, KOR, duplikaty) |
+| `hfb_ksef_logika` | `logika/` | funkcje bez interfejsu: termin dosłania faktury offline, rodzaj korekty (KOR / KOR_ZAL / KOR_ROZ) |
+
+Wszystkie testy mają też wspólny tag `hfb_ksef`.
+
+| Plik | Testy |
+|---|---|
+| `konfiguracja/test_instalacja.py` | zadania cykliczne po instalacji |
+| `konfiguracja/test_szablony.py` | import szablonu, FA(3), XSD, `P_7`, `P_12` |
+| `konfiguracja/test_provider.py` | szablon eksportu providera: nowa faktura, formularz „Nowa”, nota, zakup, inna firma |
+| `konfiguracja/test_podatki_ksef.py` | podatki o nazwach z `TStawkaPodatku`: przemianowanie podatków l10n_pl, utworzenie brakujących, drugie uruchomienie bez zmian, faktura `zw` w XML, przycisk w konfiguracji (#9) |
+| `uzytkowe/test_wzorce_xml.py` | XML VAT = wzorzec, numeracja pozycji, faktura do własnej firmy zablokowana |
+| `uzytkowe/test_korekta.py` | Korekta KSeF (warunki, szablon, XML = wzorzec), Duplikuj |
+| `uzytkowe/test_zaliczki.py` | ZAL 30% i ROZ z zamówienia (XSD, wzorce), import ZAL+ROZ |
+| `uzytkowe/test_zakupy_import.py` | import VAT i KOR, brak duplikatu, własna faktura odrzucona, status „Zaimportowany” |
+| `uzytkowe/test_upo_i_podglad.py` | UPO po wysyłce (nazwa z numerem KSeF, typ XML, pobranie także starych `UPO_False.xml`), przycisk „Faktura KSeF” bez roli Administrator |
+| `uzytkowe/test_import_wiele_firm.py` | kilka firm w bazie: import LocalDir do firmy nabywcy (NIP w `Podmiot2`; nabywca z UE: `KodUE` + `NrVatUE`), nabywca spoza Odoo odrzucony, import ręczny do niewłaściwej firmy odrzucony (#10) |
+| `logika/test_terminy.py` | termin offline (dni robocze, weekend, święta) |
+| `logika/test_rodzaj_korekty.py` | mapowanie rodzaju faktury na rodzaj korekty |
+| `logika/test_formatowanie_xsd.py` | formatowanie wartości według typu bazowego XSD: `xsd:dateTime` z datą, `xsd:time`, `xsd:decimal` bez obcinania zer (#13) |
+
+Czego testy (jeszcze) **nie** obejmują: komunikacji z API KSeF (wysyłka, status, UPO, sesje,
+certyfikaty), eksportu do katalogu LocalDir, wydruków PDF. Zobacz raport pokrycia
+([rozdział 7](#7-pokrycie-kodu)).
+
+---
+
+## 3. Uruchamianie lokalne
+
+`tests/docker/testy.sh` buduje obraz `hfb-ksef-test:<wersja>` (oficjalny `odoo:<wersja>` +
+zależności modułu), uruchamia Postgresa w pamięci, instaluje moduł z `l10n_pl` (polski plan kont
+i podatki, jak u klientów), wykonuje testy i sprząta kontenery.
+
+```bash
+./testy.sh [wersja] [tagi]
+```
+
+| Polecenie | Działanie |
+|---|---|
+| `./testy.sh 20` | wszystkie testy (`hfb_ksef`) |
+| `./testy.sh 20 hfb_ksef_konfiguracja` | jedna grupa |
+| `./testy.sh 20 /hfb_xmlmap_exporter:TestKorekta` | jedna klasa testów |
+| `./testy.sh 20 /hfb_xmlmap_exporter:TestKorekta.test_korekta_bez_providera_dostaje_szablon_faktury` | jeden test |
+| `HFB_KSEF_ZAPISZ_WZORCE=1 ./testy.sh 20 hfb_ksef_uzytkowe` | zapis / odświeżenie wzorców XML ([rozdział 6](#6-wzorce-xml)) |
+| `POKRYCIE=1 ./testy.sh 20` | testy + raport pokrycia ([rozdział 7](#7-pokrycie-kodu)) |
+| `MODUL_DIR=/inna/ścieżka ./testy.sh 18` | moduł z innego katalogu (np. gałąź 18.0) |
+| `MODULY=hfb_xmlmap_exporter,l10n_pl,sale ./testy.sh 20` | dodatkowe moduły do instalacji |
+
+Wersja Odoo musi odpowiadać gałęzi modułu (gałąź 20.0 → `20`).
+
+Wyniki trafiają do `tests/docker/wyniki/` (katalog ignorowany przez git):
+
+| Plik | Zawartość |
+|---|---|
+| `raport-<wersja>.html` | raport ostatniego uruchomienia w jednym pliku ([rozdział 4](#4-jak-czytać-wynik)) |
+| `odoo<wersja>-<data>.log` | pełny log każdego uruchomienia |
+| `junit-<wersja>.xml` | wyniki w formacie JUnit |
+| `pokrycie-<wersja>/`, `.txt`, `.xml`, `.json` | raporty pokrycia (tylko z `POKRYCIE=1`) |
+
+---
+
+## 4. Jak czytać wynik
+
+### Raport HTML
+
+`tests/docker/wyniki/raport-<wersja>.html` – tworzony **tylko lokalnie** przez `testy.sh`
+(nie w CI, nie trafia do GitLaba). Jeden plik bez zależności, otwiera się w każdej przeglądarce.
+Zawiera:
+
+- status (wszystkie testy przeszły / nie przeszły) i kafelki: liczba testów, zaliczone,
+  niepowodzenia, znane błędy, czas, pokrycie,
+- listę testów: najpierw niepowodzenia, potem znane błędy, potem zaliczone; przy każdym grupa,
+  klasa, czas, a po rozwinięciu „szczegóły” – traceback albo opis znanego błędu,
+- tabelę pokrycia plików od najsłabiej pokrytych, z paskiem i numerami linii bez testu (po rozwinięciu).
+
+### Log
+
+Podsumowanie na końcu logu:
+
+```
+0 failed, 0 error(s) of 53 tests when loading database 'test_hfb'
+```
+
+| W logu | Znaczenie |
+|---|---|
+| `FAIL: TestKlasa.test_metoda` + traceback | test nie przeszedł – działanie niezgodne z oczekiwanym |
+| `ERROR: TestKlasa.test_metoda` + traceback | wyjątek w teście (np. błąd w kodzie, brak uprawnień) |
+| `skipped TestKlasa.test_metoda : ZNANY BŁĄD: …` | test opisuje znany, niepoprawiony błąd modułu (`@znany_blad`) – pominięty, nie psuje wyniku |
+| `FAIL: … Znany błąd naprawiony - usuń @znany_blad` | błąd z `@znany_blad` został poprawiony – usuń dekorator, test staje się zwykłym testem |
+| `Brak pliku wzorca …` (skip) | brak wzorca XML – zapisz go ([rozdział 6](#6-wzorce-xml)) |
+| brak linii podsumowania | moduł się nie zainstalował – szukaj pierwszego `ERROR` / `Traceback` w logu |
+
+Logi `ERROR … Nie udało się wygenerować podglądu PDF KSeF` w trakcie testów są oczekiwane
+(w środowisku testowym nie ma providera z adresem QR) i nie wpływają na wynik.
+
+---
+
+## 5. Pisanie testów
+
+### Gdzie dodać test
+
+1. Wybierz grupę: `konfiguracja/`, `uzytkowe/` albo `logika/` (albo nowy katalog dla nowej grupy).
+2. Plik musi się nazywać `test_*.py`.
+3. **Dopisz import w `tests/__init__.py`** – Odoo nie przeszukuje podkatalogów samo. Bez tego test
+   nie zostanie uruchomiony (liczba testów w podsumowaniu się nie zmieni).
+4. Dla nowego katalogu dodaj `__init__.py` z importami jego modułów.
+
+### Szablon testu
+
+```python
+from odoo.tests import tagged
+
+from ..common import KsefTestCommon
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_uzytkowe")
+class TestCosTam(KsefTestCommon):
+
+	def test_faktura_ma_poprawny_xml(self):
+		faktura = self.hfb_faktura([(2, 100.0)])          # zatwierdzona faktura VAT
+		self.assertEqual(self.hfb_bledy_xsd(faktura), [])  # zgodna ze schemą
+		self.assertXmlZgodnyZeWzorcem("vat_dwie_sztuki", self.hfb_xml(faktura))
+```
+
+Tagi: zawsze `post_install`, `-at_install`, `hfb_ksef` i tag grupy.
+
+### Środowisko testu (`common.py`, klasa `KsefTestCommon`)
+
+Klasa bazuje na `AccountTestInvoicingCommon` z polskim planem kont (`country_code = "PL"`).
+Przygotowuje raz na klasę:
+
+| Atrybut | Zawartość |
+|---|---|
+| `self.env.company` | „Firma Testowa Sp. z o.o.”, NIP PL1234563218, Warszawa |
+| `self.klient` | „Klient Testowy Sp. z o.o.”, NIP PL2222222222 |
+| `self.produkt` | „Usługa testowa” (usługa, fakturowanie wg zamówienia) |
+| `self.vat23` | podatek sprzedaży 23% z `l10n_pl` |
+| `self.szablony` | szablony z `templates/` zaimportowane kreatorem: klucze `VAT`, `KOR`, `ZAL`, `ROZ` |
+
+Użytkownik testów ma uprawnienia księgowe (z klasy bazowej), sprzedawcy i czytelnika logów komunikacji – jak fakturzystka.
+
+| Metoda | Działanie |
+|---|---|
+| `hfb_faktura(pozycje, rodzaj="VAT", zatwierdz=True, data="2026-11-02")` | faktura sprzedaży; `pozycje` = lista `(ilość, cena)` |
+| `hfb_xml(faktura)` | XML wygenerowany szablonem faktury (bajty) |
+| `hfb_bledy_xsd(faktura)` | lista błędów walidacji XSD (pusta = zgodny) |
+| `hfb_nadaj_numer_ksef(faktura, sufiks="00")` | udawany numer KSeF (z numeru faktury – powtarzalny) |
+| `assertXmlZgodnyZeWzorcem(nazwa, xml)` | porównanie z `data/wzorce/<nazwa>.xml` |
+| `hfb_provider_importu()` | provider LocalDir z szablonem importu |
+| `hfb_provider_eksportu(szablon=None)` | provider z **Szablonem eksportu faktur** |
+| `hfb_jako_nabywca()` | firma testowa przyjmuje NIP klienta – do importu własnego eksportu jako zakupu |
+| `hfb_importuj(xml, provider, nazwa)` | import pliku XML jako faktury zakupowej |
+
+### Zasady
+
+- **Bez sieci i bez KSeF.** Testy nie mogą łączyć się z API MF ani z instancjami klientów. Gdy
+  test dotyczy komunikacji, odpowiedzi API trzeba podstawić (mock).
+- **Powtarzalność.** Wynik nie może zależeć od daty uruchomienia ani od identyfikatorów w bazie
+  (stąd stałe daty faktur i numery KSeF wyliczane z numeru faktury).
+- **Działanie jak użytkownik.** Wywołuj te same akcje, co przyciski (np. `action_create_ksef_correction`,
+  kreator zaliczki), zamiast zapisywać pola bezpośrednio – inaczej test nie wykryje błędu w akcji.
+- **Bez `cr.commit()`.** Metody, które same commitują transakcję, nie nadają się do testu –
+  wywołuj logikę, którą opakowują.
+- **Znany błąd = `@znany_blad("opis")`.** Gdy test wykazał błąd modułu, którego teraz nie
+  poprawiamy, oznacz test dekoratorem z `common.py`. Odoo nie obsługuje
+  `unittest.expectedFailure`, dlatego jest własny dekorator. Po naprawie test sam zgłosi, że
+  dekorator trzeba usunąć.
+- **Poprawka błędu = najpierw test.** Napisz test, który pokazuje błąd (nie przechodzi), dopiero
+  potem popraw kod; w commicie podaj wynik przed i po.
+
+---
+
+## 6. Wzorce XML
+
+Pliki w `tests/data/wzorce/` to zatwierdzony XML, który moduł wysyła do KSeF dla faktur
+testowych. Test porównuje z nim XML wygenerowany teraz. Element `DataWytworzeniaFa` (zależny od
+chwili uruchomienia) jest przed porównaniem zastępowany stałą.
+
+| Wzorzec | Faktura |
+|---|---|
+| `vat_jedna_pozycja.xml`, `vat_trzy_pozycje.xml` | faktura VAT |
+| `kor_zmiana_ceny.xml` | korekta ceny 100 → 80 |
+| `zal_30_procent.xml`, `roz_po_zaliczce.xml` | zaliczka 30% i faktura końcowa |
+
+- **Zmiana wzorca = zmiana pliku wysyłanego do KSeF.** W refaktoringu wzorce nie mogą się zmieniać.
+- Świadoma zmiana (np. nowy element w szablonie):
+  `HFB_KSEF_ZAPISZ_WZORCE=1 ./testy.sh 20 hfb_ksef_uzytkowe`, potem `git diff tests/data/wzorce/`
+  – przejrzyj każdą różnicę i zacommituj razem ze zmianą, która ją spowodowała.
+- Nowy wzorzec: wywołaj `assertXmlZgodnyZeWzorcem("nowa_nazwa", xml)` i uruchom testy w trybie zapisu.
+
+---
+
+## 7. Pokrycie kodu
+
+```bash
+POKRYCIE=1 ./testy.sh 20
+```
+
+Testy uruchamiane przez `coverage`. Wyniki w `tests/docker/wyniki/`:
+
+| Plik | Zawartość |
+|---|---|
+| `pokrycie-20/index.html` | raport w przeglądarce: każdy plik z zaznaczonymi liniami wykonanymi (zielone) i pominiętymi (czerwone) |
+| `pokrycie-20.txt` | tabela plików od najsłabiej pokrytych |
+| `pokrycie-20.xml` | format Cobertura (dla narzędzi) |
+
+Pomijane w pomiarze: `tests/`, `migrations/`, `__manifest__.py`. Pokrycie mówi, który kod
+**wykonał się** w czasie testów – nie, czy jego wynik został sprawdzony. Służy do znajdowania
+miejsc bez testów, nie jako cel sam w sobie.
+
+---
+
+## 8. GitLab CI
+
+Plik `.gitlab-ci.yml` (katalog główny modułu) uruchamia wszystkie testy:
+
+- przy każdym pushu na dowolną gałąź,
+- w merge requestach (bez podwójnego pipeline'u dla gałęzi z otwartym MR),
+- ręcznie: **Build → Pipelines → New pipeline**.
+
+### Jak to działa
+
+```
+push / MR ──► GitLab tworzy pipeline ──► runner (executor Docker) uruchamia job "testy":
+                kontener odoo:20 ──────── usługa postgres:16 (nazwa hosta: db)
+                  └─ tests/docker/ci.sh
+                       1. instaluje zależności modułu i coverage
+                       2. instaluje moduł z l10n_pl i uruchamia testy (przez coverage)
+                       3. wypisuje procent pokrycia (jedna linia)
+                       4. tests/docker/junit.py: log Odoo -> junit.xml, wynik joba
+                     log Odoo i dane pokrycia zostają w /tmp kontenera i znikają razem z nim
+```
+
+### Co trafia do GitLaba – a co nie
+
+| Do GitLaba | Nie do GitLaba (zostaje na runnerze i znika po jobie) |
+|---|---|
+| wynik joba (zielony / czerwony) | log Odoo (`odoo.log`) |
+| procent pokrycia (linia `Pokrycie kodu: 36%` na konsoli joba) | raporty pokrycia (HTML, tabela plików, Cobertura) |
+| `junit.xml`: nazwy testów, czasy, opisy znanych błędów, traceback testu, który nie przeszedł | raport HTML (`raport.py` – tylko lokalnie) |
+| podsumowanie i 5 najwolniejszych testów na konsoli joba | |
+
+Zasada: **żadnych logów ani raportów w GitLabie** (ani w repozytorium, ani jako artefakty).
+Nie dodawaj `artifacts:paths` do `.gitlab-ci.yml` i nie wypisuj logu Odoo na konsolę joba.
+Szczegóły (raport HTML, log, pokrycie plików) – lokalnie: `tests/docker/testy.sh`.
+
+Job nie korzysta z Docker Compose ani z Docker-in-Docker – wystarczy zwykły runner
+z executorem Docker ([rozdział 9](#9-runner-gitlaba)).
+
+| Plik | Rola |
+|---|---|
+| `.gitlab-ci.yml` | definicja pipeline'u: obraz, usługa Postgres, raport JUnit |
+| `tests/docker/ci.sh` | skrypt joba (działa w obrazie `odoo:<wersja>`, bez roota) |
+| `tests/docker/junit.py` | log Odoo → raport JUnit; decyduje o wyniku joba |
+
+### Co pokazuje GitLab
+
+| Gdzie | Co |
+|---|---|
+| status pipeline'u / joba | zielony: wszystkie testy przeszły; czerwony: niepowodzenie, błąd albo moduł się nie zainstalował |
+| pipeline → zakładka **Tests** | lista testów z czasem, grupą i klasą; znane błędy jako *Skipped* z opisem; przy błędzie – traceback |
+| merge request | widżet testów (co się zepsuło / naprawiło względem gałęzi docelowej) i procent pokrycia |
+| **Build → Jobs**, kolumna *Coverage* | procent pokrycia każdego przebiegu |
+| konsola joba | `Pokrycie kodu: …%`, podsumowanie testów, 5 najwolniejszych testów |
+
+Gdy job jest czerwony, a zakładka **Tests** nie wyjaśnia przyczyny (np. moduł się nie
+zainstalował), uruchom te same testy lokalnie (`tests/docker/testy.sh 20`) i sprawdź log
+w `tests/docker/wyniki/`.
+
+Czas testu w raporcie to czas od jego startu do startu następnego testu (z logu Odoo) – obejmuje
+też przygotowanie klasy testów przy pierwszym teście klasy.
+
+### Ustawienia
+
+| Zmienna | Gdzie | Znaczenie |
+|---|---|---|
+| `ODOO_VERSION` | `.gitlab-ci.yml` | wersja Odoo (obraz `odoo:<wersja>`); na każdej gałęzi modułu własna |
+| `TAGI` | job / uruchomienie ręczne | które testy, np. `hfb_ksef_logika` (domyślnie `hfb_ksef`) |
+| `MODULY` | job | moduły instalowane razem z testowanym (domyślnie `hfb_xmlmap_exporter,l10n_pl`) |
+
+Limit czasu joba: 30 minut (`timeout` w `.gitlab-ci.yml`; runner nie może mieć niższego).
+
+### Sprawdzenie skryptu CI bez GitLaba
+
+Odtwarza warunki runnera (obraz `odoo:20` z domyślnym użytkownikiem, usługa `db`):
+
+```bash
+cd <katalog modułu>                       # katalog musi być zapisywalny dla kontenera
+docker network create hfbci
+docker run -d --rm --name hfbci-db --network hfbci --network-alias db \
+  -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres postgres:16
+docker run --rm --network hfbci -v "$PWD":/builds/m -w /builds/m -e CI_PROJECT_DIR=/builds/m \
+  odoo:20 bash tests/docker/ci.sh; echo "wynik joba: $?"
+docker rm -f hfbci-db; docker network rm hfbci
+```
+
+W katalogu modułu powstaje tylko `wyniki-ci/junit.xml` (ignorowany przez git; plik należy do
+użytkownika kontenera – usuniesz go poleceniem `docker run --rm -u 0 -v "$PWD":/m odoo:20 rm -rf /m/wyniki-ci`).
+
+---
+
+## 9. Runner GitLaba
+
+Pipeline wykonuje **runner** – program, który pobiera zadania z GitLaba i uruchamia je na swojej
+maszynie. Bez działającego runnera pipeline czeka jako *Pending* (*stuck*).
+
+### Wymagania wobec runnera
+
+| Wymaganie | Dlaczego |
+|---|---|
+| executor **Docker** | job działa w obrazie `odoo:<wersja>` z usługą Postgres; executor `shell` / `ssh` ignoruje `image:` i `services:` – job się wywali |
+| aktualna wersja gitlab-runner (17+) | nowe tokeny `glrt-…`, raport JUnit |
+| **Maximum job timeout** ≥ 30 min albo puste | instalacja modułu z testami i pobranie obrazów trwają kilka minut |
+| **Run untagged jobs** | job nie ma tagów |
+| ok. 2 rdzenie, 4 GB RAM, 10 GB dysku | Odoo + Postgres + obrazy |
+
+Starsze runnery z executorem `shell` lub `ssh` (np. współdzielone z innymi projektami) **nie nadają się**
+do tych testów i powinny być wyłączone dla tego projektu (**Settings → CI/CD → Runners → Disable**).
+
+### Runner na komputerze programisty
+
+Skrypt `tests/docker/runner-lokalny.sh` uruchamia gitlab-runner w kontenerze (executor Docker,
+jeden job naraz, obrazy z dysku, jeśli już są). Joby wykonują się tylko wtedy, gdy runner działa;
+w przeciwnym razie czekają do jego uruchomienia.
+
+1. GitLab → projekt → **Settings → CI/CD → Runners → New project runner**:
+   - zaznacz **Run untagged jobs**,
+   - **Maximum job timeout**: `30m` (pole przyjmuje sekundy – samo `30` to 30 sekund) albo puste,
+   - **Create runner** → zostaw stronę z tokenem `glrt-…` otwartą.
+2. W terminalu (nie w narzędziach, które zapisują rozmowę – token jest tajny):
+   ```bash
+   cd tests/docker
+   ./runner-lokalny.sh rejestruj      # wklej token; nie wyświetla się i nie trafia do historii
+   ```
+   Pierwsze uruchomienie pobiera obraz `gitlab/gitlab-runner:latest` (~100 MB).
+3. W GitLabie runner jest zielony (**View runners**). Zadania czekające ruszą same albo po **Retry**.
+
+| Polecenie | Działanie |
+|---|---|
+| `./runner-lokalny.sh start` | uruchamia runner (np. po restarcie komputera) |
+| `./runner-lokalny.sh stop` | zatrzymuje runner; nowe pipeline'y czekają |
+| `./runner-lokalny.sh status` | stan kontenera i ostatnie wpisy logu |
+| `./runner-lokalny.sh usun` | wyrejestrowuje runner i usuwa jego konfigurację |
+
+### Runner na serwerze / VM (docelowo)
+
+Ten sam skrypt, na maszynie z Dockerem, która ma dostęp do serwera GitLaba projektu – runner startuje razem
+z systemem:
+
+```bash
+RESTART=always ./runner-lokalny.sh rejestruj
+```
+
+Najlepiej osobna VM, nie serwer z Odoo klientów. Po uruchomieniu runnera na VM usuń runner
+z komputera programisty (`./runner-lokalny.sh usun`), żeby joby nie trafiały na wyłączony komputer.
+
+### Bezpieczeństwo
+
+- Runner z executorem Docker ma dostęp do gniazda Dockera maszyny (`/var/run/docker.sock`), czyli
+  w praktyce uprawnienia administratora tej maszyny. Rejestruj go jako runner **projektowy**
+  i tylko na maszynie przeznaczonej do tego celu.
+- Tokeny runnerów (`glrt-…`) są tajne: nie wklejaj ich do czatów, zgłoszeń ani zrzutów ekranu.
+  Ujawniony token zresetuj w GitLabie i zarejestruj runner ponownie.
+
+---
+
+## 10. Rozwiązywanie problemów
+
+| Objaw | Przyczyna | Co zrobić |
+|---|---|---|
+| `permission denied while trying to connect to the docker API` | użytkownik nie ma jeszcze grupy `docker` w tej sesji | `sudo usermod -aG docker $USER`, potem `newgrp docker` w terminalu albo wyloguj się i zaloguj ponownie |
+| pipeline *Failed* z etykietą *yaml invalid*, 0 jobów | błąd w `.gitlab-ci.yml` | treść błędu na stronie pipeline'u; przed pushem: **Build → Pipeline editor → Validate** |
+| pipeline *Pending* / *stuck* | brak działającego runnera dla projektu | uruchom runner (`./runner-lokalny.sh start`) albo zarejestruj nowy ([rozdział 9](#9-runner-gitlaba)) |
+| job pada po kilku sekundach, w logu `Using Shell executor` | job wziął stary runner z executorem `shell` | wyłącz ten runner dla projektu i kliknij **Retry** |
+| `job execution timeout` po 10 minutach | runner ma za niski **Maximum job timeout** | ustaw `30m` albo puste w ustawieniach runnera |
+| `Brak podsumowania testów w logu` | moduł się nie zainstalował (błąd w kodzie, widoku, danych) | uruchom testy lokalnie (`testy.sh 20`) → log w `tests/docker/wyniki/` → pierwszy `ERROR` / `Traceback` |
+| liczba testów się nie zmieniła po dodaniu testu | brak importu w `tests/__init__.py` | dopisz import ([rozdział 5](#5-pisanie-testów)) |
+| test wzorca XML nie przechodzi | XML różni się od zatwierdzonego | sprawdź różnicę; zmiana niezamierzona = błąd w kodzie, zamierzona = zapisz wzorzec ([rozdział 6](#6-wzorce-xml)) |
+| lokalnie zielono, w CI czerwono | inny stan repo (niezacommitowane pliki) albo inna wersja obrazu `odoo:20` | sprawdź `git status`; `docker pull odoo:20` i uruchom testy ponownie |
+| `0 tests` po uruchomieniu | błędny tag w `--test-tags` | tagi: `hfb_ksef`, `hfb_ksef_konfiguracja`, `hfb_ksef_uzytkowe`, `hfb_ksef_logika` |
+
+---
+
+## 11. Inne wersje Odoo
+
+Każda gałąź modułu (20.0, 19.0, 18.0, 16.0) ma własne testy i własne `.gitlab-ci.yml` z
+odpowiednim `ODOO_VERSION`. Lokalnie: `./testy.sh 19`, `./testy.sh 18`, `./testy.sh 16`
+(oficjalne obrazy `odoo:<wersja>`). Kod testów uwzględnia różnice wersji (np. pola Binary w Odoo 20
+– funkcja `binarne()` w `common.py`).
+
+Stan: testy i CI działają na gałęziach **20.0**, **19.0**, **18.0** i **16.0**. Na 16.0 część testów jest
+pominięta z opisem „DO PRZENIESIENIA NA 16.0” (dekorator `do_przeniesienia` w `common.py`) – sprawdzają
+funkcje wersji 2.x, których ta gałąź jeszcze nie ma.

@@ -1,0 +1,12 @@
+# Testy hfb_xmlmap_exporter - grupy (tagi Odoo):
+#   hfb_ksef_konfiguracja - instalacja, dane modułu, szablony, provider
+#   hfb_ksef_uzytkowe     - przepływy z instrukcji użytkownika (wysyłka, korekta, offline, zaliczki, zakupy)
+#   hfb_ksef_logika       - czyste funkcje (terminy, mapowania, formatowanie)
+# Uruchamianie grupy: --test-tags /hfb_xmlmap_exporter:hfb_ksef_konfiguracja
+# Wszystkie testy modułu:  --test-tags hfb_ksef
+#
+# Odoo wykrywa testy tylko jako moduły test_* bezpośrednio w pakiecie tests,
+# dlatego moduły z podkatalogów grup są tu importowane pod własnymi nazwami.
+from .konfiguracja import test_instalacja, test_szablony, test_provider, test_podatki_ksef
+from .uzytkowe import test_wzorce_xml, test_korekta, test_zaliczki, test_zakupy_import, test_upo_i_podglad, test_import_wiele_firm
+from .logika import test_terminy, test_rodzaj_korekty, test_formatowanie_xsd
