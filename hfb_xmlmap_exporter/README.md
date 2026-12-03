@@ -1,5 +1,5 @@
 # 🧩 eXtensible Exchange Template (XET)
-## Base Provider dla Odoo 18
+## Base Provider dla Odoo 17
 
 ## 📌 Opis projektu
 
@@ -124,8 +124,8 @@ Moduł udostępnia kompletne UI do:
 
 ## ⚙️ Wymagania
 
-- 🧩 Odoo 18+
-- 🐍 Python 3.x
+- 🧩 Odoo 17
+- 🐍 Python w wersji wymaganej przez Odoo 17 oraz biblioteki z `requirements.txt`
 - 🗄️ PostgreSQL
 
 **Opcjonalnie (zależnie od providera):**
