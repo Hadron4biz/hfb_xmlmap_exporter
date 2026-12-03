@@ -1,6 +1,6 @@
 #!/bin/sh
 # by warp3r(2017-2026)
-#
+##
 # czyszczenie Python Cache
 rm -rf `find . -name "__pycache__"`
 #
