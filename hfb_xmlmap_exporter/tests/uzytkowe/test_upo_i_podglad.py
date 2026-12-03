@@ -80,3 +80,16 @@ class TestUpoIPodglad(KsefTestCommon):
 		akcja = faktura.with_user(ksiegowa).action_preview_ksef_pdf()
 		self.assertEqual(akcja["type"], "ir.actions.act_url")
 		self.assertEqual(raport.name, nazwa)
+
+	def test_aktualizacja_przywraca_nazwe_raportu_we_wszystkich_jezykach(self):
+		"""Stara wersja zapisywała nazwę raportu 'KSeF-<numer>' w języku użytkownika (pl_PL);
+		aktualizacja z XML przywracała tylko en_US. Migracja przywraca nazwę we wszystkich językach (#2)."""
+		self.env["res.lang"]._activate_lang("pl_PL")
+		raport = self.env.ref("hfb_xmlmap_exporter.action_report_ksef_invoice").sudo()
+		raport.with_context(lang="pl_PL").name = "KSeF-1234563218-20261202-0000000000-00.pdf"
+		self.assertNotEqual(raport.with_context(lang="pl_PL").name, "Faktura XML-KSeF")
+
+		self.env["account.move"]._ksef_przywroc_nazwe_raportu()
+
+		self.assertEqual(raport.with_context(lang="pl_PL").name, "Faktura XML-KSeF")
+		self.assertEqual(raport.with_context(lang="en_US").name, "Faktura XML-KSeF")

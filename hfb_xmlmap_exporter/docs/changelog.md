@@ -1,5 +1,21 @@
 # Historia zmian
 
+## [2.8] – 2026-12-03
+
+Wersja modułu: `20.0.2.8`. Aktualizacja uruchamia migrację (nazwa raportu). Zgłoszenie #2.
+
+### Poprawki
+
+- **Nazwa raportu „Faktura XML-KSeF” po aktualizacji** – wersje do 2.1 przy każdym podglądzie
+  („Faktura KSeF”) zapisywały nazwę raportu `KSeF-<numer>` w języku użytkownika. Wersja 2.2 przestała
+  to robić, ale aktualizacja z XML przywracała tylko wartość źródłową (en_US), więc np. w pl_PL
+  w Ustawienia → Techniczne → Raporty i w menu Drukuj zostawała stara nazwa. Migracja `20.0.2.8`
+  przywraca „Faktura XML-KSeF” we wszystkich aktywnych językach.
+
+### Testy
+
+- `tests/uzytkowe/test_upo_i_podglad.py`: przywrócenie nazwy raportu w pl_PL. Razem 54 testów.
+
 ## [2.7] – 2026-12-03
 
 Wersja modułu: `20.0.2.7`. Aktualizacja nie wymaga migracji danych. Zgłoszenie #13.
