@@ -83,3 +83,15 @@ class TestUpoIPodglad(KsefTestCommon):
 		akcja = faktura.with_user(ksiegowa).action_preview_ksef_pdf()
 		self.assertEqual(akcja["type"], "ir.actions.act_url")
 		self.assertEqual(raport.name, nazwa)
+
+	def test_nazwa_pliku_przy_drukowaniu_z_menu(self):
+		"""Menu Drukuj -> „Faktura XML-KSeF”: Odoo oblicza print_report_name jako wyrażenie Python
+		(web/controllers/report.py: safe_eval(print_report_name, {'object': ..., 'time': time}))."""
+		from odoo.tools.safe_eval import safe_eval, time  # jak kontroler Odoo (moduł time opakowany)
+		raport = self.env.ref("hfb_xmlmap_exporter.action_report_ksef_invoice")
+		faktura, _log = self._wyslana()
+		try:
+			nazwa = safe_eval(raport.print_report_name, {"object": faktura, "time": time})
+		except Exception as e:  # noqa: BLE001 - kontroler Odoo łapie każdy wyjątek i zwraca błąd raportu
+			self.fail(f"print_report_name „{raport.print_report_name}” nie jest poprawnym wyrażeniem: {e!r}")
+		self.assertTrue(nazwa)

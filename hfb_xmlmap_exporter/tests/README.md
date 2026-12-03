@@ -31,7 +31,7 @@ cd tests/docker
 ./testy.sh 16                 # wszystkie testy modułu na Odoo 16 (~2 min, pierwszy raz dłużej)
 ```
 
-Na końcu skrypt pokazuje podsumowanie, np. `0 failed, 0 error(s) of 49 tests`, i kończy się kodem
+Na końcu skrypt pokazuje podsumowanie, np. `0 failed, 0 error(s) of 50 tests`, i kończy się kodem
 0 (sukces) albo różnym od zera (błąd).
 
 **Raport:** `tests/docker/wyniki/raport-16.html` – otwórz w przeglądarce (jeden plik: wyniki, czasy,
@@ -70,7 +70,7 @@ Wszystkie testy mają też wspólny tag `hfb_ksef`.
 | `uzytkowe/test_korekta.py` | Korekta KSeF (warunki, szablon, XML = wzorzec), Duplikuj |
 | `uzytkowe/test_zaliczki.py` | ZAL 30% i ROZ z zamówienia (XSD, wzorce), import ZAL+ROZ |
 | `uzytkowe/test_zakupy_import.py` | import VAT i KOR, brak duplikatu, własna faktura odrzucona, status „Zaimportowany” |
-| `uzytkowe/test_upo_i_podglad.py` | UPO po wysyłce (nazwa z numerem KSeF, typ XML, pobranie także starych załączników UPO), przycisk „Faktura KSeF” bez roli Administrator |
+| `uzytkowe/test_upo_i_podglad.py` | UPO po wysyłce (nazwa z numerem KSeF, typ XML, pobranie także starych załączników UPO), przycisk „Faktura KSeF” bez roli Administrator; nazwa pliku przy drukowaniu z menu Drukuj (`print_report_name`, #14) |
 | `logika/test_terminy.py` | termin offline (dni robocze, weekend, święta) |
 | `logika/test_rodzaj_korekty.py` | mapowanie rodzaju faktury na rodzaj korekty |
 | `logika/test_formatowanie_xsd.py` | formatowanie wartości według typu bazowego XSD: `xsd:dateTime` z datą, `xsd:time`, `xsd:decimal` bez obcinania zer (#13) |
@@ -134,7 +134,7 @@ Zawiera:
 Podsumowanie na końcu logu:
 
 ```
-0 failed, 0 error(s) of 49 tests when loading database 'test_hfb'
+0 failed, 0 error(s) of 50 tests when loading database 'test_hfb'
 ```
 
 | W logu | Znaczenie |
