@@ -1563,10 +1563,13 @@ class AccountMove(models.Model):
 
 	# Nazwa raportu z reports/ksef_invoice_report.xml (bez tłumaczenia w i18n/pl.po)
 	KSEF_NAZWA_RAPORTU = "Faktura XML-KSeF"
+	# Nazwa pliku przy drukowaniu z menu Drukuj - wyrażenie Python obliczane przez Odoo (#14)
+	KSEF_NAZWA_PLIKU_RAPORTU = "'KSeF-%s' % (object.ksef_number or object.name)"
 
 	@api.model
 	def _ksef_przywroc_nazwe_raportu(self):
-		"""Przywraca nazwę raportu „Faktura XML-KSeF” we wszystkich aktywnych językach (#2).
+		"""Przywraca nazwę raportu „Faktura XML-KSeF” i wyrażenie nazwy pliku (print_report_name)
+		we wszystkich aktywnych językach (#2, #14).
 
 		Wersje do 2.1 przy każdym podglądzie zapisywały nazwę raportu „KSeF-<numer>” w języku
 		użytkownika; aktualizacja z XML nadpisuje tylko wartość źródłową (en_US), więc np. w pl_PL
@@ -1579,6 +1582,11 @@ class AccountMove(models.Model):
 		jezyki = [kod for kod, _nazwa in self.env["res.lang"].get_installed()]
 		raport.update_field_translations("name", {jezyk: self.KSEF_NAZWA_RAPORTU for jezyk in jezyki})
 		raport.with_context(lang="en_US").name = self.KSEF_NAZWA_RAPORTU
+		# Do 2.8 print_report_name był tekstem „Faktura KSeF-XML” -> błąd przy Drukuj (#14);
+		# pole jest tłumaczone, więc poprawiamy wszystkie języki, nie tylko en_US z XML.
+		raport.update_field_translations(
+			"print_report_name", {jezyk: self.KSEF_NAZWA_PLIKU_RAPORTU for jezyk in jezyki})
+		raport.with_context(lang="en_US").print_report_name = self.KSEF_NAZWA_PLIKU_RAPORTU
 
 	# ------------------------------------------------------------------------------------------------------
 	# Metody do podglądu faktury MF AP KSeF

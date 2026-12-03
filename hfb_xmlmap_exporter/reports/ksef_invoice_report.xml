@@ -1613,7 +1613,8 @@
 
 	<!-- Definicja raportu  -->
 	<record id="action_report_ksef_invoice" model="ir.actions.report">
-		<field name="print_report_name">Faktura KSeF-XML</field>
+		<!-- wyrażenie Python (nazwa pliku przy Drukuj), nie tekst (#14) -->
+		<field name="print_report_name">'KSeF-%s' % (object.ksef_number or object.name)</field>
 		<field name="name">Faktura XML-KSeF</field>
 		<field name="model">account.move</field>
 		<field name="report_type">qweb-pdf</field>

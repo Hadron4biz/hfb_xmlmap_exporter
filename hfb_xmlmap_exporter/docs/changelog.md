@@ -1,5 +1,22 @@
 # Historia zmian
 
+## [2.9] – 2026-12-03
+
+Wersja modułu: `18.0.2.9`. Aktualizacja uruchamia migrację (nazwa pliku raportu). Zgłoszenie #14.
+
+### Poprawki
+
+- **Drukuj → „Faktura XML-KSeF” nie działał** – pole `print_report_name` (nazwa pobieranego pliku)
+  miało zwykły tekst `Faktura KSeF-XML`, a Odoo oblicza je jako wyrażenie Python → błąd raportu.
+  Teraz `'KSeF-%s' % (object.ksef_number or object.name)` (plik `KSeF-<numer KSeF>.pdf`, jak w 16.0).
+  Migracja `18.0.2.9` poprawia wartość we wszystkich aktywnych językach. Przycisk „Faktura KSeF”
+  działał bez zmian.
+
+### Testy
+
+- `test_nazwa_pliku_przy_drukowaniu_z_menu` bez `@znany_blad`; test migracji sprawdza też
+  `print_report_name` w pl_PL. Razem 55 testów.
+
 ## [2.8] – 2026-12-03
 
 Wersja modułu: `18.0.2.8`. Aktualizacja uruchamia migrację (nazwa raportu). Zgłoszenie #2.

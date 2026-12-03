@@ -31,7 +31,7 @@ cd tests/docker
 ./testy.sh 18                 # wszystkie testy modułu na Odoo 18 (~2 min, pierwszy raz dłużej)
 ```
 
-Na końcu skrypt pokazuje podsumowanie, np. `0 failed, 0 error(s) of 54 tests`, i kończy się kodem
+Na końcu skrypt pokazuje podsumowanie, np. `0 failed, 0 error(s) of 55 tests`, i kończy się kodem
 0 (sukces) albo różnym od zera (błąd).
 
 **Raport:** `tests/docker/wyniki/raport-18.html` – otwórz w przeglądarce (jeden plik: wyniki, czasy,
@@ -70,7 +70,7 @@ Wszystkie testy mają też wspólny tag `hfb_ksef`.
 | `uzytkowe/test_korekta.py` | Korekta KSeF (warunki, szablon, XML = wzorzec), Duplikuj |
 | `uzytkowe/test_zaliczki.py` | ZAL 30% i ROZ z zamówienia (XSD, wzorce), import ZAL+ROZ |
 | `uzytkowe/test_zakupy_import.py` | import VAT i KOR, brak duplikatu, własna faktura odrzucona, status „Zaimportowany” |
-| `uzytkowe/test_upo_i_podglad.py` | UPO po wysyłce (nazwa z numerem KSeF, typ XML, pobranie także starych `UPO_False.xml`), przycisk „Faktura KSeF” bez roli Administrator; nazwa raportu „Faktura XML-KSeF” przywracana we wszystkich językach (#2) |
+| `uzytkowe/test_upo_i_podglad.py` | UPO po wysyłce (nazwa z numerem KSeF, typ XML, pobranie także starych `UPO_False.xml`), przycisk „Faktura KSeF” bez roli Administrator; nazwa raportu „Faktura XML-KSeF” przywracana we wszystkich językach (#2); nazwa pliku przy drukowaniu z menu Drukuj (`print_report_name`, #14) |
 | `uzytkowe/test_import_wiele_firm.py` | kilka firm w bazie: import LocalDir do firmy nabywcy (NIP w `Podmiot2`; nabywca z UE: `KodUE` + `NrVatUE`), nabywca spoza Odoo odrzucony, import ręczny do niewłaściwej firmy odrzucony (#10) |
 | `logika/test_terminy.py` | termin offline (dni robocze, weekend, święta) |
 | `logika/test_rodzaj_korekty.py` | mapowanie rodzaju faktury na rodzaj korekty |
@@ -135,7 +135,7 @@ Zawiera:
 Podsumowanie na końcu logu:
 
 ```
-0 failed, 0 error(s) of 54 tests when loading database 'test_hfb'
+0 failed, 0 error(s) of 55 tests when loading database 'test_hfb'
 ```
 
 | W logu | Znaczenie |
