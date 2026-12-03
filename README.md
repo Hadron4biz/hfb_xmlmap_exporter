@@ -124,8 +124,8 @@ Moduł udostępnia kompletne UI do:
 
 ## ⚙️ Wymagania
 
-- 🧩 Odoo 18+
-- 🐍 Python 3.x
+- 🧩 Odoo 16
+- 🐍 Python w wersji wymaganej przez Odoo 16
 - 🗄️ PostgreSQL
 
 **Opcjonalnie (zależnie od providera):**
