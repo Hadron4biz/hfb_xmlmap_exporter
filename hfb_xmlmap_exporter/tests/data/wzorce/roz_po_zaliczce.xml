@@ -1,0 +1,69 @@
+<Faktura xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ns="http://crd.gov.pl/wzor/2025/06/25/13775/" xsi:schemaLocation="http://crd.gov.pl/wzor/2025/06/25/13775/ schemat-2025.xsd">
+  <Naglowek>
+    <KodFormularza kodSystemowy="FA (3)" wersjaSchemy="1-0E">FA</KodFormularza>
+    <WariantFormularza>3</WariantFormularza>
+    <DataWytworzeniaFa>STALA</DataWytworzeniaFa>
+    <SystemInfo>Aplikacja Podatnika Odoo</SystemInfo>
+  </Naglowek>
+  <Podmiot1>
+    <DaneIdentyfikacyjne>
+      <NIP>1234563218</NIP>
+      <Nazwa>Firma Testowa Sp. z o.o.</Nazwa>
+    </DaneIdentyfikacyjne>
+    <Adres>
+      <KodKraju>PL</KodKraju>
+      <AdresL1>ul. Testowa 1, 00-001 Warszawa</AdresL1>
+    </Adres>
+  </Podmiot1>
+  <Podmiot2>
+    <DaneIdentyfikacyjne>
+      <NIP>2222222222</NIP>
+      <Nazwa>Klient Testowy Sp. z o.o.</Nazwa>
+    </DaneIdentyfikacyjne>
+    <Adres>
+      <KodKraju>PL</KodKraju>
+      <AdresL1>ul. Przykładowa 2, 00-002 Warszawa</AdresL1>
+    </Adres>
+    <JST>2</JST>
+    <GV>2</GV>
+  </Podmiot2>
+  <Fa>
+    <KodWaluty>PLN</KodWaluty>
+    <P_1>2026-11-02</P_1>
+    <P_1M>Warszawa</P_1M>
+    <P_2>INV/2026/00002</P_2>
+    <P_6>2026-11-02</P_6>
+    <P_13_1>700.00</P_13_1>
+    <P_14_1>161.00</P_14_1>
+    <P_15>861.00</P_15>
+    <Adnotacje>
+      <P_16>2</P_16>
+      <P_17>2</P_17>
+      <P_18>2</P_18>
+      <P_18A>2</P_18A>
+      <Zwolnienie>
+        <P_19N>1</P_19N>
+      </Zwolnienie>
+      <NoweSrodkiTransportu>
+        <P_22N>1</P_22N>
+      </NoweSrodkiTransportu>
+      <P_23>2</P_23>
+      <PMarzy>
+        <P_PMarzyN>1</P_PMarzyN>
+      </PMarzy>
+    </Adnotacje>
+    <RodzajFaktury>ROZ</RodzajFaktury>
+    <FakturaZaliczkowa>
+      <NrKSeFFaZaliczkowej>1234563218-20261102-000000000001-00</NrKSeFFaZaliczkowej>
+    </FakturaZaliczkowa>
+    <FaWiersz>
+      <NrWierszaFa>1</NrWierszaFa>
+      <P_7>Usługa testowa</P_7>
+      <P_8A>Units</P_8A>
+      <P_8B>2.0</P_8B>
+      <P_9A>500.0</P_9A>
+      <P_11>1000.00</P_11>
+      <P_12>23</P_12>
+    </FaWiersz>
+  </Fa>
+</Faktura>

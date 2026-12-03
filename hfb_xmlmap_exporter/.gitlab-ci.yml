@@ -1,0 +1,43 @@
+# Testy automatyczne hfb_xmlmap_exporter (gałąź 16.0 -> Odoo 16).
+# Wymaga runnera z executorem Docker (obraz + usługa postgres); bez Docker-in-Docker.
+# Opis: tests/README.md (rozdziały 8 "GitLab CI" i 9 "Runner GitLaba").
+
+workflow:
+  rules:
+    # pipeline dla merge requestów, a dla gałęzi tylko gdy nie ma otwartego MR (bez podwójnych pipeline'ów)
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+variables:
+  ODOO_VERSION: "16"
+  POSTGRES_USER: odoo
+  POSTGRES_PASSWORD: odoo
+  POSTGRES_DB: postgres
+  GIT_DEPTH: "1"
+
+stages:
+  - test
+
+testy:
+  stage: test
+  image: odoo:${ODOO_VERSION}
+  services:
+    - name: postgres:16
+      alias: db
+  variables:
+    DB_HOST: db
+    TAGI: hfb_ksef
+  script:
+    - bash tests/docker/ci.sh
+  coverage: '/^Pokrycie kodu: (\d+(?:\.\d+)?)%/'
+  # Do GitLaba trafia tylko junit.xml (zakładka Tests). Logów Odoo i raportów NIE wysyłamy -
+  # są dostępne tylko lokalnie (tests/docker/testy.sh). Nie dodawać tu artifacts:paths.
+  artifacts:
+    when: always
+    expire_in: 30 days
+    reports:
+      junit: wyniki-ci/junit.xml
+  timeout: 30 minutes

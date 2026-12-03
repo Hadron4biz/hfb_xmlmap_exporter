@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!--
+        KSeF timeline for account.move (port z 18.0-20.0 dla Odoo 16).
+
+        Cztery etapy: Weryfikacja, Wysłanie do KSeF, Przyjęcie przez KSeF,
+        Potwierdzenie Odbioru. Pola stanów: models/ksef_timeline_helpers.py.
+
+        Stany: none - nie wykonano, success - poprawnie, error - błąd.
+        Panel jest po prawej stronie, obok tytułu faktury (float w ksef_timeline.css).
+    -->
+    <record id="view_move_form_ksef_timeline" model="ir.ui.view">
+        <field name="name">account.move.form.ksef.timeline</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="hfb_xmlmap_exporter.view_move_form_inherit_xsd_validate"/>
+        <field name="arch" type="xml">
+
+			<xpath expr="//div[hasclass('oe_title')]" position="before">
+				<div class="o_ksef_timeline_header"
+					 attrs="{'invisible': [('xml_export_template_id', '=', False)]}">
+					<!-- POLA TECHNICZNE TIMELINE -->
+					<field name="xml_export_template_id" invisible="1"/>
+					<field name="xsd_validation_state" invisible="1"/>
+					<field name="ksef_sent_state" invisible="1"/>
+					<field name="ksef_accepted_state" invisible="1"/>
+					<field name="ksef_upo_state" invisible="1"/>
+					<field name="ksef_upo_date" invisible="1"/>
+
+					<div class="o_ksef_prototype">
+						<div class="o_ksef_prototype-header">
+							Historia komunikacji
+						</div>
+						<div class="o_ksef_prototype-list">
+
+							<!-- 1. WERYFIKACJA -->
+							<div class="o_ksef_prototype-step">
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-none"
+									  attrs="{'invisible': ['|', ('xsd_validation_state', '=', 'valid'), ('xsd_validation_state', '=', 'invalid')]}"/>
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-success"
+									  attrs="{'invisible': [('xsd_validation_state', '!=', 'valid')]}"/>
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-error"
+									  attrs="{'invisible': [('xsd_validation_state', '!=', 'invalid')]}"/>
+
+								<div class="o_ksef_prototype-step-title">
+									<span class="o_ksef-prototype-title-none"
+										  attrs="{'invisible': ['|', ('xsd_validation_state', '=', 'valid'), ('xsd_validation_state', '=', 'invalid')]}">
+										Weryfikacja
+									</span>
+									<span class="o_ksef-prototype-title-success"
+										  attrs="{'invisible': [('xsd_validation_state', '!=', 'valid')]}">
+										Weryfikacja
+									</span>
+									<span class="o_ksef-prototype-title-error"
+										  attrs="{'invisible': [('xsd_validation_state', '!=', 'invalid')]}">
+										Weryfikacja
+									</span>
+								</div>
+
+								<div class="o_ksef_prototype-step-date"
+									 attrs="{'invisible': ['|', '&amp;', ('xsd_validation_state', '!=', 'valid'), ('xsd_validation_state', '!=', 'invalid'), ('xsd_validation_date', '=', False)]}">
+									<field name="xsd_validation_date" nolabel="1" readonly="1" />
+								</div>
+
+								<div class="o_ksef_prototype-step-status o_ksef-prototype-status-success"
+									 attrs="{'invisible': [('xsd_validation_state', '!=', 'valid')]}">
+									Pozytywna
+								</div>
+
+								<div class="o_ksef_prototype-step-status o_ksef-prototype-status-error"
+									 attrs="{'invisible': [('xsd_validation_state', '!=', 'invalid')]}">
+									Błędna
+								</div>
+							</div>
+
+							<!-- 2. WYSŁANIE DO KSeF -->
+							<div class="o_ksef_prototype-step">
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-none"
+									  attrs="{'invisible': ['|', ('ksef_sent_state', '=', 'success'), ('ksef_sent_state', '=', 'error')]}"/>
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-success"
+									  attrs="{'invisible': [('ksef_sent_state', '!=', 'success')]}"/>
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-error"
+									  attrs="{'invisible': [('ksef_sent_state', '!=', 'error')]}"/>
+
+								<div class="o_ksef-prototype-step-title">
+									<span class="o_ksef-prototype-title-none"
+										  attrs="{'invisible': ['|', ('ksef_sent_state', '=', 'success'), ('ksef_sent_state', '=', 'error')]}">
+										Wysłanie do KSeF
+									</span>
+									<span class="o_ksef-prototype-title-success"
+										  attrs="{'invisible': [('ksef_sent_state', '!=', 'success')]}">
+										Wysłanie do KSeF
+									</span>
+									<span class="o_ksef-prototype-title-error"
+										  attrs="{'invisible': [('ksef_sent_state', '!=', 'error')]}">
+										Wysłanie do KSeF
+									</span>
+								</div>
+
+								<div class="o_ksef_prototype-step-date"
+									 attrs="{'invisible': [('ksef_sent_date', '=', False)]}">
+									<field name="ksef_sent_date" nolabel="1" readonly="1" />
+								</div>
+
+								<div class="o_ksef_prototype-step-status o_ksef-prototype-status-success"
+									 attrs="{'invisible': [('ksef_sent_state', '!=', 'success')]}">
+									Wysłano
+								</div>
+
+								<div class="o_ksef_prototype-step-status o_ksef-prototype-status-error"
+									 attrs="{'invisible': [('ksef_sent_state', '!=', 'error')]}">
+									Błąd wysyłki
+								</div>
+							</div>
+
+													
+							<!-- 3. PRZYJĘCIE PRZEZ KSeF -->
+							<div class="o_ksef_prototype-step">
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-none"
+									  attrs="{'invisible': ['|', ('ksef_accepted_state', '=', 'success'), ('ksef_accepted_state', '=', 'error')]}"/>
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-success"
+									  attrs="{'invisible': [('ksef_accepted_state', '!=', 'success')]}"/>
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-error"
+									  attrs="{'invisible': [('ksef_accepted_state', '!=', 'error')]}"/>
+
+								<div class="o_ksef-prototype-step-title">
+									<span class="o_ksef-prototype-title-none"
+										  attrs="{'invisible': ['|', ('ksef_accepted_state', '=', 'success'), ('ksef_accepted_state', '=', 'error')]}">
+										Przyjęcie przez KSeF
+									</span>
+									<span class="o_ksef-prototype-title-success"
+										  attrs="{'invisible': [('ksef_accepted_state', '!=', 'success')]}">
+										Przyjęcie przez KSeF
+									</span>
+									<span class="o_ksef-prototype-title-error"
+										  attrs="{'invisible': [('ksef_accepted_state', '!=', 'error')]}">
+										Przyjęcie przez KSeF
+									</span>
+								</div>
+
+								<div class="o_ksef_prototype-step-date"
+									 attrs="{'invisible': [('ksef_accepted_date', '=', False)]}">
+									<field name="ksef_accepted_date" nolabel="1" readonly="1"/>
+								</div>
+
+								<div class="o_ksef_prototype-step-status o_ksef-prototype-status-success"
+									 attrs="{'invisible': [('ksef_accepted_state', '!=', 'success')]}">
+									Przyjęto przez KSeF
+								</div>
+
+								<div class="o_ksef_prototype-step-status o_ksef-prototype-status-error"
+									 attrs="{'invisible': [('ksef_accepted_state', '!=', 'error')]}">
+									Błąd przyjęcia przez KSeF
+								</div>
+							</div>
+
+							<!-- 4. POTWIERDZENIE ODBIORU -->
+							<div class="o_ksef_prototype-step">
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-none"
+									  attrs="{'invisible': ['|', ('ksef_upo_state', '=', 'success'), ('ksef_upo_state', '=', 'error')]}"/>
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-success"
+									  attrs="{'invisible': [('ksef_upo_state', '!=', 'success')]}"/>
+								<span class="o_ksef_prototype-marker o_ksef-prototype-marker-error"
+									  attrs="{'invisible': [('ksef_upo_state', '!=', 'error')]}"/>
+
+								<div class="o_ksef-prototype-step-title">
+									<span class="o_ksef-prototype-title-none"
+										  attrs="{'invisible': ['|', ('ksef_upo_state', '=', 'success'), ('ksef_upo_state', '=', 'error')]}">
+										Potwierdzenie Odbioru
+									</span>
+									<span class="o_ksef-prototype-title-success"
+										  attrs="{'invisible': [('ksef_upo_state', '!=', 'success')]}">
+										Potwierdzenie Odbioru
+									</span>
+									<span class="o_ksef-prototype-title-error"
+										  attrs="{'invisible': [('ksef_upo_state', '!=', 'error')]}">
+										Potwierdzenie Odbioru
+									</span>
+								</div>
+
+								<div class="o_ksef_prototype-step-date"
+									 attrs="{'invisible': [('ksef_upo_date', '=', False)]}">
+									<field name="ksef_upo_date" nolabel="1" readonly="1"/>
+								</div>
+
+								<div class="o_ksef_prototype-step-status o_ksef-prototype-status-success"
+									 attrs="{'invisible': [('ksef_upo_state', '!=', 'success')]}">
+									UPO pobrane
+								</div>
+
+								<div class="o_ksef_prototype-step-status o_ksef-prototype-status-error"
+									 attrs="{'invisible': [('ksef_upo_state', '!=', 'error')]}">
+									Błąd pobrania UPO
+								</div>
+							</div>
+
+						</div>
+					</div>
+				</div>
+			</xpath>
+
+        </field>
+    </record>
+
+</odoo>
