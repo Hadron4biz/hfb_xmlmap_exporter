@@ -1561,6 +1561,25 @@ class KSeFParserFA3:
 class AccountMove(models.Model):
 	_inherit = "account.move"
 
+	# Nazwa raportu z reports/ksef_invoice_report.xml (bez tłumaczenia w i18n/pl.po)
+	KSEF_NAZWA_RAPORTU = "Faktura XML-KSeF"
+
+	@api.model
+	def _ksef_przywroc_nazwe_raportu(self):
+		"""Przywraca nazwę raportu „Faktura XML-KSeF” we wszystkich aktywnych językach (#2).
+
+		Wersje do 2.1 przy każdym podglądzie zapisywały nazwę raportu „KSeF-<numer>” w języku
+		użytkownika; aktualizacja z XML nadpisuje tylko wartość źródłową (en_US), więc np. w pl_PL
+		zostawała stara nazwa. Wywoływane z migracji.
+		"""
+		raport = self.env.ref("hfb_xmlmap_exporter.action_report_ksef_invoice", raise_if_not_found=False)
+		if not raport:
+			return
+		raport = raport.sudo()
+		jezyki = [kod for kod, _nazwa in self.env["res.lang"].get_installed()]
+		raport.update_field_translations("name", {jezyk: self.KSEF_NAZWA_RAPORTU for jezyk in jezyki})
+		raport.with_context(lang="en_US").name = self.KSEF_NAZWA_RAPORTU
+
 	# ------------------------------------------------------------------------------------------------------
 	# Metody do podglądu faktury MF AP KSeF
 	# ------------------------------------------------------------------------------------------------------
