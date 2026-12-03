@@ -1,0 +1,536 @@
+# Historia zmian
+
+## [2.7] – 2026-12-03
+
+Wersja modułu: `18.0.2.7`. Aktualizacja nie wymaga migracji danych. Zgłoszenie #13.
+
+### Poprawki
+
+- **Formatowanie wartości według typów XSD** (`models/xml_xsd_value_formatter.py`): brakujący import
+  `time` – węzeł `xsd:dateTime` z samą datą i węzeł `xsd:time` przerywały generowanie XML
+  (`NameError`). Szablony FA(3) tego nie wywoływały (`DataWytworzeniaFa` ma pattern).
+
+### Testy
+
+- `tests/logika/test_formatowanie_xsd.py` – 4 testy. Razem 53 testów.
+
+## [2.6] – 2026-12-03
+
+Wersja modułu: `18.0.2.6`. Aktualizacja nie wymaga migracji danych. Zgłoszenie #10.
+
+### Poprawki
+
+- **Podgląd PDF faktury zakupu w firmie bez providera KSeF** (np. firma zagraniczna, do której
+  import z katalogu skierował fakturę): podgląd nie powstawał – „Brak skonfigurowanego providera
+  KSeF dla tej firmy” (kod QR). Teraz adres QR (KOD I wystawcy) pochodzi z providera KSeF innej
+  firmy w bazie; bez żadnego providera podgląd powstaje bez kodu QR. Faktura sprzedaży nadal
+  wymaga providera KSeF swojej firmy.
+
+## [2.5] – 2026-12-03
+
+Wersja modułu: `18.0.2.5`. Aktualizacja nie wymaga migracji danych. Zgłoszenie #10.
+
+### Poprawki
+
+- **Import zakupu – nabywca z innego kraju UE** (np. firma czeska w tej samej bazie): w XML nabywca
+  ma `KodUE` + `NrVatUE` zamiast `NIP`, więc wersja 2.4 go nie rozpoznawała i faktura trafiała do
+  firmy konfiguracji LocalDir. Teraz firma jest ustalana także po numerze VAT UE, porównywanym
+  z NIP-em firmy w Odoo (także zapisanym bez kodu kraju – wtedy z kodem kraju firmy).
+- Log serwera `[LocalDir] Zaimportowano …` podaje firmę, do której trafiła faktura.
+
+### Testy
+
+- `test_import_wiele_firm.py`: nabywca z UE (`KodUE` + `NrVatUE`). Razem 49 testów.
+
+## [2.4] – 2026-12-03
+
+Wersja modułu: `18.0.2.4`. Aktualizacja nie wymaga migracji danych. Zgłoszenie #10.
+
+### Poprawki
+
+- **Import z katalogu (LocalDir) w bazie z kilkoma firmami** – faktura zakupu powstawała zawsze
+  w firmie konfiguracji LocalDir, także gdy była wystawiona na inną firmę. Teraz trafia do firmy
+  nabywcy (NIP z `Podmiot2`, także `Podmiot3`); firma konfiguracji ma pierwszeństwo, gdy jej NIP
+  pasuje. Gdy żadna firma nie ma NIP-u nabywcy – plik trafia do katalogu błędów z komunikatem.
+  Import przyciskiem wymaga dostępu użytkownika do firmy nabywcy.
+- **Kontrola nabywcy przy imporcie** (`action_restore_ksef_invoice`): faktura wystawiona na inną
+  firmę niż firma logu jest odrzucana z nazwą właściwej firmy (dotąd sprawdzany był tylko sprzedawca).
+- Faktury zaimportowane wcześniej do niewłaściwej firmy trzeba poprawić ręcznie (usunąć lub anulować
+  i zaimportować plik ponownie).
+
+### Testy
+
+- `tests/uzytkowe/test_import_wiele_firm.py` – 3 testy. Razem 48 testów.
+
+## [2.3] – 2026-12-03
+
+Wersja modułu: `18.0.2.3`. Aktualizacja uruchamia migrację, która **zmienia nazwy podatków**
+(niżej). Zgłoszenie #9.
+
+### Podatki KSeF
+
+- Stawkę w XML (`P_12`, `P_13_x`) identyfikuje nazwa podatku zgodna z typem `TStawkaPodatku`
+  z definicji typów szablonu: `23`, `8`, `5`, `0 KR`, `0 WDT`, `0 EX`, `zw`, `oo`, `np I`, `np II`.
+- Przy instalacji, aktualizacji i z przycisku **Uzupełnij podatki KSeF** (konfiguracja KSeF)
+  moduł dla firm z polskim planem kont:
+  - przemianowuje podatki `l10n_pl` (ten sam rekord – konta, grupa i znaczniki raportu VAT
+    zostają): „23% G”, „23% S” → `23`, „8%” → `8`, „5%” → `5`, „0%” → `0 KR`, „0% Exempt” → `zw`,
+    „0% EU G” → `0 WDT`, „0% EX G” → `0 EX` (sprzedaż; po stronie zakupu odpowiednio
+    `23`, `8`, `5`, `0 KR`, `zw`); nazwa ustawiana we wszystkich językach,
+  - tworzy brakujące (`oo`, `np I`, `np II`; sprzedaż i zakup) na wzór podatku 0% –
+    **konta i znaczniki raportu VAT do sprawdzenia przez księgową**,
+  - niczego nie usuwa; gdy podatek o docelowej nazwie już istnieje – pomija i zapisuje w raporcie.
+- Stawek historycznych `22`, `7`, `4`, `3` nie tworzy. Przypisanie `np I`, `np II`, `oo` do
+  podatków `l10n_pl` czeka na decyzję księgowej (#9).
+- Import faktur zakupu szuka najpierw podatku o nazwie równej stawce z XML (`P_12`).
+- Skutek dla XML: faktury z podatkami 0%, zw, WDT i eksportu dostają właściwe pola `P_13_6_x`,
+  `P_13_7` (wcześniej szablon nie rozpoznawał nazw z planu kont `l10n_pl`).
+
+### Dokumentacja
+
+- `USER_GUIDE.md` – nowy rozdział 5.7 „Podatki KSeF” (zasada nazw, tabela przemianowań,
+  przycisk, co sprawdza księgowa, uwaga przy aktualizacji) i wiersz w „Rozwiązywaniu problemów”.
+- `docs/pola_podatkow.md` – nazwy podatków = stawki KSeF i odpowiadające im pola `P_13_x`.
+
+### Testy
+
+- `tests/konfiguracja/test_podatki_ksef.py` – 5 testów. Razem 45 testów.
+
+## [2.2] – 2026-12-02
+
+Wersja modułu: `18.0.2.2`. Aktualizacja nie wymaga migracji danych.
+
+### Poprawki
+
+- **„📎 UPO KSeF (pobierz)” – „Brak załącznika UPO.”** mimo pobranego UPO. Załącznik dostawał nazwę
+  `UPO_False.xml` (numer KSeF trafiał do faktury dopiero po zapisie UPO) i typ `text/plain` (bez jawnego
+  mimetype), a wyszukiwanie wymagało `application/xml`. Teraz najpierw zapisywany jest numer KSeF, UPO
+  ma nazwę `UPO_<numer KSeF>.xml` i typ `application/xml`. Pobranie działa też dla faktur wysłanych
+  wcześniej (stare `UPO_False.xml` z typem `text/plain`).
+- **Przycisk „Faktura KSeF” – „Błąd dostępu”** dla użytkownika bez roli Administrator. Podgląd zmieniał
+  nazwę raportu (`ir.actions.report`) na `KSeF-<numer>` – zapis wymagał praw administratora i zmieniał
+  nazwę raportu wszystkim. Zmiana usunięta; aktualizacja modułu przywraca nazwę „Faktura XML-KSeF”.
+
+### Testy
+
+- `tests/uzytkowe/test_upo_i_podglad.py` – 3 testy (UPO po sprawdzeniu statusu, UPO zapisane przed
+  poprawką, podgląd przez księgową bez roli Administrator). Razem 40 testów.
+
+## [2.1] – 2026-11-26
+
+Wersja modułu: `19.0.2.1` (gałąź 19.0), `18.0.2.1` (gałąź 18.0). Aktualizacja nie wymaga
+migracji danych.
+
+Gałąź 18.0 dostaje zmiany 2.0 i 2.1 w całości (przeniesione z 19.0). Różnice względem 19.0
+wynikają tylko z Odoo 18: grupy uprawnień bez `res.groups.privilege`, telefon alertów
+z pola `mobile` kontaktu.
+
+### Testy
+
+- Testy automatyczne w `tests/` w grupach (tagi Odoo): `hfb_ksef_konfiguracja` (dane po instalacji,
+  szablony, zgodność ze schemą), `hfb_ksef_uzytkowe` (XML faktury VAT porównywany z wzorcami
+  w `tests/data/wzorce/`, numeracja pozycji, korekta), `hfb_ksef_logika` (termin offline, rodzaj
+  korekty). Uruchamianie wszystkich: `--test-tags hfb_ksef`.
+- Środowisko w Dockerze `tests/docker/testy.sh 18` – jednorazowe Odoo + Postgres z `l10n_pl`.
+- Znane, niepoprawione błędy są oznaczone `@znany_blad` (test pominięty z opisem; po naprawie
+  zgłasza się jako FAIL): termin offline bez świąt.
+- Usunięty pusty `tests/test_basic.py` i klucz `test` w manifeście.
+- Pomiar pokrycia kodu: `POKRYCIE=1 tests/docker/testy.sh 18` (raport HTML, tabela, Cobertura).
+- GitLab CI (`.gitlab-ci.yml`): testy przy każdym pushu i w merge requestach (`tests/docker/ci.sh`,
+  obraz `odoo:<wersja>` + `postgres:16`), raport testów JUnit (`tests/docker/junit.py`, znane błędy
+  jako pominięte) i procent pokrycia.
+- Raport testów w jednym pliku HTML (`tests/docker/raport.py`): wyniki, czasy, znane błędy
+  i pokrycie plików; tylko lokalnie: `tests/docker/wyniki/raport-<wersja>.html`.
+- GitLab CI nie wysyła logów ani raportów: do GitLaba trafia tylko wynik joba, procent pokrycia
+  i `junit.xml` (zakładka **Tests**); log Odoo i dane pokrycia zostają w kontenerze joba.
+- Czasy testów w raporcie JUnit (zakładka **Tests** w GitLabie) i 5 najwolniejszych testów w logu joba.
+- `tests/docker/runner-lokalny.sh` – GitLab Runner (executor Docker) w kontenerze na komputerze
+  programisty albo na VM (`RESTART=always`).
+- `tests/README.md` – pełny opis testów: uruchamianie, pisanie testów, wzorce XML, pokrycie,
+  GitLab CI, wymagania wobec runnera, rozwiązywanie problemów.
+- Testy KOR, ZAL i ROZ (zgodność ze schemą i wzorce XML) oraz importu zakupów VAT, ZAL+ROZ i KOR
+  (faktura do importu pochodzi z eksportu tym samym szablonem). Nowy znany błąd: import korekty zakupu księguje rabat w odwrotnym kierunku (in_refund z kwotami ujemnymi).
+
+### Szablony
+
+- Szablon eksportu z konfiguracji providera: pole **Szablon eksportu faktur** (dotąd nieużywane
+  i niewidoczne „Domyślny szablon”) na formularzu providera. Nowe faktury sprzedaży (ręczne,
+  z zamówień, ZAL/ROZ) i duplikaty dostają ten szablon, jeśli nie wskazano innego; noty korygujące
+  i faktury zakupu – nie. Korekta z przycisku **Korekta KSeF** dostaje szablon providera, przez
+  którego wysłano fakturę korygowaną (dotąd korekta i duplikat były bez szablonu – brak panelu
+  KSeF i komunikat „Przypisz szablon XET” przy weryfikacji). Opis w `USER_GUIDE.md` (5.6), `README.md`,
+  `templates/README.md` i `docs/szablony-xet.md`.
+
+- Szablony dostarczane z modułem przeniesione do `templates/`; trafiają tam wyłącznie szablony
+  objęte testami. Nowy `ksef-fa3-uniwersalny.xet.json` (VAT, KOR, ZAL, ROZ i import zakupów)
+  z zależnymi schematami XSD.
+- Usunięte wadliwe szablony z `data/` (`XET.KSeF.FA3.OUT.VAT/KOR/ROZ.PROD.xet.json`,
+  `odoo-18.0-szablon-importu.xet.json`): na czystym Odoo 20 z `l10n_pl` dawały XML niezgodny ze
+  schemą (DataWytworzeniaFa bez czasu, NIP z prefiksem PL, puste P_7, P_12 = nazwa podatku).
+- W szablonie uniwersalnym węzeł `ZamowienieWiersz` (pętla po pozycjach zamówienia) nie czyta już
+  pola z wiersza zamówienia – znika błąd w logu przy eksporcie ZAL; XML bez zmian.
+- Gałąź 18.0: w szablonie uniwersalnym węzły `ZamowienieWiersz` czytają pola pozycji zamówienia
+  w wersji Odoo 18 – `product_uom` (jednostka, `P_8AZ`) i `tax_id` (stawka, `P_12Z`); w Odoo 19+
+  `product_uom_id` i `tax_ids`. Bez tego eksport ZAL kończył się błędem wyrażenia.
+
+### Eksport i import faktur
+
+- Weryfikacja i eksport blokują fakturę sprzedaży (i korektę), w której nabywca ma ten
+  sam NIP co sprzedawca – faktura wystawiona samemu sobie nie dokumentuje sprzedaży.
+  Reguła działa przed generowaniem XML i walidacją XSD (metoda `_ksef_business_errors`
+  na fakturze; docelowo reguły walidacyjne w szablonie XET).
+- Import z KSeF odrzuca fakturę, w której sprzedawcą jest firma importująca (tak jak
+  import z katalogu LocalDir).
+- Wyszukiwanie duplikatu przy imporcie obejmuje wyłącznie dokumenty zakupu tej samej
+  firmy. Wcześniej faktura sprzedaży z tym samym numerem KSeF była uznawana za już
+  zaimportowaną, a log importu był podpinany pod fakturę sprzedaży.
+- Rodzaj faktury (`RodzajFaktury`) jest odczytywany niezależnie od prefiksu przestrzeni
+  nazw. Pliki z prefiksem (np. `<tns:Faktura xmlns:tns="…">`) były dotąd rozpoznawane
+  zastępczo, po strukturze dokumentu.
+- Mniej ostrzeżeń w logu importu: ścieżki relacyjne (np. `partner_id.vat`) i pola pozycji
+  z szablonu są logowane na poziomie DEBUG; ostrzeżenie zostaje dla nieistniejącego pola
+  nagłówka. Log utworzenia faktury podaje „wersja robocza” zamiast `False`.
+- Numeracja pozycji (`NrWierszaFa`): kolejne numery 1..n według kolejności pozycji na
+  fakturze, bez sekcji, notatek i pozycji zaliczek; nadawane przy księgowaniu
+  i generowaniu XML (także weryfikacja wersji roboczej). Wcześniej metoda nadająca
+  numery nie była wywoływana i w XML trafiało ID pozycji. Po wysłaniu faktury numery
+  się nie zmieniają; faktury wysłane wcześniej zachowują numery = ID (zgodnie z KSeF).
+  Korekta: pozycja „stan po” ma numer pozycji korygowanej, pozycje dodane w korekcie
+  dostają kolejne numery. `NrWierszaZam`: numer pozycji w obrębie zamówienia, nadany raz.
+  Numer jest zapisywany w `ksef_line_no` i `ksef_nr_wiersza_fa` (szablony dostarczane
+  z modułem czytają `ksef_nr_wiersza_fa`), więc szablony nie wymagają zmian.
+- Import faktur VAT i ZAL: kwota VAT faktury zakupu dopasowana do dokumentu (`P_14_1`–`P_14_4`),
+  gdy różnica na stawkę nie przekracza 0,05 – linia podatku dostaje kwotę z faktury,
+  zobowiązanie przelicza Odoo, wpis w historii faktury. Nabywca odlicza VAT wykazany
+  w fakturze (art. 86 ust. 2 pkt 1 lit. a ustawy o VAT); w fakturze zaliczkowej VAT
+  liczony jest „w stu” od brutto (art. 106f ust. 1 pkt 3), więc VAT wyliczony przez
+  Odoo od netto różnił się o grosz (np. 936,00 brutto: 175,02 w dokumencie, 175,03
+  w Odoo). Większa różnica – tylko ostrzeżenie w historii. Obejmuje też faktury
+  rozliczeniowe (po dodaniu linii rozliczenia zaliczek). Korekty bez zmian (tam `P_14_x`
+  to różnica i nie odpowiada wprost liniom podatku), faktury w walucie obcej również.
+- Import faktury rozliczeniowej (ROZ): linie „Rozliczenie zaliczki – stawka X% (KSeF: …)”.
+  W ROZ pozycje `FaWiersz` obejmują całą dostawę (art. 106f ust. 3), a `P_13_x`/`P_14_x`/`P_15`
+  – tylko kwotę pozostałą po odjęciu zaliczek. Wcześniej faktura dostawała pełną wartość
+  zamówienia, a VAT z zaliczek był odliczany drugi raz (np. 1170,00 zamiast 234,00 przy
+  zaliczce 936,00). Rozliczenie na stawkę = netto pozycji − `P_13_x`; linia ujemna z tym samym
+  podatkiem, konto z pozycji zaimportowanej faktury ZAL (przy jej braku konto domyślne
+  i ostrzeżenie w historii). Obsługiwane stawki 23/8/5/4%.
+- Import: ostrzeżenie w historii faktury, gdy kwota do zapłaty w Odoo różni się od `P_15`
+  (faktury VAT, ZAL, ROZ).
+- Powiązanie ROZ z fakturami zaliczkowymi tylko z tą samą stroną obrotu (ROZ zakupu → ZAL
+  zakupu, bez anulowanych); wpis „Przekazono informacje o fakturach zaliczkach” tylko
+  przy fakturach z odwołaniem do zaliczek.
+- Import faktury zaliczkowej (ZAL): kwoty faktury zakupu zawsze z podsumowania
+  `P_13_x`/`P_14_x` (lub `P_15`), czyli kwota zaliczki z dokumentu. Wcześniej, gdy plik
+  zawierał `ZamowienieWiersz`, pozycje powstawały z wierszy zamówienia – faktura dostawała
+  wartość całego zamówienia zamiast zaliczki (poprawnie tylko przy zaliczce 100%).
+  `ZamowienieWiersz` są teraz notatkami na fakturze (opis, ilość, cena, wartość netto,
+  stawka), zgodnie z FA(3) i opisem raportów.
+- Import korekty (KOR, KOR_ZAL, KOR_ROZ): `PrzyczynaKorekty` trafia do nowego pola
+  „Przyczyna korekty” (`ksef_przyczyna_korekty`), `P_15ZK` do `ksef_p15zk`, `TypKorekty`
+  także do pola „Typ korekty” (`ksef_correction_type`, wcześniej zostawało „0 – To nie
+  jest korekta”), a numer KSeF faktury korygowanej także do `ksef_numer_korygowanej` –
+  sekcja korekty w formularzu jest widoczna dla korekt importowanych. W formularzu pole
+  typu korekty miało etykietę „Przyczyna korekty” – poprawione na „Typ korekty”.
+  Wymaga aktualizacji modułu (nowe pole).
+- Korekta: numery wierszy faktury korygowanej są odczytywane z pliku XML wysłanego do
+  KSeF (log komunikacji) – plik decyduje niezależnie od szablonu, którym powstał (ID
+  pozycji, kolejność, przesunięcie) i od wartości w bazie; dotyczy też faktur wysłanych
+  przed wprowadzeniem numeracji. Pozycje są dopasowywane po opisie, ilości i wartości
+  netto, a potem po kolejności. Bez pliku zostają numery z bazy (lub ID pozycji),
+  a korekta dostaje ostrzeżenie w historii.
+- Korekta: pozycja faktury korygowanej usunięta z korekty trafia do XML jako wiersz
+  „stan przed” (`StanPrzed`) bez wiersza „po” – wcześniej znikała z pliku, choć kwoty
+  `P_13_x`/`P_15` (różnica) ją uwzględniały. Wiersze korekty są uporządkowane według
+  `NrWierszaFa`.
+- Pozycje `FaWiersz` są wypisywane w kolejności z faktury (wcześniej według ID
+  pozycji – po zmianie kolejności na fakturze wiersze XML jej nie odzwierciedlały).
+- Komunikat błędu weryfikacji XSD wskazuje węzeł szablonu po ścieżce elementu
+  (z numeru linii błędu), a nie pierwszy węzeł o tej samej nazwie. Wcześniej błąd
+  `NIP` nabywcy (`Podmiot2`) był opisywany jako pole NIP sprzedawcy
+  (`company_id.vat_clean`).
+
+### Provider LocalDir
+
+- Import z katalogu: faktura zakupu ma **Status obsługi** „Zaimportowany” z komunikatem „Faktura
+  zaimportowana z katalogu LocalDir” (dotąd „Brak procesu”). Zaimportowana faktura jest powiązana
+  z logiem importu (`ksef_log_id`), z którego liczony jest stan – tak samo przy imporcie z KSeF.
+  Faktury zaimportowane wcześniej zachowują dotychczasowy status.
+
+- Ostrzeżenie dla katalogów w `/tmp` i `/var/tmp`: stała informacja w formularzu
+  konfiguracji oraz pozycja „OSTRZEŻENIE” w teście konfiguracji. Test odczytuje stan
+  faktyczny z `/proc/self/mountinfo`: prywatny `/tmp` usługi (systemd `PrivateTmp`),
+  `tmpfs` (pamięć RAM), a także przypomina o usuwaniu starych plików przez
+  `systemd-tmpfiles` i widoczności katalogu dla innych użytkowników serwera.
+- Wysyłka z logu komunikacji („Wyślij teraz”) kończy operację po zapisie pliku: log
+  dostaje `ksef_operation = completed` i `ksef_status = success` (wcześniej zostawały
+  „Autoryzacja” / „Oczekuje na wykonanie”, przycisk wysyłki był nadal widoczny, a faktura
+  pokazywała „Przetwarzanie operacji KSeF”). Faktura pokazuje „Faktura zapisana
+  w katalogu LocalDir”, a oś czasu faktury – krok „Wysłanie” (`ksef_sent_state`,
+  `ksef_sent_date`). Błąd zapisu ustawia `failed` / `failed` w logu i błąd kroku
+  „Wysłanie” na fakturze.
+- „Wyślij teraz” (log i faktura): nieudana wysyłka pokazuje powiadomienie zamiast
+  `UserError` – wcześniej wycofanie transakcji kasowało zapisane statusy błędu.
+  Przycisk na fakturze wysyła log podpięty do faktury (`ksef_log_id`), a nie
+  najnowszy log dokumentu; po wysyłce formularz jest odświeżany.
+- Przycisk „Sprawdź status LocalDir” pojawia się po wysyłce (warunek widoczności był
+  zapisany starą składnią domeny i przycisk był zawsze ukryty).
+- Nazwa pliku XML eksportu w logu komunikacji: NIP sprzedawcy, rodzaj faktury i numer
+  faktury, np. `7773189641_VAT_FV_2026_00003.xml` (wcześniej nazwa szablonu i ID
+  faktury). Znaki spoza `A-Z a-z 0-9 . -` są zamieniane na `_`.
+- Po zapisie log dostaje faktyczną nazwę pliku z katalogu (wg „Nazewnictwa plików”)
+  i pełną ścieżkę – także gdy przy istniejącym pliku dopisano sufiks `_1`, `_2`
+  (wcześniej `external_id` wskazywał wtedy stary plik). Opcja „Oryginalna nazwa
+  z logu” usuwa z nazwy katalogi i znaki niebezpieczne.
+
+### Logowanie
+
+- Błędy w blokach `except` (38 miejsc) logowane przez `log_error` z `ksef_secrets`:
+  domyślnie jedna linia ERROR jak dotąd; po włączeniu DEBUG dla modułu
+  (`--log-handler=odoo.addons.hfb_xmlmap_exporter:DEBUG`) także stack trace. Komunikat
+  i stack trace przechodzą przez maskowanie danych wrażliwych (tokeny JWT, Bearer,
+  pola typu `token`/`password`).
+
+### Interfejs
+
+- Formularz konfiguracji KSeF: ramki informacyjne na kartach „Sesja KSeF v2”, JET API i token
+  sesyjny na pełnej szerokości (były w `<group>`, przez co zajmowały pół formularza).
+
+- Formularz faktury, zakładka „Szablon Eksportu”: pole szablonu i historia walidacji
+  zajmują pełną szerokość formularza.
+- Lista logów komunikacji: kolumna „Provider” na początku; nowy widok wyszukiwania
+  z filtrami KSeF / LocalDir, Eksport / Import, Błędy, wyszukiwaniem po numerze KSeF,
+  nazwie pliku i providerze oraz grupowaniem po providerze, kierunku i stanie.
+- Formularz logu komunikacji: usunięty przycisk „Wyślij do LocalDir” (był zawsze ukryty
+  i dublował „Wyślij teraz”). Metoda `action_send_localdir` zostaje jako zaślepka
+  wywołująca „Wyślij teraz” – bez niej aktualizacja modułu kończyła się błędem walidacji
+  widoku (widok w bazie z dawnym przyciskiem jest sprawdzany przed przeładowaniem pliku).
+- Formularz szablonu: przycisk „Eksportuj JSON” dostępny także dla szablonu bez
+  załadowanego XSD.
+
+### Dokumentacja i opis modułu
+
+- Instrukcja instalacji: sekcja „Usługa systemd i katalog `/tmp`” (sprawdzenie
+  i wyłączenie `PrivateTmp`, uwaga o `tmpfs`).
+- `USER_GUIDE_🍀.md` przemianowany na `USER_GUIDE.md`.
+- Nowy baner modułu (`static/description/Banner.png`).
+
+### Porządki w kodzie
+
+- Usunięte nieużywane zaślepki `NotImplementedError` w `ProviderKsefApiService`.
+- Usunięty nieużywany plik `models/xml_xsd_node_type_repair.py`.
+- Usunięta nieużywana, starsza logika KSeF w `communication_provider_ksef.py` (12 metod,
+  m.in. `_save_invoice_as_attachment`, `_determine_next_operation`, `_can_process_ksef_step`,
+  `_find_provider`, `_get_base_url`) – zastąpiona wcześniej przez obecny przepływ.
+- Usunięte nieużywane metody faktury i wydruku: `_create_user_friendly_error`
+  (zastąpiona obecnym komunikatem walidacji XSD), `_get_fa_xml_data`/`_get_fa_line_data`
+  (eksport odbywa się przez szablony XET), `_assign_ksef_line_numbers` (zamówienie
+  sprzedaży), pomocnicze metody parsera wydruku oraz `_extract_kor_zal_special_fields`
+  (pozostałość po pracach nad importem KOR_ZAL; jej pola obsługuje aktywny kod importu).
+- Usunięte niepodpięte akcje i metody pomocnicze: `mark_generated`, `mark_validated`,
+  `action_check_status`, `action_import_from_localdir` (zastąpiona przez „Importuj teraz”),
+  `_ksef_timeline_set_sent`/`_accepted` (kroki osi czasu ustawia obsługa API KSeF),
+  `base_action_show_ksef_upo` (zastąpiona przez `action_show_ksef_upo`),
+  `action_import_template_json` (import szablonu odbywa się kreatorem),
+  `action_open_node_form_edit`, `get_type_constraints`, `resolve_xsd_type`.
+- Usunięte nieużywane metody sesji i tokenów w `ProviderKsefApiService` (`_store_tokens`,
+  `_is_access_token_expired`, `session_is_active`, `_store_session`, `_clear_session`) –
+  tokeny i sesję zapisuje bezpośrednio aktywna obsługa API.
+- Usunięte nieużywane pola: `communication.log` – `ksef_invoice_list`, `ksef_target_number`,
+  `ksef_source_list_id`, `ksef_import_mode`, `ksef_import_date` (pozostałość starego importu
+  listy faktur); `communication.provider.ksef` – `api_mode`; `account.move.line` –
+  `ksef_raw_json`; `xml.export.template` – `json_attachment_id` (wraz z plikiem
+  `models/xml_import_template.py`). Kolumny i dane w bazie pozostają nietknięte.
+- Etykieta pola `ksef_p_10`: „P_10 Kwota opustów/obniżek” (w FA(3) `P_10` to kwota
+  opustów, nie ilość).
+
+## [2.0] – 2026-11-26
+
+Wersja modułu: `20.0.2.0` (gałąź 20.0), `19.0.2.0` (gałąź 19.0) i `18.0.2.0` (gałąź 18.0). Aktualizacja uruchamia migrację, która przelicza zapisany
+adres KSeF (`ksef_address_line`) kontaktów i firm do nowego formatu.
+
+### Eksport
+
+- Adres KSeF (`AdresL1`) składany wyłącznie z niepustych członów – bez przecinka na
+  końcu przy pustym kodzie i mieście oraz bez „False False” w adresie firmy.
+- Weryfikacja XSD: komunikat z błędami jest wyświetlany (wcześniej niewidoczny),
+  etykieta pola pochodzi z modelu pętli (np. opis pozycji zamiast numeru faktury),
+  a komunikat zawiera oryginalny tekst walidatora.
+
+### Import faktur zakupowych
+
+- Faktura zaliczkowa (ZAL) bez pozycji `ZamowienieWiersz`: kwota zaliczki jest
+  odtwarzana jako jawne pozycje według stawek VAT z `P_13_x`/`P_14_x`, a przy ich braku
+  jako jedna pozycja z `P_15`. Rozbieżności z `P_14_x`/`P_15` są zapisywane w logu.
+- Adnotacje FA(3) są przenoszone 1:1 do pól `ksef_p*` i nie zmieniają rodzaju faktury:
+  - `P_16` (metoda kasowa) nie oznacza już faktury jako zaliczkowej,
+  - `P_18A` (mechanizm podzielonej płatności) nie oznacza już faktury jako rozliczeniowej,
+  - `P_23` (procedura trójstronna) nie ustawia już procedury marży,
+  - procedura marży jest rozpoznawana z `PMarzy/P_PMarzy`,
+  - dodano przenoszenie `P_18` (odwrotne obciążenie).
+- Brak `RodzajFaktury`: rodzaj jest rozpoznawany ze struktury dokumentu
+  (`DaneFaKorygowanej`, `Zamowienie`, `FakturaZaliczkowa`).
+- Szablon importu: węzły wskazujące pola nieistniejące na `account.move` są pomijane
+  z ostrzeżeniem w logu zamiast przerywać import.
+- Import faktur XML KSeF z katalogu na serwerze (provider LocalDir): pola
+  „Szablon importu faktur”, „Import automatyczny”, katalogi przetworzonych i błędów,
+  przycisk „Importuj teraz”, zadanie CRON co 15 minut. Każdy plik ma własny log;
+  pliki są przenoszone dopiero po zapisie w bazie. Faktury sprzedaży własnej firmy
+  są odrzucane.
+- Wykrywanie duplikatów: numer KSeF albo skrót SHA-256 pliku XML (zapisywany w
+  `ksef_invoice_hash` faktury). Usunięty błąd, w którym log bez numeru KSeF był
+  podpinany pod dowolną fakturę bez numeru KSeF.
+- Szablon importu jest pobierany z konfiguracji providera logu (KSeF lub LocalDir).
+
+### Bezpieczeństwo
+
+- Tokeny KSeF, certyfikaty `.p12`, hasła i klucze API są maskowane w logu serwera,
+  w plikach diagnostycznych i w polu `payload_request` (nowy plik `models/ksef_secrets.py`).
+  Wcześniej log po uwierzytelnieniu zawierał access i refresh token jawnym tekstem.
+- Pliki diagnostyczne `/tmp/odoo_ksef_debug` są tworzone wyłącznie przy poziomie
+  logowania `DEBUG`, z uprawnieniami `0600`. Wcześniej powstawały przy każdym wywołaniu
+  klienta Java i zawierały certyfikaty z hasłami.
+- Odświeżanie tokenu: odpowiedź `401` z KSeF jest poprawnie rozpoznawana i prowadzi do
+  ponownego uwierzytelnienia; w komunikacie błędu widoczna jest treść odpowiedzi KSeF.
+
+### Logowanie
+
+- Poziom `INFO` tylko dla zdarzeń biznesowych; szczegóły techniczne na `DEBUG`.
+- Podsumowania zadań CRON kolejki i importu na `INFO` tylko, gdy coś przetworzono.
+- Jednolity prefiks `[KSeF]`, leniwe formatowanie komunikatów, bez emoji.
+
+### Porządki w kodzie
+
+- Usunięte zdublowane definicje pól: `provider_id`, `qr_report_template_id`,
+  `qr_code_url`, `mf_certificate_pem`, `ksef_sent_date`, wartość `superseded` pola `state`.
+- Usunięte z `account.move` pola używane wyłącznie na wierszach faktury:
+  `ksef_stan_przed`, `ksef_wartosc_zamowienia`, `ksef_is_advance_line`,
+  `ksef_is_before_correction`, `ksef_correction_info`, `ksef_line_correction_type`
+  (pozostają na `account.move.line`). Kolumny w bazie danych pozostają po aktualizacji
+  modułu.
+- Usunięta nieużywana, błędna definicja `map_invoice_type` w `communication_provider_ksef.py`.
+- Pole `ksef_sent_date` ma etykietę „Data przesłania”.
+
+### Dokumentacja
+
+- Dokumentacja wyłącznie w języku polskim, zaktualizowana do Odoo 19 (na gałęzi 18.0 – Odoo 18) i stanu kodu
+  (instrukcja użytkownika, klient Java, bezpieczeństwo, certyfikaty).
+- `docs/architecture.md` przemianowany na `docs/xet-dla-wdrozeniowcow.md`.
+- Usunięty nieaktualny `security/README.md`.
+
+### Repozytorium
+
+- Katalog `.claude/` dodany do `.gitignore`.
+
+---
+
+## Zmiany wcześniejsze
+
+### Dodane
+
+#### communication.provider.ksef
+
+- Dodano pole `api_backend` (Selection: `java | python`)
+  - Umożliwia wybór klienta API KSeF.
+  - Domyślna wartość: `java`.
+
+---
+
+#### communication.log
+
+Dodano wsparcie dla danych kryptograficznych sesji oraz technicznych statusów API.
+
+Nowe pola:
+
+- `ksef_session_key` (Binary)  
+  Klucz sesji AES-256 wykorzystywany do szyfrowania faktur (backend Python).
+
+- `ksef_session_iv` (Binary)  
+  Wektor inicjujący (IV) dla szyfrowania AES.
+
+- `ksef_http_status` (Integer)  
+  Kod odpowiedzi HTTP zwracany przez API KSeF.
+
+- `ksef_api_status_code` (Integer)  
+  Kod statusu logicznego zwracany przez API KSeF.
+
+- `ksef_api_status_message` (Text)  
+  Szczegółowy komunikat odpowiedzi API KSeF.
+
+- `ksef_sent_datetime` (Datetime)  
+  Data i czas skutecznego przesłania dokumentu do KSeF.
+
+---
+
+### Architektura
+
+- Zachowano istniejący mechanizm powiązania dokumentu:
+  - `document_model`
+  - `document_id`
+  - `import_move_id`
+
+- Nie wprowadzono duplikacji pól:
+  - `ksef_reference_number`
+  - `ksef_session_token`
+  - `ksef_invoice_number`
+  - `ksef_number` (account.move)
+  - `ksef_sent_date` (account.move)
+
+- Tokeny (access/refresh) pozostają przechowywane na poziomie firmy.
+- `communication.log` pozostaje źródłem prawdy dla stanu procesu KSeF.
+- Pola w `account.move` pełnią funkcję odzwierciedlenia biznesowego.
+
+---
+
+### Uwagi techniczne
+
+Zmiany przygotowują system do:
+
+- obsługi backendu Python (pełnej lub hybrydowej),
+- rozdzielenia statusów HTTP i statusów logicznych API,
+- bezpiecznej obsługi równoległych sesji,
+- spójnego modelu retry i harmonogramowania.
+
+---
+
+## [18.0.1.12] — 2026-07-31 — Porządkowanie kodu
+
+### Removed
+
+- Usunięto 5 plików `views/*.xml`, których nie było w `__manifest__.py`
+  (nigdy się nie ładowały): `communication_provider_peppol_views.xml`,
+  `communication_provider_poweroffice_views.xml` (odwoływały się do
+  nieistniejących modeli), `ksef_connection_test_result_views.xml`
+  (nieistniejący model), `report_invoice.xml` (odwoływał się do
+  usuniętych pól QR, zastąpiony przez `report_invoice_ksef_qr.xml`),
+  `ksef_invoice_offline.xml` (nigdy niepodpięty do manifestu).
+- Usunięto zdublowane/martwe definicje metod i pól, które w Pythonie
+  były cicho nadpisywane przez późniejszą definicję w tej samej klasie
+  (m.in. `_get_next_operation`, dwie z trzech kopii `_handle_ksef_error`,
+  martwą wersję `_is_token_valid`, `_call_python_http` wraz z zależną od
+  niej `check_status`, `XXX_import_xsd_types_from_attachments`,
+  `XXX_process_invoice_lines_fawiersz`, `xxx_action_confirm`) —
+  w `communication_provider_ksef.py`, `communication_provider_ksef_apiservice.py`,
+  `xml_template.py`, `communication_provider_ksef_addons.py`,
+  `wizard/wizard_template_name.py`.
+
+### Fixed
+
+- Pole `ksef_session_token` miało dwie definicje w tej samej klasie —
+  późniejsza (bez `groups="base.group_system"`) cicho nadpisywała
+  wcześniejszą, przez co token sesji KSeF nie miał ograniczonego dostępu.
+  Przywrócono `groups="base.group_system"`.
+- Pole `executed_by` w `communication.log` analogicznie traciło
+  `tracking=True` — przywrócono, żeby zmiana wykonawcy operacji trafiała
+  do chattera.
+- `cron_ksef_offline_monitor` (auto-wznowienie faktur z trybu OFFLINE)
+  filtrował logi po `self.company_id`, mimo że jest wołany na
+  `AbstractModel` bez kontekstu firmy — cron nigdy nic by nie znalazł.
+  Naprawiono przekazywanie `company_id` z konkretnego logu.
+
+### Added
+
+- Dodano brakujący wpis `ir.cron` (`ir_cron_ksef_offline_monitor`,
+  `active=False`, co 15 minut) aktywujący `cron_ksef_offline_monitor`.
+
+

@@ -1,0 +1,82 @@
+from odoo.tests import tagged
+
+from ..common import KsefTestCommon, binarne
+
+# Minimalne UPO (struktura jak z KSeF, dane fikcyjne)
+# (bez deklaracji XML - Odoo rozpoznaje wtedy text/plain, jak przy UPO z KSeF u testera)
+UPO_XML = b"""<Potwierdzenie xmlns="http://upo.schematy.mf.gov.pl/KSeF/v4-3">
+	<NazwaPodmiotuPrzyjmujacego>Ministerstwo Finansow</NazwaPodmiotuPrzyjmujacego>
+	<NumerReferencyjnySesji>20261202-SE-0000000000-0000000000-00</NumerReferencyjnySesji>
+	<Dokument>
+		<NipSprzedawcy>1234563218</NipSprzedawcy>
+		<NumerKSeFDokumentu>{numer}</NumerKSeFDokumentu>
+		<NumerFaktury>{faktura}</NumerFaktury>
+	</Dokument>
+</Potwierdzenie>"""
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_uzytkowe")
+class TestUpoIPodglad(KsefTestCommon):
+	"""UPO i podgląd faktury KSeF u zwykłego księgowego (zgłoszenie testera 2026-12-02)."""
+
+	def _wyslana(self):
+		faktura = self.hfb_nadaj_numer_ksef(self.hfb_faktura())
+		log = self.env["communication.log"].sudo().create({
+			"direction": "export",
+			"provider_id": self.hfb_provider_importu().id,
+			"document_model": "account.move",
+			"document_id": faktura.id,
+			"file_name": "faktura.xml",
+			"file_data": binarne(self.hfb_xml(faktura)),
+		})
+		return faktura, log
+
+	def _upo(self, faktura):
+		return UPO_XML.replace(b"{numer}", faktura.ksef_number.encode()).replace(b"{faktura}", faktura.name.encode())
+
+	def test_upo_zalacznik_i_pobranie(self):
+		"""UPO po sprawdzeniu statusu: nazwa z numerem KSeF, typ XML, akcja 'UPO KSeF (pobierz)' je znajduje."""
+		faktura, log = self._wyslana()
+		numer = faktura.ksef_number
+		upo = self._upo(faktura)
+		faktura.ksef_number = False  # przed odpowiedzią KSeF faktura nie ma jeszcze numeru
+		log._store_upo_after_status({"ksefNumber": numer}, upo)
+		self.assertEqual(faktura.ksef_number, numer)
+		zalacznik = self.env["ir.attachment"].search([
+			("res_model", "=", "account.move"), ("res_id", "=", faktura.id), ("name", "=like", "UPO%"),
+		])
+		self.assertEqual(zalacznik.name, f"UPO_{numer}.xml")
+		self.assertEqual(zalacznik.mimetype, "application/xml")
+		self.assertEqual(faktura._get_ksef_upo_data()["numer_ksef"], numer)
+
+	def test_upo_zapisane_przed_poprawka(self):
+		"""Faktury już wysłane: UPO_False.xml z typem text/plain też da się pobrać."""
+		faktura, _log = self._wyslana()
+		self.env["ir.attachment"].create({
+			"name": "UPO_False.xml",
+			"raw": self._upo(faktura),
+			"res_model": "account.move",
+			"res_id": faktura.id,
+			"mimetype": "text/plain",
+		})
+		self.assertEqual(faktura._get_ksef_upo_data()["numer_ksef"], faktura.ksef_number)
+
+	def test_podglad_faktury_ksef_bez_roli_administratora(self):
+		"""Przycisk 'Faktura KSeF' działa bez roli Administrator i nie zmienia nazwy raportu."""
+		ksiegowa = self.env["res.users"].create({
+			"name": "Księgowa testowa",
+			"login": "ksiegowa_testowa",
+			"company_id": self.env.company.id,
+			"company_ids": [(6, 0, self.env.company.ids)],
+			"groups_id": [(6, 0, [  # Odoo 18 (od 19: group_ids)
+				self.env.ref("account.group_account_manager").id,
+				self.env.ref("hfb_xmlmap_exporter.group_communication_log_reader").id,
+			])],
+		})
+		self.assertFalse(ksiegowa.has_group("base.group_system"))
+		raport = self.env.ref("hfb_xmlmap_exporter.action_report_ksef_invoice").sudo()
+		nazwa = raport.name
+		faktura, _log = self._wyslana()
+		akcja = faktura.with_user(ksiegowa).action_preview_ksef_pdf()
+		self.assertEqual(akcja["type"], "ir.actions.act_url")
+		self.assertEqual(raport.name, nazwa)

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    
+    <!-- Widok formularza dziedziczący bazowy widok communication.log -->
+    <record id="view_communication_log_form_localdir_buttons" model="ir.ui.view">
+        <field name="name">communication.log.form.localdir.buttons</field>
+        <field name="model">communication.log</field>
+        <field name="inherit_id" ref="hfb_xmlmap_exporter.view_communication_log_form"/>
+        <field name="arch" type="xml">
+            
+            <!-- Dodaj przyciski w headerze -->
+            <xpath expr="//sheet" position="inside">
+                <div class="oe_button_box" name="button_box">
+                    
+                    
+                    <!-- Przycisk "Sprawdź status LocalDir" -->
+                    <button name="action_check_localdir_status" 
+                            type="object"
+                            string="Sprawdź status LocalDir"
+                            class="oe_stat_button btn-secondary"
+                            icon="fa-search"
+                            invisible="provider_type != 'localdir' or state != 'sent'">
+                        <div class="o_stat_info">
+                            <span class="o_stat_text">Status</span>
+                        </div>
+                    </button>
+                    
+                    
+                </div>
+            </xpath>
+            
+            
+        </field>
+    </record>
+
+
+    <!-- ==========================================================
+         FORM VIEW – PROVIDER LocalDir (Odoo 18+)
+         ========================================================== -->
+    <!-- Widok formularza communication.provider.localdir -->
+    <record id="view_communication_provider_localdir_form" model="ir.ui.view">
+        <field name="name">communication.provider.localdir.form</field>
+        <field name="model">communication.provider.localdir</field>
+        <field name="arch" type="xml">
+            <form string="Konfiguracja LocalDir">
+                <header>
+					<button name="provider_test" 
+							type="object"
+							string="Testuj konfigurację"
+							class="oe_highlight"
+							icon="fa-play"/>
+					<button name="action_import_now"
+							type="object"
+							string="Importuj teraz"
+							icon="fa-download"
+							invisible="not input_path"/>
+							
+					<field name="active" widget="boolean_toggle" 
+						   class="oe_button_box" 
+						   invisible="1"/>
+                </header>
+                
+                <sheet>
+                    <group string="Podstawowe">
+                        <field name="name" required="1"/>
+                        <field name="code" required="1"/>
+                    </group>
+
+					<field name="tmp_path_warning" invisible="1"/>
+					<div class="alert alert-warning" role="alert" invisible="not tmp_path_warning">
+						<strong>Katalog w /tmp:</strong>
+						pliki w /tmp mogą być usuwane automatycznie (systemd-tmpfiles, restart serwera),
+						są widoczne dla innych użytkowników serwera, a przy usłudze z PrivateTmp
+						proces Odoo widzi własny, prywatny /tmp. Do trwałej wymiany plików używaj
+						katalogu poza /tmp. Szczegóły: <strong>Testuj konfigurację</strong>
+						oraz instrukcja (rozdział „Usługa systemd i katalog /tmp”).
+					</div>
+
+					<notebook>
+						<page string="Eksport">
+							<group>
+								<field name="output_path" required="1"/>
+								
+								<field name="file_naming" widget="radio"/>
+								
+								<field name="subdirectory_format"/>
+								
+								<field name="auto_create_dirs"/>
+								<field name="overwrite_existing"/>
+							</group>
+						</page>
+						
+						<page string="Import">
+							<group>
+								<field name="input_path"/>
+								<field name="import_pattern"/>
+								<field name="import_template_id"/>
+								<field name="import_enabled"/>
+								<field name="processed_subdir" invisible="delete_after_import"/>
+								<field name="error_subdir"/>
+								<field name="delete_after_import"/>
+							</group>
+							<div class="alert alert-info mt-2" role="alert">
+								<strong>Import faktur XML KSeF z katalogu serwera:</strong>
+								każdy plik zgodny ze wzorcem jest importowany jako faktura zakupowa
+								według wybranego szablonu (jak przy pobieraniu z KSeF).
+								Po imporcie plik trafia do katalogu przetworzonych, a w razie błędu
+								do katalogu błędów (podkatalogi katalogu wejściowego).
+								Duplikaty są rozpoznawane po numerze KSeF z nazwy pliku albo
+								po skrócie SHA-256 pliku. Przy włączonym imporcie automatycznym
+								katalog jest sprawdzany co 15 minut. Katalog musi być dostępny
+								dla użytkownika systemowego Odoo.
+							</div>
+						</page>
+						
+						<page string="Test">
+							<group>
+								<div class="alert alert-warning" role="alert">
+									<i class="fa fa-warning" title="Test"/> 
+									<strong>Przed użyciem przetestuj konfigurację.</strong>
+								</div>
+								
+								<div class="text-center mt-4">
+									<button name="provider_test" 
+											type="object"
+											string="Pełny test konfiguracji"
+											class="btn-primary btn-lg"
+											icon="fa-play"/>
+											
+								</div>
+							</group>
+						</page>
+					</notebook>                    
+                </sheet>
+                
+            </form>
+        </field>
+    </record>
+
+    <!-- LIST VIEW -->
+    <record id="view_communication_provider_localdir_list" model="ir.ui.view">
+        <field name="name">communication.provider.localdir.list</field>
+        <field name="model">communication.provider.localdir</field>
+        <field name="arch" type="xml">
+            <list string="Provider LocalDir">
+                <field name="name"/>
+                <field name="code"/>
+            </list>
+        </field>
+    </record>
+
+</odoo>

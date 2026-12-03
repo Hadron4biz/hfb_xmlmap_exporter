@@ -1,0 +1,456 @@
+# Integracja Odoo z KSeF 2.0 – instrukcja użytkownika
+
+Instrukcja dotyczy modułu `hfb_xmlmap_exporter` (eXtensible Exchange Template – XET)
+dla Odoo 18 i schematu faktury **FA(3)**.
+
+## Spis treści
+
+1. [Wymagania](#1-wymagania)
+2. [Instalacja](#2-instalacja)
+3. [Uprawnienia użytkowników](#3-uprawnienia-użytkowników)
+4. [Szablony XET](#4-szablony-xet)
+5. [Konfiguracja providera KSeF](#5-konfiguracja-providera-ksef) (w tym [5.7. Podatki KSeF](#57-podatki-ksef))
+6. [Wysyłka faktury sprzedaży](#6-wysyłka-faktury-sprzedaży)
+7. [Import faktur zakupowych](#7-import-faktur-zakupowych)
+8. [Automatyzacja (zadania CRON)](#8-automatyzacja-zadania-cron)
+9. [Kontrola procesu](#9-kontrola-procesu)
+10. [Diagnostyka i logi](#diagnostyka-i-logi)
+11. [Rozwiązywanie problemów](#11-rozwiązywanie-problemów)
+12. [Struktura repozytorium](#12-struktura-repozytorium)
+13. [Wsparcie i licencja](#13-wsparcie-i-licencja)
+
+---
+
+## 1. Wymagania
+
+- Odoo 18 (Community lub Enterprise) wraz z wymaganą przez nie wersją Pythona,
+- biblioteki Python z pliku `requirements.txt`: `cryptography`, `lxml`, `markupsafe`,
+  `psycopg2`, `qrcode`, `requests`,
+- dostęp z serwera do API KSeF (HTTPS, port 443),
+- certyfikaty KSeF AUTH (i SIGN dla klienta Java) w formacie `.p12`,
+- opcjonalnie Java 17 – tylko przy wyborze backendu **Java Client**
+  (patrz [JAVA-CLIENT.md](JAVA-CLIENT.md)).
+
+---
+
+## 2. Instalacja
+
+1. Skopiuj katalog modułu do katalogu `addons` Odoo, np.:
+
+		cd /ścieżka/do/odoo/addons
+		git clone https://github.com/Hadron4biz/hfb_xmlmap_exporter.git
+
+2. Zainstaluj zależności Python:
+
+		pip install -r hfb_xmlmap_exporter/requirements.txt
+
+3. Uruchom ponownie Odoo, w **Aplikacjach** odśwież listę modułów, wyszukaj
+   `hfb_xmlmap_exporter` i kliknij **Instaluj**.
+
+### Weryfikacja środowiska
+
+Moduł zawiera skrypt sprawdzający system, Javę, strukturę modułu i pakiety Python:
+
+	cd /ścieżka/do/odoo/addons/hfb_xmlmap_exporter
+	python3 sprawdz-po-instalacji.py . --mode host
+
+Wszystkie opcje skryptu (tryb `odoo.sh`, raport JSON, generowanie `requirements.txt`)
+opisuje [INSTALLATION.md](INSTALLATION.md).
+
+### Usługa systemd i katalog `/tmp` (provider LocalDir)
+
+Jeżeli Odoo działa jako usługa systemd z ustawieniem `PrivateTmp=true`, proces Odoo
+widzi pod `/tmp` własny, prywatny katalog
+(`/tmp/systemd-private-…-odoo.service-…/tmp`), a nie `/tmp` serwera. Ścieżki LocalDir
+w `/tmp` (np. `/tmp/import`) wskazują wtedy inny katalog niż ten widoczny w powłoce:
+pliki z eksportu nie pojawiają się w `/tmp` serwera, a pliki wrzucone do `/tmp`
+nie są widoczne dla importu. Prywatny katalog znika przy restarcie usługi.
+
+Sprawdzenie:
+
+	systemctl show odoo -p PrivateTmp
+
+Jeżeli katalogi LocalDir mają leżeć w `/tmp` serwera, wyłącz to ustawienie
+w pliku usługi (np. `/etc/systemd/system/odoo.service`):
+
+	[Service]
+	PrivateTmp=false
+
+a następnie:
+
+	systemctl daemon-reload
+	systemctl restart odoo
+
+Alternatywnie użyj katalogów poza `/tmp`, należących do użytkownika `odoo`
+(np. `/var/lib/odoo/ksef_in`). `/tmp` bywa systemem plików `tmpfs` (pamięć RAM,
+czyszczony przy restarcie serwera) – sprawdzisz to poleceniem `findmnt /tmp`.
+
+Formularz konfiguracji LocalDir ostrzega, gdy ścieżka leży w `/tmp` lub `/var/tmp`,
+a **Testuj konfigurację** podaje stan faktyczny: prywatny `/tmp` usługi (PrivateTmp),
+`tmpfs` oraz automatyczne usuwanie starych plików przez `systemd-tmpfiles`.
+
+---
+
+## 3. Uprawnienia użytkowników
+
+W formularzu użytkownika, w sekcji **XET / KSeF**, dostępne są dwie grupy:
+
+- **Administrator szablonów XET** – pełna konfiguracja szablonów, węzłów i providerów
+  oraz wgląd w dane techniczne logów komunikacji,
+- **Wysyłka faktur do KSeF** – weryfikacja, wysyłka i śledzenie statusu faktur
+  (bez dostępu do tokenów, surowych danych API i ustawień providera).
+
+Konfigurację providerów może zmieniać wyłącznie administrator systemu.
+Szczegóły: [security/SECURITY.md](security/SECURITY.md).
+
+---
+
+## 4. Szablony XET
+
+Szablon XET (`xml.export.template`) opisuje, jak dane z Odoo trafiają do kolejnych
+elementów XML zgodnych ze schematem XSD. Menu: **XET Provider → Szablony**.
+
+### 4.1. Szablony dostarczone z modułem
+
+W katalogu `templates/` jest szablon objęty testami automatycznymi:
+
+| Plik | Przeznaczenie |
+|---|---|
+| `ksef-fa3-uniwersalny.xet.json` | KSeF FA(3): eksport VAT, KOR, ZAL, ROZ (także KOR_ZAL, KOR_ROZ) i import faktur zakupowych |
+
+Ten sam szablon wybiera się na fakturze (zakładka **Szablon Eksportu**) i jako szablon importu
+w konfiguracji providera. Szczegóły: [templates/README.md](templates/README.md).
+
+Import szablonu: **XET Provider → Kreatory → Import szablonu XET JSON**.
+Konwencję nazw opisuje [docs/szablony-xet.md](docs/szablony-xet.md).
+
+Szablon rozpoznaje stawkę VAT po **nazwie podatku** – patrz [5.7. Podatki KSeF](#57-podatki-ksef).
+
+### 4.2. Tworzenie szablonu ze schematu XSD
+
+1. Utwórz szablon (**XET Provider → Szablony → Nowy**) lub użyj kreatora
+   **XET Provider → Kreatory → Konwersja XSD → XET**.
+2. Kliknij **Wgraj schemę (XSD)** i wskaż plik schematu FA(3).
+3. Kliknij **Import struktury z XSD** – moduł utworzy drzewo węzłów.
+4. Opcjonalnie **Import typów XSD** – typy i ograniczenia służą do formatowania wartości.
+5. Uzupełnij w węzłach źródło wartości (pole, stała, wyrażenie) i warunki użycia.
+6. Sprawdź szablon przyciskiem **Walidacja pełna**.
+
+Gotowy szablon można przenieść do innej instancji przyciskiem **Eksportuj JSON**.
+
+---
+
+## 5. Konfiguracja providera KSeF
+
+Menu: **XET Provider → Konfiguracja → Konfiguracja Dostawców → Provider KSeF**.
+
+### 5.1. Podstawowe
+
+- **Nazwa konfiguracji**, **Kod**, **Aktywny**.
+
+### 5.2. Środowisko i autoryzacja
+
+| Pole | Opis |
+|---|---|
+| **Środowisko API** | `Środowisko testowe API v2` lub `Środowisko produkcyjne API v2` |
+| **URL API KSeF** | test: `https://api-test.ksef.mf.gov.pl/api/v2`, produkcja: `https://api.ksef.mf.gov.pl/api/v2` |
+| **URL dla QR KSeF** | adres weryfikacji faktury w kodzie QR |
+| **KSeF API Backend** | `Java Client` lub `Python HTTP Client` |
+| **Typ autoryzacji** | `Certyfikat .p12/.pfx` lub `Token JET API` |
+| **Ścieżka do plików JAR** | tylko dla backendu Java (domyślnie `/opt/ksef/client/`) |
+
+### 5.3. Certyfikaty
+
+Na zakładce **Certyfikat**:
+
+- **NIP Firmy** – 10 cyfr, wymagany do uwierzytelnienia,
+- **AUTH keystore (.p12)** i hasło – certyfikat uwierzytelniający,
+- **SIGN keystore (.p12)** i hasło – certyfikat podpisu (wymagany dla klienta Java),
+- **Klucz publiczny MF (PEM)** – uzupełniany przyciskiem **Pobierz klucze publiczne MF**.
+
+Zamiast ręcznego wgrywania plików można użyć kreatora **Importuj certyfikaty**,
+który przyjmuje pliki z aplikacji MF, tworzy pliki `.p12` i zapisuje je w konfiguracji.
+Przygotowanie certyfikatów: [docs/przygotowanie-certyfikatow.md](docs/przygotowanie-certyfikatow.md).
+
+### 5.4. Opcje
+
+- **Kontakt alarmowy** – odbiorca powiadomień z zadań CRON (błędy, raport dzienny),
+- **Waliduj przed wysłaniem**, **Automatycznie sprawdzaj status**,
+  **Opóźnienie sprawdzania statusu (min)**,
+- **Szablon wydruku faktury (QR)**, **Tryb debug**.
+
+### 5.5. Import faktur
+
+Zakładka **Import Configuration**:
+
+- **Szablon importu faktur**, **Import faktur włączony**,
+- **Częstotliwość importu (godziny)**, **Dni wstecz (bufor)**,
+- **Typ faktur do importu** – `Faktury wystawione` lub `Faktury odebrane`,
+- **Rozmiar strony API**, **Maksymalna ilość stron**.
+
+### 5.6. Szablon eksportu faktur
+
+Na rekordzie providera (**XET Provider → Providerzy**) pole **Szablon eksportu faktur** wskazuje
+szablon wstawiany automatycznie na nowe faktury sprzedaży firmy: wystawione ręcznie, z zamówień
+(także zaliczki ZAL i faktury końcowe ROZ) i duplikaty. Korekta utworzona przyciskiem **Korekta KSeF**
+dostaje szablon providera, przez którego wysłano fakturę korygowaną (bez niego – szablon faktury
+korygowanej). Szablon wskazany na fakturze ręcznie nie jest nadpisywany. Noty korygujące i faktury
+zakupu nie dostają szablonu. Gdy firma ma kilku providerów z szablonem, pierwszeństwo ma provider KSeF.
+
+### 5.7. Podatki KSeF
+
+Stawkę VAT w XML (`P_12` pozycji, `P_13_x`/`P_14_x` podsumowania) szablon ustala na podstawie
+**nazwy podatku**. Nazwa musi być jedną z wartości typu `TStawkaPodatku` z definicji typów szablonu
+(schema FA(3)): `23`, `22`, `8`, `7`, `5`, `4`, `3`, `0 KR`, `0 WDT`, `0 EX`, `zw`, `oo`, `np I`, `np II`.
+Podatek o innej nazwie (np. „0% Exempt”) nie trafi do właściwego pola podsumowania.
+
+**Automatycznie.** Przy instalacji modułu i przy aktualizacji do 18.0.2.3 moduł dla każdej firmy
+z polskim planem kont (`l10n_pl`):
+
+1. przemianowuje podatki planu kont na nazwy KSeF – to ten sam podatek, konta, grupa i znaczniki
+   raportu VAT zostają; nazwa zmienia się we wszystkich językach:
+
+   | Podatek `l10n_pl` | Sprzedaż | Zakup |
+   |---|---|---|
+   | 23% G, 23% S | `23` | `23` |
+   | 8% | `8` | `8` |
+   | 5% | `5` | `5` |
+   | 0% | `0 KR` | `0 KR` |
+   | 0% Exempt | `zw` | `zw` |
+   | 0% EU G | `0 WDT` | – |
+   | 0% EX G | `0 EX` | – |
+
+2. tworzy brakujące podatki `oo`, `np I`, `np II` (sprzedaż i zakup) jako kopię podatku `0 KR`;
+3. niczego nie usuwa. Jeśli podatek o docelowej nazwie już istnieje (np. utworzony wcześniej ręcznie),
+   podatek z planu kont zostaje bez zmian, a raport to odnotowuje.
+
+Stawek historycznych `22`, `7`, `4`, `3` moduł nie tworzy.
+
+**Ręcznie.** **XET Provider → Konfiguracja → Konfiguracja Dostawców → Provider KSeF**, rekord firmy → przycisk
+**Uzupełnij podatki KSeF** w nagłówku. Używaj po dodaniu nowej firmy, po wczytaniu planu kont albo gdy
+ktoś zmienił nazwę podatku. Przycisk można naciskać wielokrotnie; raport pokazuje, co przemianowano,
+co utworzono i co pominięto („Bez zmian” – wszystko jest na miejscu).
+
+**Do sprawdzenia przez księgową po pierwszym uruchomieniu:**
+
+- konta i znaczniki raportu VAT (JPK) podatków `oo`, `np I`, `np II` – są skopiowane z `0 KR`
+  i zwykle wymagają zmiany,
+- czy w firmie są inne podatki używane na fakturach (np. „0% EU S”, „0% EX S”, „0% Steel”) –
+  takim trzeba nadać nazwę stawki KSeF ręcznie albo zastąpić je podatkami `np II`, `np I`, `oo`.
+
+**Import faktur zakupu** dobiera podatek pozycji najpierw po nazwie równej stawce z dokumentu
+(`P_12`, np. `zw`), potem po wysokości stawki.
+
+**Uwaga przy aktualizacji u klienta:** zmiana nazw jest widoczna dla użytkowników (na fakturach
+i w raportach podatek „0% Exempt” będzie się nazywał `zw`). Faktury z podatkami 0%, zw, WDT
+i eksportu dostają od tej wersji właściwe pola podsumowania `P_13_6_x` i `P_13_7`.
+
+---
+
+## 6. Wysyłka faktury sprzedaży
+
+Na formularzu faktury (`account.move`) dostępne są zakładki **KSeF** i
+**Szablon Eksportu** oraz przyciski w nagłówku.
+
+### 6.1. Weryfikacja
+
+Przycisk **Wymaga Weryfikacji** generuje XML według szablonu i sprawdza go względem XSD.
+Wynik:
+
+- **Weryfikacja Poprawna** – dokument jest gotowy do wysyłki,
+- **Błędy Weryfikacji POWTÓRZ** – lista błędów znajduje się w **Historii walidacji**
+  na zakładce **Szablon Eksportu**; po poprawieniu danych weryfikację należy powtórzyć.
+
+### 6.2. Wysyłka
+
+1. **Zatwierdź wysłanie** – tworzy log komunikacji i umieszcza fakturę w kolejce.
+2. Kolejkę przetwarza zadanie CRON (co minutę). Przycisk **Wyślij Teraz** uruchamia
+   przetwarzanie od razu.
+3. Moduł wykonuje kolejno: uwierzytelnienie, otwarcie sesji, wysyłkę faktury,
+   sprawdzenie statusu, pobranie UPO i zamknięcie sesji.
+
+### 6.3. Status faktury w KSeF
+
+| Status | Znaczenie |
+|---|---|
+| Brak procesu | faktura nie była wysyłana |
+| W kolejce | oczekuje na przetworzenie |
+| W trakcie wysyłki | trwa komunikacja z KSeF |
+| Oczekiwanie na MF | wysłano, oczekiwanie na przetworzenie przez KSeF |
+| Poświadczenie Odbioru | KSeF przyjął fakturę, UPO pobrane |
+| Zaimportowany | faktura zaimportowana z KSeF albo z katalogu (LocalDir) |
+| Błąd | błąd – szczegóły w logu komunikacji |
+| Offline | faktura wystawiona w trybie offline |
+
+### 6.4. Tryb offline
+
+Przycisk **Wystaw fakturę OFFLINE** wystawia fakturę w trybie offline KSeF
+(z kodem QR offline). Zadanie CRON **Offline Monitor** (co 15 minut) sprawdza
+dostępność KSeF i dosyła faktury po przywróceniu połączenia.
+
+### 6.5. Korekta
+
+Dla faktury z numerem KSeF dostępny jest przycisk **Korekta KSeF**, który tworzy
+fakturę korygującą powiązaną z oryginałem.
+
+---
+
+## 7. Import faktur zakupowych
+
+Po włączeniu importu w providerze zadanie CRON **Schedule Import List** (co godzinę)
+pobiera listę faktur z KSeF, tworzy dla każdej nowej faktury log importu, pobiera XML
+i tworzy fakturę zakupową w Odoo. Faktury już zaimportowane są pomijane.
+
+Podczas importu:
+
+- rodzaj faktury (VAT, KOR, ZAL, ROZ, KOR_ZAL, KOR_ROZ, UPR) jest odczytywany z
+  `RodzajFaktury`; gdy go brak – ze struktury dokumentu,
+- adnotacje FA(3) (metoda kasowa, samofakturowanie, odwrotne obciążenie, MPP,
+  procedura trójstronna, procedura marży) są przenoszone do pól faktury,
+- faktura zaliczkowa (ZAL) dostaje pozycje z kwotą zaliczki według stawek VAT
+  z `P_13_x`/`P_14_x` (lub z `P_15`) – tak jak na dokumencie; wiersze zamówienia
+  (`ZamowienieWiersz`) trafiają na fakturę jako notatki, bez wpływu na kwoty,
+- brakujący kontrahent jest tworzony na podstawie danych z XML.
+
+Fakturę można też odtworzyć ręcznie z zapisanego pliku XML: w logu komunikacji,
+na zakładce **Pliki**, przycisk **Odtwórz Fakturę z pliku XML**.
+
+### 7.1. Import z katalogu na serwerze (LocalDir)
+
+Faktury XML KSeF (FA(3)) mogą być importowane z katalogu na serwerze Odoo –
+tym samym mechanizmem co przy pobieraniu z KSeF, różni się tylko źródło plików.
+
+1. **XET Provider → Konfiguracja → Konfiguracja Dostawców → Provider LocalDir**,
+   zakładka **Import**:
+   - **Ścieżka wejściowa** – katalog z plikami XML (dostępny dla użytkownika
+     systemowego Odoo),
+   - **Wzorzec importu** – np. `*.xml`,
+   - **Szablon importu faktur** – ten sam szablon co w providerze KSeF,
+   - **Import automatyczny** – włącza sprawdzanie katalogu co 15 minut,
+   - **Katalog przetworzonych** / **Katalog błędów** – podkatalogi katalogu wejściowego
+     (domyślnie `processed` i `error`),
+   - **Usuń po imporcie** – zamiast przenosić plik do katalogu przetworzonych.
+2. Konfiguracja LocalDir musi być wskazana w providerze komunikacji
+   (**Konfiguracja → Dostawcy Usług**, typ LocalDir).
+3. Import ręczny: przycisk **Importuj teraz** w nagłówku konfiguracji LocalDir.
+
+Zasady:
+
+- każdy plik tworzy log komunikacji z wynikiem importu,
+- po imporcie plik trafia do `processed/`, przy błędzie do `error/`
+  (komunikat błędu jest w logu komunikacji),
+- duplikaty są rozpoznawane po numerze KSeF w nazwie pliku
+  (np. `7491003186-20251222-010040BD5D51-78.xml`) albo po skrócie SHA-256 pliku;
+  plik duplikatu trafia do `processed/` bez tworzenia faktury,
+- plik, w którym sprzedawcą jest własna firma, jest odrzucany (faktura sprzedaży).
+- **kilka firm w jednej bazie:** faktura trafia do firmy, na którą ją wystawiono – po NIP-ie
+  nabywcy z XML (`Podmiot2`, także `Podmiot3`) albo numerze VAT UE nabywcy z innego kraju UE
+  (`KodUE` + `NrVatUE`, np. firma czeska; porównywany z NIP-em firmy, także zapisanym bez kodu
+  kraju – wtedy liczy się kraj firmy), nawet gdy konfiguracja LocalDir należy do innej
+  firmy (wspólny katalog). Firma konfiguracji ma pierwszeństwo, gdy jej NIP pasuje. Gdy żadna
+  firma w Odoo nie ma NIP-u nabywcy, plik trafia do `error/`. Import przyciskiem wymaga dostępu
+  użytkownika do firmy nabywcy (cron działa bez tego ograniczenia),
+- firma nabywcy nie musi mieć własnego providera KSeF: podgląd PDF faktury zakupu bierze adres
+  kodu QR z providera KSeF innej firmy w bazie (bez żadnego providera – podgląd bez kodu QR),
+- import ręczny lub z KSeF faktury wystawionej na inną firmę niż firma logu jest odrzucany
+  z nazwą właściwej firmy.
+
+> **Uwaga – katalogi w `/tmp`.** Przy usłudze systemd z `PrivateTmp=true` proces
+> Odoo widzi własny `/tmp`, inny niż serwer – zob.
+> [Usługa systemd i katalog `/tmp`](#usługa-systemd-i-katalog-tmp-provider-localdir).
+> Katalogi muszą należeć do użytkownika `odoo` lub mieć dla niego prawo zapisu.
+> Przycisk **Testuj konfigurację** pokazuje, czy Odoo widzi katalog, czy ma do niego
+> prawa zapisu i ile plików znalazł.
+
+---
+
+## 8. Automatyzacja (zadania CRON)
+
+Menu: **Ustawienia → Techniczne → Automatyzacja → Zaplanowane akcje**.
+
+| Zadanie | Interwał | Działanie |
+|---|---|---|
+| Provider KSeF: Communication Queue | 1 minuta | przetwarzanie kolejki operacji KSeF |
+| Provider KSeF: Schedule Import List | 1 godzina | planowanie importu faktur |
+| Provider KSeF – Offline Monitor | 15 minut | dosyłanie faktur wystawionych offline |
+| Provider KSeF – Environment Health Check | 1 godzina | kontrola dostępności środowiska |
+| Provider KSeF – Monitor Health Check | 1 godzina | wykrywanie zablokowanych i opóźnionych operacji |
+| Provider KSeF – Communication Report | 1 dzień | raport dzienny do kontaktu alarmowego |
+| Provider LocalDir: Import faktur z katalogu | 15 minut | import faktur XML z katalogów LocalDir z włączonym importem automatycznym |
+
+---
+
+## 9. Kontrola procesu
+
+**XET Provider → Logi komunikacji** – każda operacja (wysyłka, sprawdzenie statusu,
+UPO, import) ma osobny rekord z etapem przetwarzania:
+
+Szkic → Wygenerowano → Zwalidowano → W kolejce → Wysłano → Odebrano / Zaimportowano
+
+oraz stanami **Błąd** i **Zastąpiony inną operacją**. Z faktury do jej logów
+przechodzi się przyciskiem w nagłówku formularza.
+
+Dane techniczne logu (tokeny sesji, treść żądań i odpowiedzi, zakładki **Payload**,
+**Zaawansowane**, **Historia**) widzi wyłącznie **Administrator szablonów XET**.
+
+---
+
+## Diagnostyka i logi
+
+Moduł zapisuje w logu serwera Odoo na poziomie `INFO` wyłącznie zdarzenia biznesowe:
+wysłanie faktury, uwierzytelnienie, pobranie UPO, import faktur, utworzenie faktury
+lub kontrahenta, wysłane powiadomienia. Szczegóły techniczne (kolejne kroki, renderowanie
+szablonu, dane pośrednie) są zapisywane na poziomie `DEBUG`.
+
+Włączenie szczegółów tylko dla modułu:
+
+	odoo-bin ... --log-handler=odoo.addons.hfb_xmlmap_exporter:DEBUG
+
+Przy poziomie `DEBUG` moduł zapisuje też pliki diagnostyczne wywołań klienta Java
+w katalogu `/tmp/odoo_ksef_debug` (uprawnienia tylko dla właściciela procesu Odoo).
+
+Tokeny KSeF, certyfikaty, hasła i klucze API są maskowane (`***`) w logu serwera,
+w plikach diagnostycznych i w podglądzie treści żądania w logu komunikacji.
+
+---
+
+## 11. Rozwiązywanie problemów
+
+| Objaw | Przyczyna i rozwiązanie |
+|---|---|
+| Błąd uwierzytelnienia | Sprawdź NIP firmy, certyfikat AUTH, hasło keystore i zgodność środowiska (test/produkcja) z certyfikatem. |
+| `Brak NIP firmy w konfiguracji KSeF` | Uzupełnij **NIP Firmy** (10 cyfr) w providerze. |
+| Błąd szyfrowania lub sesji | Pobierz ponownie **Klucz publiczny MF** przyciskiem **Pobierz klucze publiczne MF**. |
+| **Błędy Weryfikacji** na fakturze | Lista błędów w **Historii walidacji**; uzupełnij dane faktury (np. NIP i adres kontrahenta) lub mapowanie w szablonie. |
+| Błąd stawki VAT (`P_12`) albo brak pola `P_13_x` w XML | Nazwa podatku na pozycji nie jest stawką KSeF – [5.7. Podatki KSeF](#57-podatki-ksef): przycisk **Uzupełnij podatki KSeF** albo zmiana nazwy podatku. |
+| Brak połączenia z KSeF | Sprawdź dostęp z serwera: `curl -I https://api-test.ksef.mf.gov.pl/api/v2` oraz ustawienia proxy i zapory. |
+| Faktura długo w stanie „Oczekiwanie na MF” | UPO nie jest jeszcze gotowe – moduł ponawia sprawdzenie zgodnie z **Opóźnieniem sprawdzania statusu**. |
+| `JAR file not found` | Patrz [JAVA-CLIENT.md](JAVA-CLIENT.md). |
+
+---
+
+## 12. Struktura repozytorium
+
+	hfb_xmlmap_exporter
+	├── bash/        – skrypty pomocnicze
+	├── data/        – szablony XET (JSON) i dane początkowe
+	├── docs/        – dokumentacja
+	├── i18n/        – tłumaczenia
+	├── models/      – modele Odoo (silnik XET, providery, KSeF)
+	├── reports/     – raport PDF faktury KSeF (FA(3))
+	├── security/    – grupy i uprawnienia
+	├── static/      – opis modułu, grafika, źródła klienta Java
+	├── tests/       – testy
+	├── views/       – widoki, menu, zadania CRON
+	└── wizard/      – kreatory
+
+---
+
+## 13. Wsparcie i licencja
+
+- Dokumentacja techniczna KSeF: https://www.gov.pl/web/ksef/dokumentacja-techniczna
+- Zgłoszenia: https://github.com/Hadron4biz/hfb_xmlmap_exporter/issues
+- Kontakt: Hadron for Business sp. z o.o., info@hadronforbusiness.com
+
+Licencja: **AGPL-3** – szczegóły w pliku [LICENSE.md](LICENSE.md).
+Historia zmian: [docs/changelog.md](docs/changelog.md).
