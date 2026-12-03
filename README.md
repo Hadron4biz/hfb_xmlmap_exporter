@@ -1,5 +1,5 @@
 # 🧩 eXtensible Exchange Template (XET)
-## Base Provider dla Odoo 18
+## Base Provider dla Odoo 16
 
 ## 📌 Opis projektu
 
