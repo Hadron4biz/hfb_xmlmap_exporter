@@ -31,7 +31,7 @@ jedyną działającą drogą.
 |---|---|
 | Java | JDK/JRE 17 dostępna dla użytkownika systemowego, na którym działa Odoo (`odoo`) |
 | Katalog z plikami JAR | pole **Ścieżka do plików JAR** w providerze, domyślnie `/opt/ksef/client/` |
-| Wywołanie | `java <opcje JVM> -jar <plik>.jar --json-input -out stdout`, dane wejściowe jako JSON na standardowym wejściu, wynik jako JSON na standardowym wyjściu |
+| Wywołanie | `java <opcje JVM> -jar <plik>.jar --json-input -out stdout` (`ksef-send-invoice.jar` bez argumentów), dane wejściowe jako JSON na standardowym wejściu, wynik jako JSON na standardowym wyjściu |
 | Opcje JVM | ustawiane przez moduł przy każdym uruchomieniu (`-Xmx2g -Xms512m -XX:MaxMetaspaceSize=512m -XX:+UseSerialGC`); moduł nie czyta zewnętrznych plików konfiguracyjnych JVM |
 | Plik konfiguracyjny klienta | niepotrzebny – moduł przekazuje konfigurację w JSON |
 
@@ -44,8 +44,11 @@ Pliki JAR używane przez moduł:
 | `ksef-send-invoice.jar` | `send_invoice` |
 | `ksef-close-session.jar` | `close_session` |
 | `ksef-check-status.jar` | `check_status` |
-| `ksef-download-upo.jar` | `download_upo` |
-| `ksef-get-received-invoices.jar` | `import_list`, `import_invoice` |
+| `ksef-get-received-invoices.jar` | `import_list`, `import_invoice`, `import_invoices` |
+
+Pobranie UPO (`download_upo`) i odtworzenie faktury zakupowej (`restore_invoice`) wykonuje sam
+moduł (Python) także przy backendzie Java – przy włączonej opcji **Użyj Python** w providerze
+(domyślnie włączona). Klient Java nie ma do tych operacji plików JAR.
 
 Zalecane uprawnienia katalogu z plikami JAR: Odoo ma prawo odczytu, ale nie zapisu
 (np. właściciel `root`, grupa `odoo`, katalog `750`, pliki `640`). Dzięki temu proces Odoo
