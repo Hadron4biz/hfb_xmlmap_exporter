@@ -29,7 +29,7 @@ Hadron for Business. Przekazanie zmian nie przenosi praw do tych koncepcji.
 
 ### 2. Gałęzie
 
-Każda wersja Odoo ma własną gałąź modułu (`15.0` … `20.0`; gałąź 18.0 to `main`).
+Każda wersja Odoo ma własną gałąź modułu (`15.0` … `20.0`).
 Zmiany przygotowuj na gałęzi roboczej utworzonej z gałęzi docelowej:
 
 	git checkout -b feature/nazwa-funkcjonalnosci
