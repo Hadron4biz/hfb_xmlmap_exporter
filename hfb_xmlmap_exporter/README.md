@@ -107,7 +107,7 @@ Provider **KSeF** prezentuje pełne możliwości architektury XET:
 - wyraźne oddzielenie kryptografii od runtime Odoo.
 
 ⚠️ **Uwaga**  
-Skrypty bash, certyfikaty, narzędzia Java oraz obsługa podpisów XAdES zawarte w repozytorium mają charakter **narzędzi integracyjnych / developerskich** i **nie są wymagane** do działania samego modułu Odoo.
+Skrypty bash i certyfikaty zawarte w repozytorium mają charakter **narzędzi integracyjnych / developerskich** i **nie są wymagane** do działania samego modułu Odoo. Klient Java (backend **Java Client**) jest osobnym projektem: [xet-ksef-java-client](https://github.com/Hadron4biz/xet-ksef-java-client).
 
 ---
 

@@ -198,6 +198,8 @@ Nie odpowiada za:
 - szyfrowanie AES  
 - operacje wymagane przez MF  
 
+Klient Java jest osobnym projektem: [xet-ksef-java-client](https://github.com/Hadron4biz/xet-ksef-java-client) (patrz [JAVA-CLIENT.md](JAVA-CLIENT.md)).
+
 ---
 
 ## 6. Tryb offline

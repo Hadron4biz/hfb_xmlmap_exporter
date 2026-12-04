@@ -498,61 +498,19 @@ Utwórz fakturę z minimalnymi danymi / Create invoice with minimal data:
 	└── wizard
 
 - W katalogu `data` znajdują się przykładowe szablony XET / Sample XET templates are located in the `data` directory
-- W katalogu `static/src/java` znajdują się kody źródłowe Java do skompilowania klienta KSeF / Java source code for compiling the KSeF client is located in the `static/src/java` directory
+- Klient Java (backend **Java Client**) jest osobnym projektem / The Java client (**Java Client** backend) is a separate project: https://github.com/Hadron4biz/xet-ksef-java-client
 
 ---
 
-### Instalacja środowiska Java / Java Environment Installation
+### Klient Java / Java Client
 
-Moduł wykorzystuje klienta Java do komunikacji z API KSeF. Przed kompilacją i użyciem należy zainstalować środowisko Java / The module uses a Java client for KSeF API communication. Before compilation and use, install the Java environment.
+Backend **Java Client** wymaga Javy 17 i plików JAR klienta Java. Kod źródłowy, instalacja Javy, budowanie i instalacja plików JAR są opisane w osobnym projekcie / The **Java Client** backend requires Java 17 and the Java client JAR files. Source code, Java installation, building and installing the JAR files are described in a separate project:
 
-#### 1. Instalacja Java / Install Java
-	sudo apt update
-	sudo apt upgrade -y
-	sudo apt install -y openjdk-17-jdk openjdk-17-jre
-	java -version
+https://github.com/Hadron4biz/xet-ksef-java-client
 
-#### 2. Ustawienie domyślnej wersji Java / Set default Java version
-	sudo update-alternatives --config java
-	sudo update-alternatives --config javac
+Wymagania modułu (katalog plików JAR, wywołanie, certyfikaty) – patrz / Module requirements (JAR directory, invocation, certificates) – see [JAVA-CLIENT.md](JAVA-CLIENT.md).
 
-	# Ustaw domyślną wersję (np. OpenJDK 17) / Set default version (e.g., OpenJDK 17)
-	sudo update-java-alternatives -s java-1.17.0-openjdk-amd64
-
-#### 3. Ustawienie środowiska / Set environment variables
-	# Dodaj JAVA_HOME do ~/.bashrc / Add JAVA_HOME to ~/.bashrc
-	echo 'export JAVA_HOME="/usr/lib/jvm/java-17-openjdk-amd64"' >> ~/.bashrc
-	echo 'export PATH="$JAVA_HOME/bin:$PATH"' >> ~/.bashrc
-
-	# Odśwież / Refresh
-	source ~/.bashrc
-
-	# Sprawdź / Verify
-	echo $JAVA_HOME
-
-#### 4. Optymalizacja dla klienta KSeF / Optimization for KSeF client
-	# Stwórz plik konfiguracyjny dla Java opts / Create configuration file for Java opts
-	sudo mkdir -p /etc/odoo/java
-	sudo tee /etc/odoo/java/jvm-opts.conf << 'EOF'
-	# Optymalizacje dla KSeF JAR / Optimizations for KSeF JAR
-	-Xmx2g           # 2GB RAM max
-	-Xms512m         # 512MB initial
-	-XX:MaxMetaspaceSize=512m
-	-XX:+UseG1GC     # Garbage Collector
-	-XX:+UseStringDeduplication
-	-Dfile.encoding=UTF-8
-	-Duser.timezone=Europe/Warsaw
-	EOF
-
-#### 5. Weryfikacja instalacji / Installation verification
-	# Sprawdź wersję Java dla użytkownika odoo / Check Java version for odoo user
-	sudo -u odoo java -version
-
-	# Sprawdź ścieżkę Java / Check Java path
-	sudo -u odoo which java
-
-Po poprawnej instalacji środowiska Java można przystąpić do kompilacji klienta KSeF (szczegóły w katalogu static/src/java) / After successful Java environment installation, proceed to compile the KSeF client (details in the static/src/java directory).
-
+Backend **Python HTTP Client** nie wymaga Javy / The **Python HTTP Client** backend does not require Java.
 
 ---
 
