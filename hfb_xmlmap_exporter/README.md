@@ -1,6 +1,8 @@
 # 🧩 eXtensible Exchange Template (XET)
 ## Base Provider dla Odoo 16
 
+🌐 **Strona projektu:** [ksef.odoo.com](https://ksef.odoo.com/)
+
 ## 📌 Opis projektu
 
 **eXtensible Exchange Template (XET)** to generyczny, oparty o schematy **XSD** silnik wymiany danych dla Odoo, umożliwiający:
@@ -170,5 +172,6 @@ Szczegółowa dokumentacja techniczna (PL) zostanie udostępniona w nowej strukt
 ## 📄 Licencja
 
 AGPL-3  
-© 2017–2027 Hadron for business sp. z o.o.
+© 2017–2027 Hadron for business sp. z o.o.  
+[ksef.odoo.com](https://ksef.odoo.com/)
 
