@@ -1984,7 +1984,7 @@ class CommunicationLog(models.Model):
 								self.env.cr.commit()
 								return {"success": True}
 							#
-							self.mark_error(f"KSeF error {status_code}: {status_desc}", operation='check_status')
+							self.mark_error(f"KSeF error {status_code}: {status_desc}", operation='status')
 							next_operation = 'failed'
 							_logger.error(f"[KSeF] Invoice rejected with code {status_code}: {status_desc}")
 							
@@ -2698,7 +2698,7 @@ class CommunicationLog(models.Model):
 					'move_updated': False,
 					'ksef_number': self.ksef_invoice_number,
 					'invoice_number': invoice.name,
-					'invoice_date': invoice.invoice_date,
+					'invoice_date': invoice.invoice_date.isoformat() if invoice.invoice_date else False,
 					'move_type': invoice.move_type,
 					'state': invoice.state,
 				},
@@ -4108,7 +4108,7 @@ class CommunicationLog(models.Model):
 					payload=json.dumps(result, indent=2)
 				),
 				'mark_error': lambda: self.mark_error(
-					description, operation='check_status'
+					description, operation='status'
 				),
 			}
 			
