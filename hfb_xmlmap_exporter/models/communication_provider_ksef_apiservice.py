@@ -849,8 +849,10 @@ class ProviderKsefApiService:
 				'payload_response': json.dumps(data, ensure_ascii=False)
 			})
 
-			# timeline
-			self._timeline_update('ksef_accepted_state', 'ksef_accepted_date', 'success')
+			# timeline - decyduje kod statusu faktury (np. 440 = duplikat), nie samo powodzenie zapytania
+			stan = self.log._ksef_stan_przyjecia(data)
+			if stan:
+				self._timeline_update('ksef_accepted_state', 'ksef_accepted_date', stan)
 			
 			return {
 				"success": True,

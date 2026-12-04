@@ -95,3 +95,19 @@ class TestUpoIPodglad(KsefTestCommon):
 		except Exception as e:  # noqa: BLE001 - kontroler Odoo łapie każdy wyjątek i zwraca błąd raportu
 			self.fail(f"print_report_name „{raport.print_report_name}” nie jest poprawnym wyrażeniem: {e!r}")
 		self.assertTrue(nazwa)
+
+	def test_numer_ksef_z_upo_v4_3(self):
+		"""download_upo (Python) czyta NumerKSeFDokumentu z UPO v4-3 (przestrzeń nazw MF) i zapisuje go na fakturze."""
+		from unittest.mock import MagicMock, patch
+		faktura, log = self._wyslana()
+		numer = faktura.ksef_number
+		faktura.ksef_number = False
+		odpowiedz = MagicMock(content=UPO_XML.replace(b"{numer}", numer.encode()).replace(b"{faktura}", faktura.name.encode()))
+		dane = {"context": {"upo": {"url": "https://ksef.invalid/upo", "referenceNumber": numer}}}
+
+		with patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef.requests.get",
+				   return_value=odpowiedz):
+			wynik = log._execute_python_download_upo(None, dane)
+
+		self.assertEqual(wynik["data"]["numer_ksef_dokumentu"], numer)
+		self.assertEqual(faktura.ksef_number, numer)

@@ -70,8 +70,8 @@ Wszystkie testy mają też wspólny tag `hfb_ksef`.
 | `uzytkowe/test_korekta.py` | Korekta KSeF (warunki, szablon, XML = wzorzec), Duplikuj |
 | `uzytkowe/test_zaliczki.py` | ZAL 30% i ROZ z zamówienia (XSD, wzorce), import ZAL+ROZ |
 | `uzytkowe/test_zakupy_import.py` | import VAT i KOR, brak duplikatu, własna faktura odrzucona, status „Zaimportowany” |
-| `uzytkowe/test_upo_i_podglad.py` | UPO po wysyłce (nazwa z numerem KSeF, typ XML, pobranie także starych załączników UPO), przycisk „Faktura KSeF” bez roli Administrator; nazwa pliku przy drukowaniu z menu Drukuj (`print_report_name`, #14) |
-| `uzytkowe/test_komunikacja_ksef.py` | wynik `restore_invoice` zapisywalny jako JSON; `mark_error` tylko z dozwolonymi wartościami pola `operation` (#20) |
+| `uzytkowe/test_upo_i_podglad.py` | UPO po wysyłce (nazwa z numerem KSeF, typ XML, pobranie także starych załączników UPO), numer KSeF z UPO v4-3 przy pobraniu UPO (`download_upo`), przycisk „Faktura KSeF” bez roli Administrator; nazwa pliku przy drukowaniu z menu Drukuj (`print_report_name`, #14) |
+| `uzytkowe/test_komunikacja_ksef.py` | wynik `restore_invoice` zapisywalny jako JSON; `mark_error` tylko z dozwolonymi wartościami pola `operation`; `check_status`: odrzucona sesja 445, duplikat faktury – błąd albo sukces przy ponownej wysyłce tej samej faktury; ręczna wysyłka zakończonego logu bez kroku KSeF; oś faktury „Przyjęcie przez KSeF” wg kodu statusu (#20) |
 | `logika/test_terminy.py` | termin offline (dni robocze, weekend, święta) |
 | `logika/test_rodzaj_korekty.py` | mapowanie rodzaju faktury na rodzaj korekty |
 | `logika/test_formatowanie_xsd.py` | formatowanie wartości według typu bazowego XSD: `xsd:dateTime` z datą, `xsd:time`, `xsd:decimal` bez obcinania zer (#13) |

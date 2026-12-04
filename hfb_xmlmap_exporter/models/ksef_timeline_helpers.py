@@ -146,7 +146,10 @@ class CommunicationLogKsefTimeline(models.Model):
 			if operation == 'send_invoice':
 				move.write({"ksef_sent_state": "success" if ok else "error", "ksef_sent_date": now})
 			elif operation == 'check_status':
-				move.write({"ksef_accepted_state": "success" if ok else "error", "ksef_accepted_date": now})
+				# udane zapytanie to nie przyjęcie - decyduje kod statusu KSeF (np. 445 = odrzucenie)
+				stan = self._ksef_stan_przyjecia(result.get("data")) if ok else "error"
+				if stan:
+					move.write({"ksef_accepted_state": stan, "ksef_accepted_date": now})
 
 		return result
 

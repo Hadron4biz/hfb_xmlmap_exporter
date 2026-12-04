@@ -1,5 +1,52 @@
 # Changelog
 
+## [16.1.20] – 2026-12-04
+
+Wersja modułu: `16.1.20`. Bez migracji. Zgłoszenie #20.
+
+### Duplikat faktury
+
+- KSeF zgłasza duplikat (ten sam numer faktury u tego samego sprzedawcy) w statusie **faktury**
+  (kod 440), a sesja dostaje 445 „Błąd weryfikacji, brak poprawnych faktur”. Dotąd moduł
+  przy backendzie Python uznawał każdy duplikat za sukces, a przy backendzie Java pokazywał tylko
+  ogólny błąd 445.
+- Teraz (oba backendy): duplikat to sukces tylko przy **ponownej wysyłce tej samej faktury** –
+  faktura ma już numer KSeF z wcześniejszej wysyłki i jest to numer wskazany przez KSeF.
+  W każdym innym przypadku błąd „Duplikat faktury – numer … jest już w KSeF” z numerem
+  istniejącej faktury w KSeF.
+- Backend Java: moduł czyta listę odrzuconych faktur (`data.failedInvoices`) zwracaną przez
+  `ksef-check-status.jar` z gałęzi 2.0 klienta (`xet-ksef-java-client`); komunikat zawiera
+  numer faktury, kod i opis KSeF. Starszy klient (bez listy) – jak dotąd błąd z kodem sesji.
+
+### Ponowne „Wyślij” na zakończonym logu
+
+- Przycisk ręcznej wysyłki na logu zakończonym błędem (`ksef_operation = failed`) uruchamiał
+  krok KSeF, który nie istnieje: komunikat (np. o duplikacie) był zastępowany przez
+  „Retry 1/3 in 5min: Unknown KSeF operation: failed”. Teraz ręczne wywołanie pomija logi
+  zakończone (`completed`, `failed`) – komunikat zostaje. Ponowna wysyłka – z faktury
+  (nowy log komunikacji).
+
+### Oś faktury: „Przyjęcie przez KSeF”
+
+- Krok był zielony („Przyjęto przez KSeF”) po każdym udanym odczycie statusu – także gdy KSeF
+  fakturę odrzucił (sesja 445, faktura 440 „Duplikat faktury”). Teraz decyduje kod statusu
+  KSeF: 200 – przyjęto, kod błędu – „Błąd przyjęcia przez KSeF”, przetwarzanie w toku – krok bez
+  zmian. Duplikat przy ponownej wysyłce tej samej faktury – przyjęto. Oba backendy.
+
+### UPO: usunięty martwy namespace
+
+- Odczyt `NumerKSeFDokumentu` z pobranego UPO miał drugą próbę z przykładową przestrzenią nazw
+  (`http://crd.gov.pl/wzor/2023/12/13/12648/`), która nie pasuje do żadnej wersji UPO. Usunięta –
+  numer jest szukany po nazwie elementu, niezależnie od wersji (KSeF zwraca domyślnie UPO v4-3).
+  Bez zmiany działania.
+
+### Testy
+
+- `tests/uzytkowe/test_komunikacja_ksef.py`: sesja 445 bez listy faktur, duplikat nowej faktury
+  (błąd), ponowna wysyłka tej samej faktury (sukces), duplikat z innym numerem KSeF (błąd),
+  ręczna wysyłka zakończonego logu nie uruchamia kroku KSeF, krok osi „Przyjęcie przez KSeF”
+  wg kodu statusu (445, 440, ponowna wysyłka, 200, w toku, status faktury backendu Python).
+
 ## [16.1.19] – 2026-12-04
 
 Wersja modułu: `16.1.19`. Bez migracji. Zgłoszenie #20.
