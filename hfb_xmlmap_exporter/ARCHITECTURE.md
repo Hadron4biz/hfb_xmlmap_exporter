@@ -186,8 +186,8 @@ Nie odpowiada za:
 
 Klienta API wybiera pole `api_backend` providera:
 
-- `java` – operacje KSeF wykonują pliki JAR zbudowane na bazie SDK MF
-  (patrz [JAVA-CLIENT.md](JAVA-CLIENT.md)),
+- `java` – operacje KSeF wykonują pliki JAR klienta Java zbudowanego na bazie SDK MF –
+  osobny projekt [xet-ksef-java-client](https://github.com/Hadron4biz/xet-ksef-java-client) (patrz [JAVA-CLIENT.md](JAVA-CLIENT.md)),
 - `python` – operacje wykonuje `ProviderKsefApiService` (HTTP, podpis XAdES, szyfrowanie AES).
 
 Niezależnie od backendu Python odpowiada za:
