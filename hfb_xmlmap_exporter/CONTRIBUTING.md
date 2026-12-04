@@ -158,7 +158,7 @@ For questions about contributing:
 
 Hadron for Business sp. z o.o.
 Email: info@hadronforbusiness.com
-WWW: http://ksef.odoo.com
+WWW: https://ksef.odoo.com/
 
 Dziękujemy za zainteresowanie rozwojem modułu!
 Thank you for your interest in developing the module!
