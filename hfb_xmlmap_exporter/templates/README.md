@@ -6,7 +6,7 @@ i poprawność importu.
 
 | Plik | Przeznaczenie |
 |---|---|
-| `ksef-fa3-uniwersalny.xet.json` | KSeF FA(3): eksport faktur sprzedaży VAT, KOR, ZAL, ROZ (także KOR_ZAL, KOR_ROZ) oraz import faktur zakupowych. Zawiera schemę FA(3) i zależne schematy XSD (walidacja bez dostępu do sieci). |
+| `ksef-fa3-uniwersalny.xet.json` | Szablon **20.0.1** (Odoo 20). KSeF FA(3): eksport faktur sprzedaży VAT, KOR, ZAL, ROZ (także KOR_ZAL, KOR_ROZ) oraz import faktur zakupowych. Zawiera schemę FA(3) i zależne schematy XSD (walidacja bez dostępu do sieci). |
 
 Import: **XET Provider → Kreatory → Import szablonu XET JSON**. Następnie ten sam szablon wskazuje się
 u providera dwa razy: jako **Szablon eksportu faktur** (rekord providera – Odoo wstawia go na nowe faktury
@@ -19,6 +19,8 @@ sprzedaży, duplikaty i korekty KSeF) oraz jako **Szablon importu faktur** (konf
 - NIP bez prefiksu kraju, `P_7` z nazwą produktu, `P_12` jako stawka („23”), a nie nazwa podatku,
 - podatki o nazwach z `TStawkaPodatku` (`zw`, `0 KR`, `oo`, …): przemianowanie podatków `l10n_pl`,
   utworzenie brakujących, faktura `zw` z `P_13_7` (opis: `USER_GUIDE.md`, 5.7),
+- rachunek bankowy (`NrRB`), zapłata całości i częściowa, `P_6` tylko gdy data dostawy różni się od daty
+  wystawienia, nabywca z UE z 10-cyfrowym numerem VAT (`KodUE` + `NrVatUE`, nie `NIP`), `PrefiksPodatnika` przy WDT,
 - import zakupu VAT, ZAL i ROZ (powiązanie z zaliczką, kwoty po rozliczeniu zaliczek), korekty KOR.
 
 Znane ograniczenia modułu (nie szablonu) są opisane w testach oznaczonych `@znany_blad`.

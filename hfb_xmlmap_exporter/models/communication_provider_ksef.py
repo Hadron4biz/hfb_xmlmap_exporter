@@ -819,8 +819,11 @@ class CommunicationLog(models.Model):
 		_logger.debug("[KSeF Cron] Starting KSeF queue processing")
 		
 		if log_ids:
+			# Ręczne wywołanie: bez filtra terminu i statusu, ale nigdy dla sekwencji zakończonej -
+			# krok 'completed'/'failed' nie istnieje i nadpisałby wynik („Unknown KSeF operation”)
 			ready_domain = [
-				("id", "in", log_ids)
+				("id", "in", log_ids),
+				('ksef_operation', 'not in', ['completed', 'failed']),
 			]
 		else:
 			# 1. Znajdź rekordy gotowe do przetworzenia (bez blokady na początku)
@@ -1857,9 +1860,10 @@ class CommunicationLog(models.Model):
 						
 						# Błędy krytyczne - faktura odrzucona
 						if status_code in [130, 140, 330, 400, 440, 441, 442, 443, 444, 445, 446]:
-							# Dla 440 (duplikat) - to nie jest błąd, faktura już istnieje
-							if status_code == 440:
-								_logger.info("[KSeF] Invoice already exists in KSeF (code 440)")
+							# 440 (duplikat): sukces tylko przy ponownej wysyłce tej samej faktury (#20, wariant b)
+							szczegoly_440 = data.get('status', {}).get('details', []) if status_code == 440 else []
+							if status_code == 440 and self._ksef_duplikat_ponowna_wysylka(szczegoly_440):
+								_logger.info("[KSeF] Invoice already exists in KSeF (code 440, resend of the same invoice)")
 								
 								# Zapisz komunikat na fakturze Odoo jeśli istnieje
 								if self.document_model == 'account.move' and self.document_id:
@@ -1893,6 +1897,11 @@ class CommunicationLog(models.Model):
 								self.env.cr.commit()
 								return {"success": True}
 							#
+							if status_code == 440:
+								faktura = self._ksef_faktura_dokumentu()
+								status_desc = "Duplikat faktury – numer %s jest już w KSeF. %s%s" % (
+									faktura.name if faktura else '?', status_desc,
+									(" (%s)" % "; ".join(str(x) for x in szczegoly_440)) if szczegoly_440 else "")
 							self.mark_error(f"KSeF error {status_code}: {status_desc}", operation='status')
 							next_operation = 'failed'
 							_logger.error("[KSeF] Invoice rejected with code %s: %s", status_code, status_desc)
@@ -2685,29 +2694,13 @@ class CommunicationLog(models.Model):
 				# XML może mieć namespace
 				root = ET.fromstring(xml_content)
 				
-				# Szukaj NumerKSeFDokumentu (może być z namespace)
-				namespaces = {
-					'ns': 'http://crd.gov.pl/wzor/2023/12/13/12648/'  # przykładowy namespace UPO
-				}
-				
-				# Próba 1: Bez namespace
+				# NumerKSeFDokumentu po nazwie elementu - niezależnie od przestrzeni nazw (wersji) UPO
 				for elem in root.iter():
 					if elem.tag.endswith('NumerKSeFDokumentu'):
 						numer_ksef = elem.text
 						break
 				
-				# Próba 2: Z namespace
-				if not numer_ksef:
-					for ns in namespaces.values():
-						try:
-							elem = root.find(f'.//{{{ns}}}NumerKSeFDokumentu')
-							if elem is not None and elem.text:
-								numer_ksef = elem.text
-								break
-						except:
-							pass
-				
-				# Próba 3: Szukaj po tekście w całym XML
+				# Awaryjnie: szukaj po tekście w całym XML
 				if not numer_ksef:
 					xml_text = xml_content.decode('utf-8', errors='ignore')
 					import re
@@ -3466,6 +3459,73 @@ class CommunicationLog(models.Model):
 		return current_history
 
 	# zapisuje tokeny i context dla następnych operacji
+	# Numer KSeF: NIP-RRRRMMDD-12 znaków hex-2 znaki hex
+	_KSEF_NUMER_RE = re.compile(r"\b\d{10}-\d{8}-[0-9A-F]{12}-[0-9A-F]{2}\b")
+
+	def _ksef_faktura_dokumentu(self):
+		"""Faktura (account.move) powiązana z logiem albo pusty rekord."""
+		self.ensure_one()
+		if self.document_model == 'account.move' and self.document_id:
+			return self.env['account.move'].browse(self.document_id).exists()
+		return self.env['account.move']
+
+	def _ksef_duplikat_ponowna_wysylka(self, szczegoly):
+		"""
+		Czy duplikat zgłoszony przez KSeF to ponowna wysyłka tej samej faktury (#20, wariant b).
+
+		Tak tylko wtedy, gdy faktura ma już numer KSeF z wcześniejszej wysyłki, a jeśli KSeF
+		podał w szczegółach numer istniejącej faktury - jest to ten sam numer. W każdym innym
+		przypadku numer faktury został użyty dla innej treści i trzeba to zgłosić jako błąd.
+		"""
+		faktura = self._ksef_faktura_dokumentu()
+		if not faktura or not faktura.ksef_number:
+			return False
+		numery = self._KSEF_NUMER_RE.findall(" ".join(str(x) for x in (szczegoly or [])))
+		return not numery or faktura.ksef_number in numery
+
+	def _ksef_stan_przyjecia(self, dane):
+		"""
+		Stan kroku „Przyjęcie przez KSeF” na osi faktury z odpowiedzi statusu KSeF.
+
+		dane: status sesji (backend Java: statusCode, failedInvoices) albo status faktury
+		(backend Python: status.code, status.details). Zwraca 'success', 'error' albo None,
+		gdy KSeF jeszcze przetwarza (kod < 200) - wtedy krok zostaje bez zmian.
+		Duplikat (440) przy ponownej wysyłce tej samej faktury to przyjęcie (#20, wariant b).
+		"""
+		dane = dane or {}
+		status = dane.get('status') if isinstance(dane.get('status'), dict) else {}
+		try:
+			kod = int(dane.get('statusCode') or status.get('code') or 0)
+		except (TypeError, ValueError):
+			return None
+		if kod == 200:
+			return 'success'
+		if kod < 400:
+			return None
+		odrzucone = dane.get('failedInvoices') or []
+		if odrzucone:
+			kody = [str(f.get('statusCode')) for f in odrzucone]
+			szczegoly = [x for f in odrzucone for x in (f.get('statusDetails') or [])]
+		else:
+			kody = [str(kod)]
+			szczegoly = status.get('details') or []
+		if all(k == '440' for k in kody) and self._ksef_duplikat_ponowna_wysylka(szczegoly):
+			return 'success'
+		return 'error'
+
+	@staticmethod
+	def _ksef_opis_odrzuconych(odrzucone):
+		"""Tekst do komunikatu: numer faktury, kod i opis statusu KSeF, szczegóły."""
+		czesci = []
+		for f in odrzucone:
+			tekst = "%s: %s %s" % (f.get('invoiceNumber') or f.get('referenceNumber') or '?',
+								   f.get('statusCode') or '', f.get('statusDescription') or '')
+			szczegoly = f.get('statusDetails') or []
+			if szczegoly:
+				tekst += " (%s)" % "; ".join(str(x) for x in szczegoly)
+			czesci.append(tekst.strip())
+		return "; ".join(czesci)
+
 	def _handle_ksef_success(self, result):
 		"""
 		Obsługuje sukces operacji KSeF - ZAKTUALIZOWANA WERSJA.
@@ -3737,6 +3797,42 @@ class CommunicationLog(models.Model):
 					'ksef_status': 'failed',
 					'provider_message': f"KSeF error {status_code}: {error_desc}",
 				})
+
+			# 4a. ODRZUCONE FAKTURY (klient Java: data.failedInvoices z /sessions/{ref}/invoices/failed)
+			odrzucone = data.get('failedInvoices') or []
+			if odrzucone:
+				def _kod(f):
+					try:
+						return int(f.get('statusCode') or 0)
+					except (TypeError, ValueError):
+						return 0
+				szczegoly = [x for f in odrzucone for x in (f.get('statusDetails') or [])]
+				if all(_kod(f) == 440 for f in odrzucone) and self._ksef_duplikat_ponowna_wysylka(szczegoly):
+					# Ta sama faktura wysłana ponownie - jest już w KSeF pod tym samym numerem
+					faktura = self._ksef_faktura_dokumentu()
+					description = "Faktura jest już w KSeF (ponowna wysyłka), numer KSeF: %s" % faktura.ksef_number
+					state, core_method = 'received', 'mark_received'
+					update_vals.update({
+						'ksef_operation': 'completed',
+						'ksef_next_operation': 'none',
+						'ksef_status': 'success',
+						'provider_message': description,
+					})
+				else:
+					if all(_kod(f) == 440 for f in odrzucone):
+						numery = ", ".join(f.get('invoiceNumber') or '?' for f in odrzucone)
+						description = "Duplikat faktury – numer %s jest już w KSeF. %s" % (
+							numery, self._ksef_opis_odrzuconych(odrzucone))
+					else:
+						description = "KSeF error %s: faktury odrzucone – %s" % (
+							status_code, self._ksef_opis_odrzuconych(odrzucone))
+					state, core_method = 'error', 'mark_error'
+					update_vals.update({
+						'ksef_operation': 'failed',
+						'ksef_next_operation': 'none',
+						'ksef_status': 'failed',
+						'provider_message': description,
+					})
 		
 			# 5. ZAPISZ KSeF WARTOŚCI
 			self.write(update_vals)

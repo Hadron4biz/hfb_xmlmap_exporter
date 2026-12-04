@@ -129,8 +129,11 @@ class CommunicationLogKsefTimeline(models.Model):
 					move.ksef_sent_date = fields.Datetime.now()
 
 				if operation in ['check_status'] and result.get("success") == True:
-					move.ksef_accepted_state = "success"
-					move.ksef_accepted_date = fields.Datetime.now()
+					# udane zapytanie to nie przyjęcie - decyduje kod statusu KSeF (np. 445 = odrzucenie)
+					stan = self._ksef_stan_przyjecia(result.get("data"))
+					if stan:
+						move.ksef_accepted_state = stan
+						move.ksef_accepted_date = fields.Datetime.now()
 				elif operation in ['check_status'] and result.get("success") != True:
 					move.ksef_accepted_state = "error"
 					move.ksef_accepted_date = fields.Datetime.now()
