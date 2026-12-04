@@ -1,5 +1,17 @@
 # Changelog
 
+## [15.1.10] – 2026-12-04
+
+Wersja modułu: `15.1.10`. Bez migracji. Przeniesione z gałęzi 16.0/18.0–20.0 (zgłoszenie #20).
+
+### Fixed
+
+- Odrzucenie faktury przez KSeF (status sesji np. 445 „Błąd weryfikacji, brak poprawnych faktur”)
+  kończyło się komunikatem „Wrong value for communication.log.operation: 'check_status'”, a opis
+  błędu KSeF przepadał. Do pola `operation` trafia teraz dozwolona wartość `status`.
+- `restore_invoice` (odtworzenie faktury zakupowej po imporcie): data w wyniku jako tekst ISO –
+  odpowiedź zapisywana jako JSON (wcześniej „JSON parse error”; faktura powstawała poprawnie).
+
 ## [Unreleased]
 
 ### Added
