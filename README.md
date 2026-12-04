@@ -195,6 +195,6 @@ Pełna instrukcja: [USER_GUIDE.md](USER_GUIDE.md).
 ## 📄 Licencja
 
 AGPL-3  
-© 2017–2027 Hadron for business sp. z o.o.  
+© 2014–2027 Hadron for business sp. z o.o.  
 [ksef.odoo.com](https://ksef.odoo.com/)
 
