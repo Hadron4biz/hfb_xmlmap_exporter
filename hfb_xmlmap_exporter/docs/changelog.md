@@ -1,5 +1,28 @@
 # Historia zmian
 
+## [2.10] – 2026-12-04
+
+Wersja modułu: `18.0.2.10`. Bez migracji – zmiany tylko w plikach dokumentacji i opisu modułu.
+
+### Klient Java – osobny projekt
+
+- Usunięty katalog `static/src/java` (kod źródłowy klienta Java). Był to stary etap klienta
+  (argumenty wiersza poleceń, bez `--json-input`), niezgodny z wywołaniem z modułu, i nie dawał
+  się zbudować (układ katalogów niezgodny z `build.gradle.kts`, brak `gradlew`).
+- Klient Java jest rozwijany jako osobny projekt:
+  https://github.com/Hadron4biz/xet-ksef-java-client
+- `JAVA-CLIENT.md` opisuje teraz tylko to, czego oczekuje moduł: Java 17, katalog plików JAR
+  (domyślnie `/opt/ksef/client/`), wywołanie `--json-input -out stdout`, lista plików JAR,
+  certyfikaty AUTH i SIGN, zalecane uprawnienia (Odoo czyta pliki JAR, ale nie może ich zapisać).
+- Backend **Java Client** jest nadal w pełni obsługiwany – kod modułu bez zmian.
+
+### Opis modułu
+
+- `static/description/index.html`: zamiast „dołączony klient Java” – klient Java jako osobny
+  projekt z linkiem. Poprawione zdanie, że Odoo i XET nie przechowują kluczy i nie podpisują:
+  certyfikaty i tokeny są w konfiguracji providera w bazie Odoo, a podpis wykonuje klient Java
+  albo (backend Python) sam moduł.
+
 ## [2.9] – 2026-12-03
 
 Wersja modułu: `18.0.2.9`. Aktualizacja uruchamia migrację (nazwa pliku raportu). Zgłoszenie #14.

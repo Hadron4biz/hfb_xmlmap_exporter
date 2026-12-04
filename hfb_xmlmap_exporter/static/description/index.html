@@ -127,14 +127,15 @@
 <section class="oe_container oe_dark">
     <div class="oe_row oe_spaced">
         <div class="oe_span12">
-            <h3>Dołączony klient Java – komunikacja i bezpieczeństwo</h3>
+            <h3>Klient Java – komunikacja i bezpieczeństwo</h3>
             <p>
                 W przypadku integracji z Krajowym Systemem e-Faktur (KSeF)
                 wymagane są operacje kryptograficzne, takie jak podpisy,
                 szyfrowanie oraz obsługa sesji.
             </p>
             <p>
-                Z tego powodu XET wykorzystuje <strong>dołączony klient Java</strong>,
+                Z tego powodu XET może wykorzystywać <strong>klient Java</strong>
+                (osobny projekt: <a href="https://github.com/Hadron4biz/xet-ksef-java-client" target="_blank" rel="noopener noreferrer">xet-ksef-java-client</a>),
                 który realizuje wyłącznie warstwę technicznej komunikacji:
             </p>
             <ul>
@@ -144,9 +145,12 @@
                 <li>komunikację zgodną z protokołem KSeF.</li>
             </ul>
             <p>
-                Odoo oraz XET nie przechowują kluczy kryptograficznych
-                i nie realizują operacji podpisu – klient Java jest
-                w pełni odseparowanym komponentem technicznym.
+                Certyfikaty KSeF (AUTH i SIGN) wraz z hasłami oraz tokeny sesji
+                są przechowywane w konfiguracji providera w bazie Odoo – dostęp
+                do niej należy ograniczyć do administratorów. Przy backendzie Java
+                podpis i szyfrowanie wykonuje klient Java uruchamiany jako osobny
+                proces; przy backendzie Python te same operacje wykonuje moduł.
+                Dane wrażliwe są maskowane w logach i plikach diagnostycznych.
             </p>
         </div>
     </div>
@@ -224,8 +228,9 @@
                     strukturę dokumentu, warunki oraz walidację przed wysyłką,
                 </li>
                 <li>
-                    <strong>dołączony klient Java</strong> realizuje wyłącznie
-                    techniczną komunikację z KSeF (kryptografia, sesje, protokół),
+                    <strong>backend komunikacji</strong> – klient Java albo wbudowany
+                    klient Python – realizuje techniczną komunikację z KSeF
+                    (kryptografia, sesje, protokół),
                 </li>
                 <li>
                     <strong>użytkownik biznesowy</strong> podejmuje świadomą
@@ -260,9 +265,9 @@
             </p>
 
             <p>
-                Komunikacja z KSeF realizowana jest przez wydzielony komponent
-                techniczny (klient Java), odpowiedzialny za obsługę protokołu KSeF
-                oraz operacje kryptograficzne.
+                Komunikacja z KSeF realizowana jest przez wybrany backend: klient Java
+                (osobny proces, podpis XAdES) albo wbudowany klient Python. Backend
+                odpowiada za obsługę protokołu KSeF oraz operacje kryptograficzne.
             </p>
 
             <p>
