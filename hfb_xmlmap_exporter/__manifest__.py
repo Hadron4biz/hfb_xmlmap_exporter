@@ -24,7 +24,7 @@
 	"version": "15.1.9",
 	"license": "AGPL-3",
 	"author": "Andrzej Wiśniewski",
-	"website": "https://wisand.eu",
+	"website": "https://ksef.odoo.com",
 	"depends": [
 		"base",
 		"mail",

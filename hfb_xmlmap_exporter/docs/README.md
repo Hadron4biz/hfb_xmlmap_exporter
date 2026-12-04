@@ -11,7 +11,7 @@ Moduł Odoo 15 do mapowania pól modeli Odoo na strukturę XML opisaną schemate
 | Nazwa techniczna | `hfb_xmlmap_exporter` |
 | Wersja | 15.1.6 |
 | Autor | Andrzej Wiśniewski |
-| Strona | https://wisand.eu |
+| Strona | https://ksef.odoo.com/ |
 | Licencja | AGPL-3 |
 | Aplikacja | tak |
 
