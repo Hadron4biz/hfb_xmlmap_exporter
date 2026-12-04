@@ -1,6 +1,7 @@
 import ast
 import json
 import os
+from unittest.mock import patch
 
 from odoo.tests import tagged
 
@@ -58,3 +59,149 @@ class TestKomunikacjaKsef(KsefTestCommon):
 							and argument.value.value not in dozwolone):
 						bledne.append("%s:%s operation=%r" % (nazwa, wezel.lineno, argument.value.value))
 		self.assertFalse(bledne, "Wartości spoza %s: %s" % (sorted(dozwolone), ", ".join(bledne)))
+
+	# --- check_status: odrzucenie faktury i duplikat (#20, wariant b) -------------------------
+
+	NUMER_KSEF = "1234563218-20261204-0A1B2C3D4E5F-7A"
+
+	def _log_check_status(self, faktura):
+		provider = self.hfb_provider_importu()
+		return self.env["communication.log"].sudo().create({
+			"direction": "export",
+			"provider_id": provider.id,
+			"document_model": "account.move",
+			"document_id": faktura.id,
+			"ksef_operation": "check_status",
+			"state": "sent",
+		})
+
+	def _wynik_445(self, odrzucone=None):
+		dane = {
+			"httpStatus": 200, "statusCode": 445,
+			"statusDescription": "Błąd weryfikacji, brak poprawnych faktur",
+			"hasUPO": False, "upoAvailable": False,
+			"response": {"status": {"code": 445, "description": "Błąd weryfikacji, brak poprawnych faktur"},
+			             "invoiceCount": 1, "failedInvoiceCount": 1},
+		}
+		if odrzucone is not None:
+			dane["failedInvoices"] = odrzucone
+		return {"success": True, "data": dane, "context": {"operation": "check_status"}}
+
+	def _duplikat(self, faktura):
+		return [{
+			"ordinalNumber": 1, "invoiceNumber": faktura.name,
+			"referenceNumber": "20261204-EE-0000000000-0000000000-00",
+			"statusCode": 440, "statusDescription": "Duplikat faktury",
+			"statusDetails": ["Duplikat faktury o numerze KSeF: %s" % self.NUMER_KSEF],
+		}]
+
+	def test_check_status_445_bez_listy_faktur(self):
+		"""Odrzucona sesja bez szczegółów (stary klient Java) - błąd z kodem KSeF."""
+		faktura = self.hfb_faktura()
+		log = self._log_check_status(faktura)
+
+		log._handle_ksef_success(self._wynik_445())
+
+		self.assertEqual(log.ksef_operation, "failed")
+		self.assertEqual(log.state, "error")
+		self.assertIn("KSeF error 445", log.provider_message)
+
+	def test_check_status_duplikat_nowej_faktury_to_blad(self):
+		"""Numer faktury użyty już w KSeF dla innej faktury - błąd z numerem i opisem KSeF."""
+		faktura = self.hfb_faktura()
+		log = self._log_check_status(faktura)
+
+		log._handle_ksef_success(self._wynik_445(self._duplikat(faktura)))
+
+		self.assertEqual(log.ksef_operation, "failed")
+		self.assertEqual(log.state, "error")
+		self.assertIn("Duplikat faktury", log.provider_message)
+		self.assertIn(faktura.name, log.provider_message)
+		self.assertIn(self.NUMER_KSEF, log.provider_message)
+		self.assertFalse(faktura.ksef_number)
+
+	def test_check_status_duplikat_ponownej_wysylki_to_sukces(self):
+		"""Ta sama faktura wysłana ponownie (ma już ten numer KSeF) - koniec bez błędu."""
+		faktura = self.hfb_faktura()
+		faktura.ksef_number = self.NUMER_KSEF
+		log = self._log_check_status(faktura)
+
+		log._handle_ksef_success(self._wynik_445(self._duplikat(faktura)))
+
+		self.assertEqual(log.ksef_operation, "completed")
+		self.assertNotEqual(log.state, "error")
+		self.assertIn(self.NUMER_KSEF, log.provider_message)
+
+	def test_check_status_duplikat_inny_numer_ksef_to_blad(self):
+		"""Faktura ma numer KSeF, ale duplikat wskazuje inny - to nie ponowna wysyłka."""
+		faktura = self.hfb_faktura()
+		faktura.ksef_number = "1234563218-20261101-FFFFFFFFFFFF-01"
+		log = self._log_check_status(faktura)
+
+		log._handle_ksef_success(self._wynik_445(self._duplikat(faktura)))
+
+		self.assertEqual(log.ksef_operation, "failed")
+		self.assertEqual(log.state, "error")
+		self.assertIn("Duplikat faktury", log.provider_message)
+
+	def test_reczna_wysylka_zakonczonego_logu_nic_nie_robi(self):
+		"""Ponowne „Wyślij” na logu zakończonym błędem nie uruchamia kroku KSeF.
+
+		Bez tego krok z ksef_operation='failed' kończy się „Unknown KSeF operation: failed”,
+		nadpisuje komunikat (np. o duplikacie) i planuje ponowienia.
+		"""
+		faktura = self.hfb_faktura()
+		log = self._log_check_status(faktura)
+		log._handle_ksef_success(self._wynik_445(self._duplikat(faktura)))
+		komunikat = log.provider_message
+		Log = type(self.env["communication.log"])
+
+		with patch.object(Log, "_process_single_ksef_step", autospec=True) as krok:
+			self.env["communication.log"]._cron_process_ksef_queue(log_ids=[log.id])
+
+		krok.assert_not_called()
+		self.assertEqual(log.ksef_operation, "failed")
+		self.assertEqual(log.provider_message, komunikat)
+
+	# --- oś faktury: krok „Przyjęcie przez KSeF” wg kodu statusu, nie wg powodzenia zapytania ---
+
+	def _os_po_check_status(self, faktura, wynik):
+		"""Krok check_status backendu Java z podstawionym wynikiem klienta."""
+		from ...models.communication_provider_ksef import CommunicationLog
+		log = self._log_check_status(faktura)
+		with patch.object(CommunicationLog, "_execute_ksef_java_operation", return_value=wynik):
+			log._execute_ksef_java_operation(log.provider_id)
+		return faktura.ksef_accepted_state
+
+	def test_os_duplikat_nowej_faktury_to_blad_przyjecia(self):
+		faktura = self.hfb_faktura()
+		self.assertEqual(self._os_po_check_status(faktura, self._wynik_445(self._duplikat(faktura))), "error")
+
+	def test_os_sesja_445_bez_listy_to_blad_przyjecia(self):
+		faktura = self.hfb_faktura()
+		self.assertEqual(self._os_po_check_status(faktura, self._wynik_445()), "error")
+
+	def test_os_ponowna_wysylka_to_przyjecie(self):
+		faktura = self.hfb_faktura()
+		faktura.ksef_number = self.NUMER_KSEF
+		self.assertEqual(self._os_po_check_status(faktura, self._wynik_445(self._duplikat(faktura))), "success")
+
+	def test_os_sesja_200_to_przyjecie(self):
+		faktura = self.hfb_faktura()
+		wynik = {"success": True, "data": {"statusCode": 200, "statusDescription": "Sesja przetworzona"}}
+		self.assertEqual(self._os_po_check_status(faktura, wynik), "success")
+
+	def test_os_sesja_w_toku_bez_zmiany(self):
+		faktura = self.hfb_faktura()
+		wynik = {"success": True, "data": {"statusCode": 170, "statusDescription": "Sesja zamknięta, przetwarzanie"}}
+		self.assertFalse(self._os_po_check_status(faktura, wynik))
+
+	def test_os_status_faktury_440_backend_python(self):
+		"""Backend Python: status faktury (nie sesji) 440 z numerem KSeF w szczegółach."""
+		faktura = self.hfb_faktura()
+		log = self._log_check_status(faktura)
+		dane = {"status": {"code": 440, "description": "Duplikat faktury",
+		                   "details": ["Duplikat faktury o numerze KSeF: %s" % self.NUMER_KSEF]}}
+		self.assertEqual(log._ksef_stan_przyjecia(dane), "error")
+		faktura.ksef_number = self.NUMER_KSEF
+		self.assertEqual(log._ksef_stan_przyjecia(dane), "success")
