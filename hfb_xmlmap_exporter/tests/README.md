@@ -71,6 +71,7 @@ Wszystkie testy mają też wspólny tag `hfb_ksef`.
 | `uzytkowe/test_zaliczki.py` | ZAL 30% i ROZ z zamówienia (XSD, wzorce), import ZAL+ROZ |
 | `uzytkowe/test_zakupy_import.py` | import VAT i KOR, brak duplikatu, własna faktura odrzucona, status „Zaimportowany” |
 | `uzytkowe/test_upo_i_podglad.py` | UPO po wysyłce (nazwa z numerem KSeF, typ XML, pobranie także starych `UPO_False.xml`), przycisk „Faktura KSeF” bez roli Administrator; nazwa raportu „Faktura XML-KSeF” przywracana we wszystkich językach (#2); nazwa pliku przy drukowaniu z menu Drukuj (`print_report_name`, #14) |
+| `uzytkowe/test_komunikacja_ksef.py` | wynik `restore_invoice` zapisywalny jako JSON; `mark_error` tylko z dozwolonymi wartościami pola `operation` (#20) |
 | `uzytkowe/test_import_wiele_firm.py` | kilka firm w bazie: import LocalDir do firmy nabywcy (NIP w `Podmiot2`; nabywca z UE: `KodUE` + `NrVatUE`), nabywca spoza Odoo odrzucony, import ręczny do niewłaściwej firmy odrzucony (#10) |
 | `logika/test_terminy.py` | termin offline (dni robocze, weekend, święta) |
 | `logika/test_rodzaj_korekty.py` | mapowanie rodzaju faktury na rodzaj korekty |

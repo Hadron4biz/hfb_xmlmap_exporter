@@ -1,5 +1,25 @@
 # Historia zmian
 
+## [2.11] – 2026-12-04
+
+Wersja modułu: `19.0.2.11`. Bez migracji. Zgłoszenie #20.
+
+### Poprawki
+
+- Odrzucenie faktury przez KSeF (status sesji np. 445 „Błąd weryfikacji, brak poprawnych faktur”)
+  kończyło się komunikatem „Wrong value for communication.log.operation: 'check_status'”, a opis
+  błędu KSeF przepadał. Moduł przekazywał do pola `operation` wartość spoza listy – teraz
+  `status`. Dotyczy każdego backendu (Java i Python).
+- `restore_invoice` (odtworzenie faktury zakupowej po imporcie): wynik zawierał datę jako obiekt,
+  przez co odpowiedź nie była zapisywana jako JSON („JSON parse error”, „Attempted to handle success
+  for already completed operation”). Data jest teraz tekstem ISO. Faktura zakupowa powstawała
+  poprawnie także wcześniej.
+
+### Testy
+
+- `tests/uzytkowe/test_komunikacja_ksef.py`: wynik `restore_invoice` zapisywalny jako JSON;
+  każde `mark_error(..., operation=...)` w kodzie modułu używa wartości dozwolonej dla pola `operation`.
+
 ## [2.10] – 2026-12-04
 
 Wersja modułu: `19.0.2.10`. Bez migracji – zmiany tylko w plikach dokumentacji i opisu modułu.
