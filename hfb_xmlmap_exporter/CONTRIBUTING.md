@@ -33,7 +33,7 @@ zgłoszenia, etykiety, commity, przenoszenie zmian między gałęziami, CI i wer
 
 ### 2. Gałęzie
 
-Każda wersja Odoo ma własną gałąź modułu (`15.0` … `20.0`; gałąź 18.0 to `main`).
+Każda wersja Odoo ma własną gałąź modułu (`15.0` … `20.0`).
 Zmiany przygotowuj na gałęzi roboczej utworzonej z gałęzi docelowej:
 
 	git checkout -b feature/nazwa-funkcjonalnosci

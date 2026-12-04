@@ -29,9 +29,9 @@ zamykamy dopiero, gdy zgłaszający potwierdzi poprawkę.
 
 | Gałąź | Odoo | Wersja modułu | Uwagi |
 |---|---|---|---|
-| `20.0` | 20 | `20.0.2.x` | zmiany zwykle powstają tutaj |
+| `20.0` | 20 | `20.0.2.x` | gałąź domyślna GitLaba (szablony zgłoszeń, ta instrukcja); zmiany zwykle powstają tutaj |
 | `19.0` | 19 | `19.0.2.x` | |
-| `main` | 18 | `18.0.2.x` | gałąź domyślna GitLaba (szablony zgłoszeń, ta instrukcja) |
+| `18.0` | 18 | `18.0.2.x` | |
 | `16.0` | 16 | `16.1.x` | **produkcja u klientów** – osobny kod, część funkcji jeszcze nieprzeniesiona (etykieta ~port) |
 
 - Każda opublikowana zmiana podnosi wersję w `__manifest__.py` i dostaje sekcję w
@@ -121,8 +121,7 @@ Testy: 40 testów, 0 failed, 0 error(s) (Odoo 20); nowy test na kodzie sprzed po
 - Linia `Testy:` – co uruchomiono i z jakim wynikiem.
 - **Pliki dodawaj z nazwy** (`git add models/upo_pdf.py …`), nie `git add .` ani `git add models/` –
   inaczej trafiają `__pycache__`, logi i pliki lokalne.
-- `commit.sh` dodaje wszystkie pliki i wypycha zawsze na `main` – nie używaj go na gałęziach
-  `20.0`, `19.0`, `16.0`.
+- Nie używaj skryptów, które dodają wszystkie pliki naraz (`git add .`) i wypychają na stałą gałąź.
 
 Duże zmiany (nowa funkcja, refaktoring) – na gałęzi roboczej `fix/…` / `feature/…` i merge
 request do gałęzi docelowej; CI uruchomi się w MR. Drobne poprawki – bezpośrednio na gałęzi.
@@ -131,7 +130,7 @@ request do gałęzi docelowej; CI uruchomi się w MR. Drobne poprawki – bezpo�
 
 ## 5. Przeniesienie na pozostałe gałęzie
 
-Kolejność zwykle: `20.0 → 19.0 → main (18.0) → 16.0`.
+Kolejność zwykle: `20.0 → 19.0 → 18.0 → 16.0`.
 
 ```bash
 # w katalogu gałęzi docelowej; łatka z gałęzi źródłowej
@@ -191,7 +190,7 @@ nie dotyczy, opisujemy w zgłoszeniu („na 16.0 błąd nie występuje”).
 4. Działa → usuń ~"do weryfikacji" i **zamknij** zgłoszenie. Nie działa → komentarz z wynikiem,
    wracamy do kroku 4.
 
-`Closes #12` w opisie commita zamyka zgłoszenie automatycznie tylko przy commicie na `main`.
+`Closes #12` w opisie commita zamyka zgłoszenie automatycznie tylko przy commicie na gałęzi domyślnej (`20.0`).
 Poprawki idą na kilka gałęzi i wymagają weryfikacji, dlatego **zamykamy ręcznie**.
 
 ---
