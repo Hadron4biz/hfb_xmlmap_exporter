@@ -172,6 +172,6 @@ Szczegółowa dokumentacja techniczna (PL) zostanie udostępniona w nowej strukt
 ## 📄 Licencja
 
 AGPL-3  
-© 2017–2027 Hadron for business sp. z o.o.  
+© 2014–2027 Hadron for business sp. z o.o.  
 [ksef.odoo.com](https://ksef.odoo.com/)
 
