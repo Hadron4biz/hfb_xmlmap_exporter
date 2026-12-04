@@ -132,6 +132,6 @@ Opis zmiany powinien:
 
 Hadron for Business sp. z o.o.
 E-mail: info@hadronforbusiness.com
-WWW: http://ksef.odoo.com
+WWW: https://ksef.odoo.com/
 
 Dziękujemy za zainteresowanie rozwojem modułu!
