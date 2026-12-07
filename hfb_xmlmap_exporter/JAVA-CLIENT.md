@@ -91,6 +91,14 @@ W konfiguracji providera KSeF, w sekcji **Środowisko i autoryzacja**:
 
 ### Odoo.sh
 
+> **Status na odoo.sh – do potwierdzenia przez Odoo.** Odoo.sh nie pozwala instalować pakietów
+> systemowych, a warunki platformy nie mówią wprost, czy wolno uruchamiać programy spoza obrazu
+> kontenera, takie jak przenośne JRE 17 w `~/data`. Technicznie klient Java działa na odoo.sh
+> (sprawdzone na środowisku testowym KSeF: wysyłka, UPO, pobieranie faktur zakupowych), ale Odoo
+> nie potwierdziło jeszcze, że takie użycie jest dozwolone. Do czasu potwierdzenia na odoo.sh
+> zalecany jest backend **Python HTTP Client** (bez Javy). Backendu Java używaj tam dopiero po
+> potwierdzeniu w zgłoszeniu do pomocy technicznej Odoo.
+
 Kontenery odoo.sh nie mają Javy i nie pozwalają na instalację pakietów systemowych. Przenośne
 JRE 17 (np. Eclipse Temurin, archiwum `.tar.gz`) i pliki JAR rozpakuj w katalogu, który przetrwa
 kolejne buildy – `~/data` (zakładka **SHELL**), np. `~/data/java` i `~/data/ksef-client`.
