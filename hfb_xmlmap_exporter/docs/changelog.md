@@ -1,5 +1,24 @@
 # Historia zmian
 
+## [2.16] – 2026-12-07
+
+Wersja modułu: `20.0.2.16`. Bez migracji.
+
+### Logowanie do KSeF przed każdym krokiem
+
+- Przed każdym krokiem wysyłki (otwarcie sesji, wysyłka, zamknięcie, status) moduł logował się do
+  KSeF od nowa („Tokens invalid, running auth”), choć token jest ważny 15 minut. Przyczyna:
+  porównanie daty ważności z KSeF (ze strefą czasową, `…+00:00`) z czasem bez strefy kończyło się
+  błędem, a ten był traktowany jak nieważny token. Teraz porównanie w UTC – ważny token jest
+  używany ponownie. To samo przy planowaniu importu listy faktur (tokeny providera).
+- Odczyt daty ważności przyjmuje 7 cyfr ułamka sekundy (format KSeF) także w Pythonie 3.10.
+- Komunikat „Tokens invalid” w logu serwera podaje przyczynę.
+
+### Testy
+
+- `tests/uzytkowe/test_komunikacja_ksef.py`: token ważny (format KSeF i „Z”), token wygasły,
+  tokeny providera przy planowaniu importu (ważne i w buforze 5 minut).
+
 ## [2.15] – 2026-12-07
 
 Wersja modułu: `20.0.2.15`. Migracja: przeliczenie komunikatu KSeF na fakturach odrzuconych
