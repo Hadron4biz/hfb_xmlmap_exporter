@@ -1,5 +1,18 @@
 # Historia zmian
 
+## [2.18] – 2026-12-07
+
+Wersja modułu: `20.0.2.18`. Bez migracji. Tylko dokumentacja.
+
+### JAVA-CLIENT.md
+
+- Gotowe pliki JAR klienta Java: wydanie
+  [v2.0.0](https://github.com/Hadron4biz/xet-ksef-java-client/releases/tag/v2.0.0) projektu
+  xet-ksef-java-client (z sumami SHA-256) – instalacja bez budowania.
+- Nowa sekcja „Limit pamięci workerów Odoo”: przy `workers > 0` JVM nie startuje z domyślnym
+  `limit_memory_hard` (2,5 GB); objaw w logu i zalecane wartości `limit_memory_hard` /
+  `limit_memory_soft`.
+
 ## [2.17] – 2026-12-07
 
 Wersja modułu: `20.0.2.17`. Bez migracji.
