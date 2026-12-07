@@ -548,6 +548,23 @@ class AccountMoveKsef(models.Model):
 			else:
 				rec.ksef_ui_status = 'pending'
 
+	@api.model
+	def _ksef_przelicz_komunikaty_bledow(self):
+		"""Przelicza stan i komunikat KSeF faktur z błędem (migracja 2.15 / 16.1.21).
+
+		Komunikat faktury jest polem zapisanym w bazie; zmiana sposobu wyliczania nie zmienia go dla
+		faktur odrzuconych wcześniej - bez przeliczenia widać tam nadal ogólne dane sesji.
+		"""
+		moves = self.sudo().with_context(active_test=False).search([
+			('ksef_log_id', '!=', False),
+			('ksef_process_state', '=', 'error'),
+		])
+		if moves:
+			self.env.add_to_compute(self._fields['ksef_process_state'], moves)
+			self.env.add_to_compute(self._fields['ksef_process_message'], moves)
+			moves.flush_recordset(['ksef_process_state', 'ksef_process_message'])
+		return moves
+
 	# -------------------------------------------------------- User UI
 	def get_ksef_user_message(self):
 		self.ensure_one()
@@ -559,6 +576,11 @@ class AccountMoveKsef(models.Model):
 		# Interesuje nas tylko stan błędu
 		if log.ksef_status != "failed":
 			return log.provider_message or "Operacja w toku"
+
+		# Przyczyna błędu ustalona przez moduł (np. „Duplikat faktury – numer … jest już w KSeF”)
+		# jest w komunikacie logu - ważniejsza niż ogólne dane sesji
+		if log.provider_message:
+			return log.provider_message
 
 		payload = log.payload_response
 		if not payload:
@@ -598,7 +620,7 @@ class AccountMoveKsef(models.Model):
 
 		return "\n".join(lines) if lines else "Operacja zakończona błędem"
 
-	@api.depends('ksef_log_id.ksef_status')
+	@api.depends('ksef_log_id.ksef_status', 'ksef_log_id.provider_message')
 	def _compute_ksef_ui_state(self):
 		for move in self:
 			log = move.ksef_log_id
