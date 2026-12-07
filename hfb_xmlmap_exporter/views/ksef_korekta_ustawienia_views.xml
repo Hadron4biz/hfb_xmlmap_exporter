@@ -18,12 +18,21 @@
 						<field name="ksef_correction_journal_id"
 							   domain="[('type', '=', 'sale'), ('company_id', '=', company_id)]"
 							   options="{'no_create': True}"/>
+						<div id="ksef_correction_journal_hint" class="text-warning mt-2" invisible="ksef_correction_journal_id">
+							Nie ustawiono – korekty KSeF dostają numery z dziennika faktury korygowanej
+							(wspólna numeracja z fakturami sprzedaży).
+						</div>
 					</setting>
 					<setting id="ksef_technical_refund_journal" string="Dziennik not technicznych KSeF" company_dependent="1"
 							 help="Noty kredytowe odwracające fakturę korygowaną przy korekcie KSeF. Puste: dziennik faktury korygowanej.">
 						<field name="ksef_technical_refund_journal_id"
 							   domain="[('type', '=', 'sale'), ('company_id', '=', company_id)]"
 							   options="{'no_create': True}"/>
+						<div id="ksef_technical_refund_journal_hint" class="text-warning mt-2" invisible="ksef_technical_refund_journal_id">
+							Zalecane: osobny dziennik. Bez niego noty techniczne zużywają numery not kredytowych
+							w dzienniku faktur – przy ukrytych notach na liście widać luki w numeracji
+							(pokazuje je filtr „Noty techniczne KSeF”).
+						</div>
 					</setting>
 				</block>
 			</xpath>

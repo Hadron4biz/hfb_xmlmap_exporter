@@ -1,5 +1,23 @@
 # Historia zmian
 
+## [2.22] – 2026-12-07
+
+Wersja modułu: `20.0.2.22`. Bez migracji.
+
+### Korekta KSeF: przypomnienie o dziennikach (#24)
+
+- **Ustawienia → Fakturowanie → XET Base**: przy pustym polu dziennika podpowiedź – korekty
+  w numeracji faktur sprzedaży; noty techniczne w dzienniku faktur dają luki w numeracji not
+  kredytowych na liście (zalecany osobny dziennik).
+- **Zalecenie dla wdrożeń aktualizowanych do 2.21+:** ustaw „Dziennik korekt KSeF” i „Dziennik not
+  technicznych KSeF” (dwa dzienniki typu Sprzedaż, np. `KOR` i `NTK`). Bez nich korekty działają
+  jak przed 2.21, ale ukryte noty techniczne zużywają numery not kredytowych w dzienniku faktur.
+  Opis: `USER_GUIDE.md` (6.5).
+
+### Testy
+
+- `tests/uzytkowe/test_korekta.py`: podpowiedzi przy pustych dziennikach w ustawieniach.
+
 ## [2.21] – 2026-12-07
 
 Wersja modułu: `20.0.2.21`. Migracja: znacznik „Nota techniczna KSeF” dla not utworzonych

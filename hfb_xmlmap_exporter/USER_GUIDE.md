@@ -307,6 +307,13 @@ Odoo tworzy przy tym dwa dokumenty:
 | Dziennik korekt KSeF | dziennik (typu Sprzedaż) dla korekt KSeF – osobna numeracja, np. `KOR/2026/…`; puste: dziennik faktury korygowanej |
 | Dziennik not technicznych KSeF | dziennik (typu Sprzedaż) dla not technicznych; puste: dziennik faktury korygowanej |
 
+**Zalecenie po aktualizacji do 2.21+:** ustaw oba dzienniki (dwa nowe dzienniki typu Sprzedaż,
+np. „Korekty KSeF” z kodem `KOR` i „Noty techniczne KSeF” z kodem `NTK`). Bez nich nic się nie
+psuje – korekty i noty trafiają do dziennika faktury korygowanej, jak przed aktualizacją – ale
+ukryte noty techniczne zużywają numery not kredytowych w dzienniku faktur, więc na liście not
+widać luki w numeracji (np. `RFV/2026/00004`, `RFV/2026/00006`; brakującą pokazuje filtr
+**Noty techniczne KSeF**). Sekcja XET Base w ustawieniach przypomina o pustych dziennikach.
+
 ---
 
 ## 7. Import faktur zakupowych
