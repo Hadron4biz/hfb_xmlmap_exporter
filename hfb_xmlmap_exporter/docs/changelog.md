@@ -1,5 +1,22 @@
 # Historia zmian
 
+## [2.17] – 2026-12-07
+
+Wersja modułu: `19.0.2.17`. Bez migracji.
+
+### Log serwera przy backendzie Java
+
+- Komunikaty diagnostyczne klienta Java (stderr: kroki, kody HTTP) trafiały do logu Odoo jako
+  ERROR przy każdym wywołaniu, także udanym. Teraz na poziomie DEBUG; ERROR tylko, gdy proces Java
+  kończy się błędem (kod wyjścia różny od 0).
+- Błąd startu Javy wypisany na stdout (np. za mało pamięci przy `limit_memory_hard`) – przyczyna
+  w komunikacie zamiast „No error message”.
+
+### Testy
+
+- `tests/uzytkowe/test_komunikacja_ksef.py`: udane wywołanie Javy bez ostrzeżeń w logu, błąd JVM
+  z przyczyną na stdout.
+
 ## [2.16] – 2026-12-07
 
 Wersja modułu: `19.0.2.16`. Bez migracji.
