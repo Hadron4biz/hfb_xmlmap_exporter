@@ -251,3 +251,45 @@ class TestKomunikacjaKsef(KsefTestCommon):
 
 		self.assertIn("Duplikat faktury", faktura.ksef_process_message)
 		self.assertIn(self.NUMER_KSEF, faktura.ksef_process_message)
+
+	# --- ważność tokenów KSeF: bez zbędnego logowania przed każdym krokiem ---
+
+	def _log_z_tokenami(self, waznosc):
+		from datetime import datetime, timezone
+		log = self._log_check_status(self.hfb_faktura())
+		log.session_runtime = json.dumps({"tokens": {
+			"accessToken": "a", "refreshToken": "r",
+			"accessTokenValidUntil": waznosc(datetime.now(timezone.utc)),
+		}})
+		return log
+
+	def test_tokeny_wazne_format_ksef(self):
+		"""Data ważności jak z KSeF (7 cyfr ułamka, +00:00) - token ważny, bez ponownego logowania."""
+		from datetime import timedelta
+		log = self._log_z_tokenami(lambda teraz: (teraz + timedelta(minutes=14)).strftime("%Y-%m-%dT%H:%M:%S.%f") + "1+00:00")
+		wazny, odswiez, opis = log._check_tokens_validity()
+		self.assertTrue(wazny, opis)
+		self.assertFalse(odswiez, opis)
+
+	def test_tokeny_wazne_format_z(self):
+		from datetime import timedelta
+		log = self._log_z_tokenami(lambda teraz: (teraz + timedelta(minutes=14)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+		wazny, _odswiez, opis = log._check_tokens_validity()
+		self.assertTrue(wazny, opis)
+
+	def test_tokeny_wygasle(self):
+		from datetime import timedelta
+		log = self._log_z_tokenami(lambda teraz: (teraz - timedelta(minutes=1)).isoformat())
+		wazny, odswiez, opis = log._check_tokens_validity()
+		self.assertFalse(wazny, opis)
+		self.assertTrue(odswiez, opis)
+
+	def test_tokeny_providera_wazne_format_ksef(self):
+		"""Planowanie importu listy: ważne tokeny providera (format KSeF) używane ponownie, bez logowania."""
+		from datetime import datetime, timedelta, timezone
+		teraz = datetime.now(timezone.utc)
+		Log = self.env["communication.log"]
+		wazne = {"accessTokenValidUntil": (teraz + timedelta(minutes=14)).strftime("%Y-%m-%dT%H:%M:%S.%f") + "1+00:00"}
+		wygasle = {"accessTokenValidUntil": (teraz + timedelta(minutes=2)).isoformat()}
+		self.assertTrue(Log._are_tokens_valid(wazne))
+		self.assertFalse(Log._are_tokens_valid(wygasle))   # bufor 5 minut
