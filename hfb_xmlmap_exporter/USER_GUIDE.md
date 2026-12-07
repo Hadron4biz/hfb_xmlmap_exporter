@@ -293,6 +293,20 @@ dostępność KSeF i dosyła faktury po przywróceniu połączenia.
 Dla faktury z numerem KSeF dostępny jest przycisk **Korekta KSeF**, który tworzy
 fakturę korygującą powiązaną z oryginałem.
 
+Odoo tworzy przy tym dwa dokumenty:
+
+- **notę techniczną** – notę kredytową na całą fakturę korygowaną, zaksięgowaną i rozliczoną
+  z oryginałem (nie jest wysyłana do KSeF),
+- **korektę KSeF** – nową fakturę (szkic) z wierszami „przed” i „po”, wysyłaną do KSeF.
+
+**Ustawienia → Fakturowanie → XET Base**:
+
+| Ustawienie | Działanie |
+|---|---|
+| Ukryj noty techniczne korekt KSeF | domyślnie włączone: noty techniczne nie są widoczne na listach faktur i not kredytowych; filtr **Noty techniczne KSeF** pokazuje je mimo to. Księgowanie, rozrachunki i raporty bez zmian. |
+| Dziennik korekt KSeF | dziennik (typu Sprzedaż) dla korekt KSeF – osobna numeracja, np. `KOR/2026/…`; puste: dziennik faktury korygowanej |
+| Dziennik not technicznych KSeF | dziennik (typu Sprzedaż) dla not technicznych; puste: dziennik faktury korygowanej |
+
 ---
 
 ## 7. Import faktur zakupowych
