@@ -1,5 +1,24 @@
 # Historia zmian
 
+## [2.15] – 2026-12-07
+
+Wersja modułu: `18.0.2.15`. Migracja: przeliczenie komunikatu KSeF na fakturach odrzuconych
+przed tą wersją (`migrations/18.0.2.15/post-migrate.py`). Zgłoszenie #20.
+
+### Przyczyna odrzucenia na formularzu faktury
+
+- Przy odrzuceniu faktury przez KSeF formularz faktury pokazywał tylko ogólny błąd (dane sesji
+  albo „Operacja zakończona błędem”), a przyczyna – np. „Duplikat faktury – numer FV/… jest już
+  w KSeF” z numerem KSeF istniejącej faktury – była tylko w logu komunikacji. Teraz komunikat
+  faktury (`ksef_process_message`) przy błędzie bierze komunikat z logu; widoczny na osi „Historia komunikacji” pod „Błąd przyjęcia przez KSeF”.
+  Gdy log nie ma komunikatu – jak dotąd dane sesji z odpowiedzi KSeF.
+
+### Testy
+
+- `tests/uzytkowe/test_komunikacja_ksef.py`: komunikat faktury przy duplikacie (numer faktury
+  i numer KSeF), log bez komunikatu (dane sesji), migracja przelicza komunikat faktur odrzuconych
+  wcześniej.
+
 ## [2.14] – 2026-12-04
 
 Wersja modułu: `18.0.2.14`. Bez migracji. Zgłoszenie #20. Zmiany przygotowane jako 2.12 – wersja nieopublikowana, równolegle z 2.13 (szablon FA(3)); publikowane razem jako 2.14.

@@ -244,6 +244,11 @@
 											 invisible="ksef_accepted_state != 'error'">
 											Błąd przyjęcia przez KSeF
 										</div>
+										<!-- przyczyna odrzucenia (np. duplikat faktury) - komunikat z logu komunikacji -->
+										<div class="o_ksef_prototype-step-status o_ksef-prototype-status-error"
+											 invisible="ksef_accepted_state != 'error' or ksef_process_state != 'error' or not ksef_process_message">
+											<field name="ksef_process_message" nolabel="1" readonly="1"/>
+										</div>
 									</div>
 
 									<!-- 4. POTWIERDZENIE ODBIORU -->

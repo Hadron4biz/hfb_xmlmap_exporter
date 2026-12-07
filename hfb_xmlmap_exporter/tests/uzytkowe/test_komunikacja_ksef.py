@@ -205,3 +205,49 @@ class TestKomunikacjaKsef(KsefTestCommon):
 		self.assertEqual(log._ksef_stan_przyjecia(dane), "error")
 		faktura.ksef_number = self.NUMER_KSEF
 		self.assertEqual(log._ksef_stan_przyjecia(dane), "success")
+
+	# --- formularz faktury: przyczyna odrzucenia widoczna dla użytkownika ---
+
+	def test_komunikat_faktury_przy_duplikacie(self):
+		"""Komunikat na fakturze (ksef_process_message) podaje przyczynę - duplikat, numer faktury i numer KSeF."""
+		faktura = self.hfb_faktura()
+		log = self._log_check_status(faktura)
+		faktura.ksef_log_id = log
+
+		log._handle_ksef_success(self._wynik_445(self._duplikat(faktura)))
+
+		self.assertEqual(faktura.ksef_process_state, "error")
+		self.assertIn("Duplikat faktury", faktura.ksef_process_message)
+		self.assertIn(faktura.name, faktura.ksef_process_message)
+		self.assertIn(self.NUMER_KSEF, faktura.ksef_process_message)
+
+	def test_komunikat_faktury_bez_komunikatu_logu(self):
+		"""Log bez komunikatu - na fakturze jak dotąd dane sesji z odpowiedzi KSeF."""
+		faktura = self.hfb_faktura()
+		log = self._log_check_status(faktura)
+		faktura.ksef_log_id = log
+		log.write({
+			"ksef_status": "failed",
+			"ksef_operation": "failed",
+			"provider_message": False,
+			"payload_response": json.dumps(self._wynik_445()),
+		})
+
+		self.assertIn("Status Sesji: 445", faktura.ksef_process_message)
+
+	def test_migracja_przelicza_komunikat_odrzuconych_faktur(self):
+		"""Migracja 2.15: faktury odrzucone przed zmianą dostają komunikat z logu zamiast danych sesji."""
+		faktura = self.hfb_faktura()
+		log = self._log_check_status(faktura)
+		faktura.ksef_log_id = log
+		log._handle_ksef_success(self._wynik_445(self._duplikat(faktura)))
+		self.env.flush_all()
+		# stan sprzed 2.15 - zapisany ogólny komunikat
+		self.env.cr.execute("UPDATE account_move SET ksef_process_message = %s WHERE id = %s",
+							("Operacja zakończona błędem", faktura.id))
+		self.env.invalidate_all()
+
+		self.env["account.move"]._ksef_przelicz_komunikaty_bledow()
+
+		self.assertIn("Duplikat faktury", faktura.ksef_process_message)
+		self.assertIn(self.NUMER_KSEF, faktura.ksef_process_message)
