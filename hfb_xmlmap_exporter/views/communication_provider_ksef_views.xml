@@ -35,6 +35,7 @@
 							<field name="api_backend"/>
 							<field name="auth_type"/>
 							<field name="jar_directory" />
+							<field name="java_command" invisible="api_backend != 'java'"/>
 						</group>
 					</group>
 					

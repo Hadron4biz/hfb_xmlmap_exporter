@@ -401,3 +401,37 @@ class TestKomunikacjaKsef(KsefTestCommon):
 			self.assertNotIn(sekret, podglad)
 		# formularz logu otwiera się bez błędu dostępu
 		log_k.get_views([(False, "form")])
+
+	# --- polecenie Java z konfiguracji providera (np. odoo.sh: JRE w ~/data/java, bez Javy w PATH) ---
+
+	def _java_z_poleceniem(self, polecenie, **popen):
+		import tempfile
+		from unittest.mock import MagicMock
+		proces = MagicMock(returncode=0)
+		proces.communicate.return_value = ('{"success": true, "data": {}}', "")
+		konfiguracja = self.env["communication.provider.ksef"].new({"java_command": polecenie})
+		with tempfile.NamedTemporaryFile(suffix=".jar") as jar, \
+				patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef.subprocess.Popen",
+					  return_value=proces, **popen) as popen_mock:
+			wynik = konfiguracja._call_java_jar(jar.name, {"operation": "test"})
+		return wynik, popen_mock
+
+	def test_java_polecenie_z_providera(self):
+		"""Provider wskazuje Javę spoza PATH - moduł uruchamia właśnie ją."""
+		wynik, popen = self._java_z_poleceniem(" /home/odoo/data/java/bin/java ")
+		self.assertTrue(wynik["success"])
+		self.assertEqual(popen.call_args[0][0][0], "/home/odoo/data/java/bin/java")
+		self.assertIn("-Xmx2g", popen.call_args[0][0])
+
+	def test_java_polecenie_domyslne(self):
+		self.assertEqual(self.env["communication.provider.ksef"].new({}).java_command, "java")
+		_wynik, popen = self._java_z_poleceniem(False)
+		self.assertEqual(popen.call_args[0][0][0], "java")
+
+	def test_java_brak_polecenia_czytelny_blad(self):
+		"""Brak Javy pod wskazaną ścieżką - komunikat wskazuje pole i ścieżkę."""
+		with self.assertLogs(self.LOGGER_KSEF, level="ERROR"):
+			wynik, _popen = self._java_z_poleceniem("/brak/java/bin/java", side_effect=FileNotFoundError(2, "No such file"))
+		self.assertFalse(wynik["success"])
+		self.assertIn("/brak/java/bin/java", wynik["error"])
+		self.assertIn("Polecenie Java", wynik["error"])
