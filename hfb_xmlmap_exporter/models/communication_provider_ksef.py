@@ -58,7 +58,7 @@ import requests
 
 from .communication_provider_ksef_apiservice import ProviderKsefApiService
 from .communication_provider_ksef_apiservice import ProviderXadesSigner
-from .ksef_secrets import mask_secrets, mask_text, safe_json
+from .ksef_secrets import mask_secrets, mask_text, mask_preview, safe_json
 
 from .ksef_secrets import log_error
 _logger = logging.getLogger(__name__)
@@ -378,8 +378,28 @@ class CommunicationLog(models.Model):
 	processing_pid = fields.Integer(string="PID procesu")
 	
 	# 7. RUNTIME DATA (już istniejące - zachowujemy)
-	session_runtime = fields.Text(string="Session Runtime JSON")
-	payload_context = fields.Text(string="Kontekst wykonania")
+	# Tokeny KSeF i klucz AES sesji - pełne dane tylko dla administratora (base.group_system);
+	# moduł czyta je w procesach z uprawnieniami systemu (cron, sudo)
+	session_runtime = fields.Text(string="Session Runtime JSON", groups="base.group_system")
+	payload_context = fields.Text(string="Kontekst wykonania", groups="base.group_system")
+
+	# Podgląd bez danych wrażliwych (tokeny skrócone, klucz AES i IV ukryte) - do formularza logu
+	session_runtime_podglad = fields.Text(
+		string="Session Runtime (podgląd)", compute="_compute_podglad_payloadu", compute_sudo=True)
+	payload_context_podglad = fields.Text(
+		string="Kontekst wykonania (podgląd)", compute="_compute_podglad_payloadu", compute_sudo=True)
+	payload_request_podglad = fields.Text(
+		string="Treść żądania (podgląd)", compute="_compute_podglad_payloadu", compute_sudo=True)
+	payload_response_podglad = fields.Text(
+		string="Treść odpowiedzi (podgląd)", compute="_compute_podglad_payloadu", compute_sudo=True)
+
+	@api.depends('session_runtime', 'payload_context', 'payload_request', 'payload_response')
+	def _compute_podglad_payloadu(self):
+		for log in self:
+			log.session_runtime_podglad = mask_preview(log.session_runtime)
+			log.payload_context_podglad = mask_preview(log.payload_context)
+			log.payload_request_podglad = mask_preview(log.payload_request)
+			log.payload_response_podglad = mask_preview(log.payload_response)
 
 
 	# ============================================

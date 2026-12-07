@@ -321,3 +321,83 @@ class TestKomunikacjaKsef(KsefTestCommon):
 			wynik = self._java(1, "Error occurred during initialization of VM\nCould not reserve enough space\n", "")
 		self.assertFalse(wynik["success"])
 		self.assertIn("Could not reserve enough space", wynik["error"])
+
+	# --- dane wrażliwe w logu komunikacji: podgląd zamaskowany, pełne dane tylko dla administratora (#20 p. 3) ---
+
+	TOKEN_DOSTEPU = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0ZXN0LXRva2VuLWRvc3RlcHUifQ.QUJDREVGR0hJSktMTU5PUFFSUw9kQ"
+	TOKEN_ODSWIEZANIA = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0ZXN0LXRva2VuLW9kc3dpZXphbmlhIn0.WllYV1ZVVFNSUVBPTk1MS0pJSA7mZ"
+	KLUCZ_AES = "c2VrcmV0bnkta2x1Y3otYWVzLTI1Ni10ZXN0b3d5LTAxMjM="
+	WEKTOR_IV = "d2VrdG9yLWl2LXRlc3Rvd3k="
+
+	def _log_z_sekretami(self):
+		log = self._log_check_status(self.hfb_faktura())
+		kontekst = json.dumps({
+			"tokens": {
+				"accessToken": self.TOKEN_DOSTEPU,
+				"refreshToken": self.TOKEN_ODSWIEZANIA,
+				"accessTokenValidUntil": "2026-12-07T10:15:00.1234567+00:00",
+			},
+			"encryptionDebug": {"aesKeyBase64": self.KLUCZ_AES, "ivBase64": self.WEKTOR_IV},
+			"referenceNumber": "20261207-SO-0000000000-0000000000-00",
+		})
+		log.write({
+			"session_runtime": kontekst,
+			"payload_context": kontekst,
+			"payload_request": "Authorization: Bearer %s" % self.TOKEN_DOSTEPU,
+			"payload_response": json.dumps({"accessToken": {"token": self.TOKEN_DOSTEPU}}),
+		})
+		return log
+
+	def _sekrety(self):
+		return (self.TOKEN_DOSTEPU, self.TOKEN_ODSWIEZANIA, self.KLUCZ_AES, self.WEKTOR_IV)
+
+	def test_podglad_logu_bez_tokenow_i_klucza_aes(self):
+		"""Pola podglądu: tokeny skrócone (początek…koniec), klucz AES i IV ukryte; metadane czytelne."""
+		log = self._log_z_sekretami()
+		podglady = {
+			"session_runtime": log.session_runtime_podglad,
+			"payload_context": log.payload_context_podglad,
+			"payload_request": log.payload_request_podglad,
+			"payload_response": log.payload_response_podglad,
+		}
+		for pole, tekst in podglady.items():
+			self.assertTrue(tekst, pole)
+			for sekret in self._sekrety():
+				self.assertNotIn(sekret, tekst, pole)
+		runtime = log.session_runtime_podglad
+		self.assertIn(self.TOKEN_DOSTEPU[:4] + "…" + self.TOKEN_DOSTEPU[-4:], runtime)
+		self.assertIn("2026-12-07T10:15:00.1234567+00:00", runtime)        # ważność tokenu
+		self.assertIn("20261207-SO-0000000000-0000000000-00", runtime)     # numer referencyjny
+		self.assertNotIn(self.KLUCZ_AES[:4], runtime)                      # klucz AES bez fragmentów
+		# moduł nadal ma pełne dane do kolejnych kroków
+		self.assertIn(self.TOKEN_DOSTEPU, log.session_runtime)
+
+	def test_pelne_dane_logu_tylko_dla_administratora(self):
+		"""Użytkownik „Wysyłka faktur do KSeF” czyta log faktury, ale bez surowych pól z tokenami."""
+		from odoo.exceptions import AccessError
+		log = self._log_z_sekretami()
+		grupy = "group_ids" if "group_ids" in self.env["res.users"]._fields else "groups_id"  # do 18: groups_id
+		ksiegowa = self.env["res.users"].create({
+			"name": "Księgowa – log KSeF",
+			"login": "ksiegowa_log_ksef",
+			"company_id": self.env.company.id,
+			"company_ids": [(6, 0, self.env.company.ids)],
+			grupy: [(6, 0, [
+				self.env.ref("account.group_account_manager").id,
+				self.env.ref("hfb_xmlmap_exporter.group_communication_log_reader").id,
+				self.env.ref("hfb_xmlmap_exporter.group_xml_export_admin").id,
+			])],
+		})
+		self.assertFalse(ksiegowa.has_group("base.group_system"))
+		log_k = log.with_user(ksiegowa)
+		self.assertEqual(log_k.ksef_operation, "check_status")
+		for pole in ("session_runtime", "payload_context", "payload_request", "payload_response"):
+			with self.assertRaises(AccessError, msg=pole):
+				log_k.invalidate_recordset()
+				log_k.read([pole])
+		podglad = log_k.session_runtime_podglad
+		self.assertIn(self.TOKEN_DOSTEPU[:4] + "…", podglad)
+		for sekret in self._sekrety():
+			self.assertNotIn(sekret, podglad)
+		# formularz logu otwiera się bez błędu dostępu
+		log_k.get_views([(False, "form")])

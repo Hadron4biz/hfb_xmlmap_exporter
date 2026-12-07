@@ -1,5 +1,25 @@
 # Historia zmian
 
+## [2.19] – 2026-12-07
+
+Wersja modułu: `20.0.2.19`. Bez migracji (nowe pola podglądu są wyliczane, nie zapisywane w bazie).
+
+### Tokeny KSeF w logu komunikacji (#20, punkt 3)
+
+- Zakładka **Payload** logu komunikacji pokazuje podgląd bez danych wrażliwych: tokeny KSeF
+  skrócone do początku i końca (np. `eyJh…X9kQ (1234 zn.)`), klucz AES sesji i wektor IV ukryte,
+  metadane (ważność tokenów, numery referencyjne) czytelne.
+- Pełne dane (Request/Response JSON, Kontekst wykonania, Session Runtime) – tylko dla administratora
+  systemu, w osobnej zakładce **Payload – pełne dane**. Dotąd pola były ukryte tylko w widoku:
+  użytkownik z rolą „Wysyłka faktur do KSeF” mógł je odczytać przez API.
+- Maskowanie w logu serwera obejmuje też klucz AES i IV (`aesKeyBase64`, `ivBase64`, `iv`).
+- Moduł nadal przechowuje pełne dane w bazie – są potrzebne w kolejnych krokach wysyłki.
+
+### Testy
+
+- `tests/uzytkowe/test_komunikacja_ksef.py`: podgląd logu bez tokenów i klucza AES; pełne dane
+  niedostępne dla użytkownika bez roli administratora systemu.
+
 ## [2.18] – 2026-12-07
 
 Wersja modułu: `20.0.2.18`. Bez migracji. Tylko dokumentacja.
