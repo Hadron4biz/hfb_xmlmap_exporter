@@ -174,8 +174,33 @@
                             </group>
                         </page>
 						
-						<!-- Zakładka Payload tylko dla KSeF i tylko dla administratora XET -->
+						<!-- Zakładka Payload tylko dla KSeF i tylko dla administratora XET.
+						     Podgląd bez danych wrażliwych (tokeny skrócone, klucz AES i IV ukryte);
+						     pełne dane tylko dla administratora systemu (pola z groups="base.group_system"). -->
 						<page string="Payload" invisible="provider_type != 'ksef'" groups="hfb_xmlmap_exporter.group_xml_export_admin">
+							<group>
+								<label string="Request JSON" for="payload_request_podglad" />
+								<field name="payload_request_podglad" widget="textarea" nolabel="1" readonly="1" style="height: 200px;" />
+							</group>
+							<group>
+								<label string="Response JSON" for="payload_response_podglad" />
+								<field name="payload_response_podglad" widget="textarea" nolabel="1" readonly="1" style="height: 200px;" />
+							</group>
+							<group>
+								<label string="Kontekst wykonania" for="payload_context_podglad" />
+								<field name="payload_context_podglad" widget="textarea" nolabel="1" readonly="1" style="height: 200px;" />
+							</group>
+							<group>
+								<label string="Session Runtime" for="session_runtime_podglad" />
+								<field name="session_runtime_podglad" widget="textarea" nolabel="1" readonly="1" style="height: 300px;" />
+							</group>
+						</page>
+
+						<page string="Payload – pełne dane" invisible="provider_type != 'ksef'" groups="base.group_system">
+							<div class="alert alert-warning" role="alert">
+								Pełne dane z tokenami KSeF i kluczem sesji – widoczne tylko dla administratora.
+								Nie kopiuj ich do zgłoszeń ani wiadomości.
+							</div>
 							<group>
 								<label string="Request JSON" for="payload_request" />
 								<field name="payload_request" widget="textarea" nolabel="1" readonly="1" style="height: 200px;" />
@@ -193,7 +218,7 @@
 								<field name="session_runtime" widget="textarea" nolabel="1" readonly="1" style="height: 300px;" />
 							</group>
 						</page>
-						
+
 						<page string="Zaawansowane" groups="hfb_xmlmap_exporter.group_xml_export_admin">
 							<group>
 								<field name="validated"/>

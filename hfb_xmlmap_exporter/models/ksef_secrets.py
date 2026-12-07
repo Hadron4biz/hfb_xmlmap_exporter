@@ -29,7 +29,10 @@ MASK = '***'
 _SECRET_KEY_PARTS = (
 	'token', 'password', 'passwd', 'secret', 'private', 'api_key', 'apikey',
 	'certificate', 'keystore', 'p12', 'pfx', 'pem', 'credential', 'authorization',
+	'aes', 'ivbase64',
 )
+# Klucze wrażliwe porównywane w całości (zbyt krótkie na porównanie fragmentu)
+_SECRET_KEYS_EXACT = ('iv',)
 # Klucze zawierające powyższe fragmenty, ale opisujące metadane (daty ważności itp.)
 _SAFE_KEY_PARTS = ('valid', 'until', 'expir', 'date', 'time', 'type', 'alias')
 
@@ -44,6 +47,8 @@ _BEARER_RE = re.compile(r'(Bearer\s+)[A-Za-z0-9._~+/=-]+', re.IGNORECASE)
 
 def _is_secret_key(key):
 	k = str(key).lower()
+	if k in _SECRET_KEYS_EXACT:
+		return True
 	if any(part in k for part in _SAFE_KEY_PARTS):
 		return False
 	return any(part in k for part in _SECRET_KEY_PARTS)
@@ -85,6 +90,52 @@ def mask_text(text):
 	text = _JSON_PAIR_RE.sub(lambda m: m.group(1) + f'"{MASK}"', text)
 	text = _BEARER_RE.sub(lambda m: m.group(1) + MASK, text)
 	return _JWT_RE.sub(MASK, text)
+
+
+def _preview_value(key, value):
+	"""Wartość wrażliwa w podglądzie: token skrócony do początku i końca (do rozpoznania,
+	który to token), pozostałe (klucz AES, IV, hasła, certyfikaty) ukryte w całości."""
+	if value in (None, '', False):
+		return value
+	tekst = str(value)
+	if 'token' in str(key).lower() and len(tekst) >= 24:
+		return f"{tekst[:4]}…{tekst[-4:]} ({len(tekst)} zn.)"
+	return _mask_value(value)
+
+
+def _preview_secrets(data):
+	if isinstance(data, dict):
+		result = {}
+		for key, value in data.items():
+			if isinstance(value, (dict, list, tuple)):
+				result[key] = _preview_secrets(value)
+			elif _is_secret_key(key):
+				result[key] = _preview_value(key, value)
+			else:
+				result[key] = _preview_secrets(value)
+		return result
+	if isinstance(data, (list, tuple)):
+		return [_preview_secrets(v) for v in data]
+	if isinstance(data, str):
+		return mask_text(data)
+	return data
+
+
+def mask_preview(text):
+	"""Podgląd pola tekstowego (JSON lub zwykły tekst) bez danych wrażliwych - do formularzy.
+
+	JSON jest formatowany z wcięciami; tokeny skrócone (początek…koniec), klucz AES, IV,
+	hasła i certyfikaty ukryte, metadane (np. accessTokenValidUntil) czytelne.
+	"""
+	if not text or not isinstance(text, str):
+		return text
+	try:
+		dane = json.loads(text)
+	except ValueError:
+		return mask_text(text)
+	if not isinstance(dane, (dict, list)):
+		return mask_text(text)
+	return json.dumps(_preview_secrets(dane), ensure_ascii=False, indent=2, default=str)
 
 
 def safe_json(data, limit=None, **kwargs):
