@@ -1,5 +1,23 @@
 # Historia zmian
 
+## [2.20] – 2026-12-07
+
+Wersja modułu: `20.0.2.20`. Bez migracji (nowe pole ma wartość domyślną `java` – zachowanie bez zmian).
+
+### Backend Java: Java spoza PATH (np. odoo.sh)
+
+- Nowe pole providera KSeF **Polecenie Java** (widoczne przy backendzie Java): `java` albo pełna
+  ścieżka do programu, np. przenośnego JRE 17 w `~/data/java` na odoo.sh, gdzie Javy nie ma
+  w systemie i nie można jej zainstalować.
+- Brak Javy pod wskazaną ścieżką: komunikat „Java not found: <ścieżka> (pole „Polecenie Java”…)”
+  zamiast ogólnego „Java execution failed”.
+- `JAVA-CLIENT.md`: pole **Polecenie Java** i instalacja JRE oraz plików JAR na odoo.sh.
+
+### Testy
+
+- `tests/uzytkowe/test_komunikacja_ksef.py`: polecenie Java z providera, wartość domyślna,
+  czytelny błąd przy braku Javy.
+
 ## [2.19] – 2026-12-07
 
 Wersja modułu: `20.0.2.19`. Bez migracji (nowe pola podglądu są wyliczane, nie zapisywane w bazie).
