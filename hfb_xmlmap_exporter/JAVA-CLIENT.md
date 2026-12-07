@@ -18,6 +18,12 @@ Klient Java jest rozwijany jako **osobny projekt**:
 Tam znajdziesz kod źródłowy, instrukcję instalacji Javy, budowania i instalacji plików JAR,
 testowania oraz rozwiązywania problemów. Moduł nie zawiera kodu źródłowego klienta.
 
+**Gotowe pliki JAR** (bez budowania, wystarczy Java 17) z sumami SHA-256 są w wydaniach projektu:
+[Releases](https://github.com/Hadron4biz/xet-ksef-java-client/releases) – aktualne wydanie
+[v2.0.0](https://github.com/Hadron4biz/xet-ksef-java-client/releases/tag/v2.0.0). Instrukcja
+pobrania i instalacji:
+[README, punkt 5](https://github.com/Hadron4biz/xet-ksef-java-client/tree/2.0#5-instalacja-na-serwerze-odoo).
+
 ## Kiedy potrzebny jest klient Java
 
 Backend Java obsługuje podpis XAdES dokumentów w komunikacji z KSeF drugim certyfikatem
@@ -54,6 +60,25 @@ Zalecane uprawnienia katalogu z plikami JAR: Odoo ma prawo odczytu, ale nie zapi
 (np. właściciel `root`, grupa `odoo`, katalog `750`, pliki `640`). Dzięki temu proces Odoo
 nie może podmienić plików, które sam uruchamia.
 
+## Limit pamięci workerów Odoo
+
+Moduł uruchamia Javę z opcją `-Xmx2g` (do 2 GB sterty) i kilkoma innymi obszarami pamięci. Gdy
+Odoo działa z workerami (`workers > 0` w konfiguracji), proces Java dziedziczy limit pamięci
+wirtualnej workera – `limit_memory_hard`, domyślnie 2,5 GB. To za mało: JVM nie startuje, a żadna
+operacja KSeF przez backend Java się nie wykonuje. Objaw w logu serwera Odoo i w logu komunikacji:
+
+	[KSeF] Operation failed: Java process error (exit 1): … Could not reserve enough space …
+
+(moduł przed wersją 2.17 pokazywał w tym miejscu tylko `No error message`).
+
+Ustaw w pliku konfiguracyjnym Odoo co najmniej:
+
+	limit_memory_hard = 6442450944
+	limit_memory_soft = 5368709120
+
+i zrestartuj Odoo. Bez workerów (`workers = 0`) limit nie dotyczy procesów Java. Backend Python
+nie potrzebuje tej zmiany.
+
 ## Konfiguracja w Odoo
 
 W konfiguracji providera KSeF, w sekcji **Środowisko i autoryzacja**:
@@ -69,4 +94,6 @@ MF (PEM).
 
 Test: ustaw provider na środowisko **testowe**, wyślij fakturę i sprawdź wynik w logach
 komunikacji. Jeżeli pojawi się błąd `Java not found` lub `JAR file not found`, sprawdź
-`sudo -u odoo java -version` i zawartość katalogu wskazanego w providerze.
+`sudo -u odoo java -version` i zawartość katalogu wskazanego w providerze. Błąd
+`Java process error (exit 1)` z informacją o pamięci – patrz
+[Limit pamięci workerów Odoo](#limit-pamięci-workerów-odoo).
