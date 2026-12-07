@@ -228,8 +228,10 @@ class CommunicationLog(models.Model):
 	validation_message = fields.Text(string="Wynik walidacji XSD")
 
 	# Payload – dodatkowe dane (np. request/response JSON)
-	payload_request = fields.Text(string="Treść żądania")
-	payload_response = fields.Text(string="Treść odpowiedzi")
+	# Mogą zawierać tokeny KSeF - pełne dane tylko dla administratora; podgląd bez nich:
+	# payload_request_podglad / payload_response_podglad (communication_provider_ksef.py)
+	payload_request = fields.Text(string="Treść żądania", groups="base.group_system")
+	payload_response = fields.Text(string="Treść odpowiedzi", groups="base.group_system")
 
 	# Wyniki providerów
 	provider_status = fields.Char(string="Status providera")
