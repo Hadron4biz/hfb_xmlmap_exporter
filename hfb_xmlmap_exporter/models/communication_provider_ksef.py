@@ -4863,6 +4863,13 @@ class CommunicationProviderKsef(models.Model):
 		help="Ścieżka do katalogu z plikami .jar (ksef-auth.jar, ksef-send-invoice.jar, etc.)"
 	)
 	
+	java_command = fields.Char(
+		string="Polecenie Java",
+		default="java",
+		help="Program Java uruchamiający pliki JAR: „java” (z PATH serwera) albo pełna ścieżka, "
+			 "np. /home/odoo/data/java/bin/java na odoo.sh (przenośne JRE 17, bez instalacji w systemie)."
+	)
+
 	# Walidacja ścieżki JAR
 	@api.constrains('jar_directory')
 	def _check_jar_directory(self):
@@ -5028,8 +5035,9 @@ class CommunicationProviderKsef(models.Model):
 			# DEBUG: Log command
 			_logger.debug("[Java] Running: java -jar %s", jar_path)
 
+			java_cmd = (self[:1].java_command or '').strip() or 'java'
 			java_args = [
-				'java',
+				java_cmd,
 				'-Xmx2g',						# 2GB heap memory
 				'-Xms512m',						# 512MB initial heap
 				'-XX:MaxMetaspaceSize=512m',	# Limit metaspace
@@ -5130,6 +5138,14 @@ class CommunicationProviderKsef(models.Model):
 				'duration_ms': int((time.time() - start_time) * 1000),
 			}
 			
+		except FileNotFoundError:
+			_logger.error("[Java] Java not found: %s", java_cmd)
+			return {
+				'success': False,
+				'error': f"Java not found: {java_cmd} (pole „Polecenie Java” w konfiguracji providera KSeF)",
+				'duration_ms': int((time.time() - start_time) * 1000),
+			}
+
 		except Exception as e:
 			_logger.error("[Java] Unexpected error: %s", e, exc_info=True)
 			return {

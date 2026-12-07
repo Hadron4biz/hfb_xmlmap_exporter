@@ -35,7 +35,7 @@ jedyną działającą drogą.
 
 | Element | Wartość |
 |---|---|
-| Java | JDK/JRE 17 dostępna dla użytkownika systemowego, na którym działa Odoo (`odoo`) |
+| Java | JDK/JRE 17 dostępna dla użytkownika systemowego, na którym działa Odoo (`odoo`); pole **Polecenie Java** w providerze: `java` (z PATH, domyślnie) albo pełna ścieżka do programu, np. przenośnego JRE |
 | Katalog z plikami JAR | pole **Ścieżka do plików JAR** w providerze, domyślnie `/opt/ksef/client/` |
 | Wywołanie | `java <opcje JVM> -jar <plik>.jar --json-input -out stdout` (`ksef-send-invoice.jar` bez argumentów), dane wejściowe jako JSON na standardowym wejściu, wynik jako JSON na standardowym wyjściu |
 | Opcje JVM | ustawiane przez moduł przy każdym uruchomieniu (`-Xmx2g -Xms512m -XX:MaxMetaspaceSize=512m -XX:+UseSerialGC`); moduł nie czyta zewnętrznych plików konfiguracyjnych JVM |
@@ -86,6 +86,16 @@ W konfiguracji providera KSeF, w sekcji **Środowisko i autoryzacja**:
 - **KSeF API Backend**: `Java Client`,
 - **Ścieżka do plików JAR**: katalog z plikami JAR (domyślnie `/opt/ksef/client/`),
 - **Typ autoryzacji**: `Certyfikat .p12/.pfx`.
+- **Polecenie Java**: `java`, gdy Java jest zainstalowana w systemie; inaczej pełna ścieżka,
+  np. `/home/odoo/data/java/bin/java`.
+
+### Odoo.sh
+
+Kontenery odoo.sh nie mają Javy i nie pozwalają na instalację pakietów systemowych. Przenośne
+JRE 17 (np. Eclipse Temurin, archiwum `.tar.gz`) i pliki JAR rozpakuj w katalogu, który przetrwa
+kolejne buildy – `~/data` (zakładka **SHELL**), np. `~/data/java` i `~/data/ksef-client`.
+W providerze: **Polecenie Java** = `/home/odoo/data/java/bin/java`, **Ścieżka do plików JAR** =
+`/home/odoo/data/ksef-client/`.
 
 Klient Java wymaga dwóch certyfikatów: **AUTH** i **SIGN** (.p12) wraz z hasłami. Najwygodniej
 wgrać je kreatorem **Importuj certyfikaty** – patrz
