@@ -156,3 +156,10 @@ class TestKorekta(KsefTestCommon):
 
 		self.assertTrue(nota.ksef_nota_techniczna)
 		self.assertFalse(zwykla_nota.ksef_nota_techniczna)
+
+	def test_ustawienia_podpowiadaja_puste_dzienniki(self):
+		"""Puste dzienniki: w sekcji XET Base podpowiedź (dziennik faktur, luki w numeracji not)."""
+		arch = self.env["res.config.settings"].get_views([(False, "form")])["views"]["form"]["arch"]
+		for id_podpowiedzi in ("ksef_correction_journal_hint", "ksef_technical_refund_journal_hint"):
+			self.assertIn(id_podpowiedzi, arch)
+		self.assertIn("luki w numeracji", arch)
