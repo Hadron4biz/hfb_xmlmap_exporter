@@ -67,7 +67,7 @@ Wszystkie testy mają też wspólny tag `hfb_ksef`.
 | `konfiguracja/test_provider.py` | szablon eksportu providera: nowa faktura, formularz „Nowa”, nota, zakup, inna firma |
 | `konfiguracja/test_podatki_ksef.py` | podatki o nazwach z `TStawkaPodatku`: przemianowanie podatków l10n_pl, utworzenie brakujących, drugie uruchomienie bez zmian, faktura `zw` w XML, przycisk w konfiguracji (#9) |
 | `uzytkowe/test_wzorce_xml.py` | XML VAT = wzorzec, numeracja pozycji, faktura do własnej firmy zablokowana |
-| `uzytkowe/test_korekta.py` | Korekta KSeF (warunki, szablon, XML = wzorzec), Duplikuj |
+| `uzytkowe/test_korekta.py` | Korekta KSeF (warunki, szablon, XML = wzorzec), Duplikuj; nota techniczna (znacznik, ukrycie na listach), dzienniki korekt i not z ustawień |
 | `uzytkowe/test_zaliczki.py` | ZAL 30% i ROZ z zamówienia (XSD, wzorce), import ZAL+ROZ |
 | `uzytkowe/test_zakupy_import.py` | import VAT i KOR, brak duplikatu, własna faktura odrzucona, status „Zaimportowany” |
 | `uzytkowe/test_upo_i_podglad.py` | UPO po wysyłce (nazwa z numerem KSeF, typ XML, pobranie także starych `UPO_False.xml`), numer KSeF z UPO v4-3 przy pobraniu UPO (`download_upo`), przycisk „Faktura KSeF” bez roli Administrator; nazwa raportu „Faktura XML-KSeF” przywracana we wszystkich językach (#2); nazwa pliku przy drukowaniu z menu Drukuj (`print_report_name`, #14) |

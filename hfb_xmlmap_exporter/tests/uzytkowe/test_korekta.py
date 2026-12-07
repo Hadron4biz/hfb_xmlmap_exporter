@@ -60,3 +60,99 @@ class TestKorekta(KsefTestCommon):
 		self.hfb_provider_eksportu()
 		faktura = self.hfb_faktura(zatwierdz=False)
 		self.assertEqual(faktura.copy().xml_export_template_id, self.szablony["VAT"])
+
+	# --- nota techniczna korekty KSeF i dzienniki (#24) ---
+
+	def _nota(self, faktura):
+		"""Nota kredytowa odwracająca fakturę korygowaną (wyszukiwanie bez kontekstu listy faktur)."""
+		return self.env["account.move"].search([("reversed_entry_id", "=", faktura.id)])
+
+	def _lista(self, rodzaj, ids, domena=None):
+		"""Wyszukiwanie jak z menu Faktury / Noty kredytowe (kontekst akcji: default_move_type)."""
+		Move = self.env["account.move"].with_context(default_move_type=rodzaj)
+		return Move.search([("id", "in", ids)] + (domena or []))
+
+	def _ustaw(self, **wartosci):
+		self.env["res.config.settings"].create(wartosci).execute()
+
+	def _dziennik(self, nazwa, kod):
+		return self.env["account.journal"].create({
+			"name": nazwa, "code": kod, "type": "sale", "company_id": self.env.company.id,
+		})
+
+	def test_korekta_oznacza_note_techniczna(self):
+		faktura = self.hfb_faktura()
+		korekta = self._korekta(faktura)
+		nota = self._nota(faktura)
+		self.assertEqual(len(nota), 1)
+		self.assertEqual(nota.move_type, "out_refund")
+		self.assertTrue(nota.ksef_nota_techniczna)
+		self.assertFalse(korekta.ksef_nota_techniczna)
+		self.assertFalse(faktura.ksef_nota_techniczna)
+
+	def test_nota_techniczna_ukryta_na_listach_domyslnie(self):
+		"""Domyślnie (przełącznik włączony) nota techniczna nie jest widoczna na listach faktur i not."""
+		self.assertTrue(self.env["res.config.settings"].create({}).ksef_ukryj_noty_techniczne)
+		faktura = self.hfb_faktura()
+		korekta = self._korekta(faktura)
+		nota = self._nota(faktura)
+		ids = [faktura.id, korekta.id, nota.id]
+		self.assertEqual(self._lista("out_invoice", ids), faktura | korekta)
+		self.assertEqual(self._lista("out_refund", ids), faktura | korekta)
+		# filtr „Noty techniczne KSeF” pokazuje je mimo przełącznika
+		self.assertEqual(self._lista("out_invoice", ids, [("ksef_nota_techniczna", "=", True)]), nota)
+		# poza listami faktur (np. raporty, rozrachunki) nota jest widoczna
+		self.assertEqual(self.env["account.move"].search([("id", "in", ids)]), faktura | korekta | nota)
+
+	def test_nota_techniczna_widoczna_po_wylaczeniu(self):
+		faktura = self.hfb_faktura()
+		self._korekta(faktura)
+		nota = self._nota(faktura)
+		self._ustaw(ksef_ukryj_noty_techniczne=False)
+		self.assertFalse(self.env["res.config.settings"].create({}).ksef_ukryj_noty_techniczne)
+		self.assertEqual(self._lista("out_invoice", [nota.id]), nota)
+		self._ustaw(ksef_ukryj_noty_techniczne=True)
+		self.assertFalse(self._lista("out_invoice", [nota.id]))
+
+	def test_korekta_i_nota_w_dziennikach_z_ustawien(self):
+		dziennik_korekt = self._dziennik("Korekty KSeF", "KOR")
+		dziennik_not = self._dziennik("Noty techniczne KSeF", "NTK")
+		self._ustaw(ksef_correction_journal_id=dziennik_korekt.id,
+					ksef_technical_refund_journal_id=dziennik_not.id)
+		faktura = self.hfb_faktura()
+		korekta = self._korekta(faktura)
+		nota = self._nota(faktura)
+		self.assertEqual(korekta.journal_id, dziennik_korekt)
+		self.assertEqual(nota.journal_id, dziennik_not)
+		self.assertEqual(nota.state, "posted")
+		korekta.invoice_line_ids[0].price_unit = 80.0
+		korekta.invoice_date = "2026-11-10"
+		korekta.ref = "Rabat po sprzedaży"
+		korekta.ksef_correction_type = "2"
+		korekta.action_post()
+		self.assertTrue(korekta.name.startswith("KOR"), korekta.name)
+		self.assertEqual(self.hfb_bledy_xsd(korekta), [])
+
+	def test_korekta_bez_ustawien_w_dzienniku_faktury(self):
+		faktura = self.hfb_faktura()
+		korekta = self._korekta(faktura)
+		self.assertEqual(korekta.journal_id, faktura.journal_id)
+		self.assertEqual(self._nota(faktura).journal_id, faktura.journal_id)
+
+	def test_oznaczenie_istniejacych_not_technicznych(self):
+		"""Migracja: noty odwracające faktury z korektą KSeF dostają znacznik; inne noty - nie."""
+		faktura = self.hfb_faktura()
+		self._korekta(faktura)
+		nota = self._nota(faktura)
+		nota.ksef_nota_techniczna = False
+		zwykla = self.hfb_faktura()
+		self.env["account.move.reversal"].with_context(
+			active_ids=zwykla.ids, active_model="account.move",
+		).create({"journal_id": zwykla.journal_id.id, "reason": "zwrot"}).refund_moves()
+		zwykla_nota = self._nota(zwykla)
+		self.assertTrue(zwykla_nota)
+
+		self.env["account.move"]._ksef_oznacz_noty_techniczne()
+
+		self.assertTrue(nota.ksef_nota_techniczna)
+		self.assertFalse(zwykla_nota.ksef_nota_techniczna)

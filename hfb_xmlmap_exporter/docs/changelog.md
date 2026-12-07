@@ -1,5 +1,36 @@
 # Historia zmian
 
+## [2.21] – 2026-12-07
+
+Wersja modułu: `19.0.2.21`. Migracja: znacznik „Nota techniczna KSeF” dla not utworzonych
+przy wcześniejszych korektach KSeF.
+
+### Korekta KSeF: nota techniczna i dzienniki (#24)
+
+- Korekta KSeF tworzy – kreatorem Odoo „Odwróć i utwórz nową” – notę kredytową na całą fakturę
+  korygowaną (nota techniczna, nie idzie do KSeF) i nową fakturę (korekta KSeF). Nota ma teraz
+  znacznik **Nota techniczna KSeF** (`ksef_nota_techniczna`).
+- Nowa sekcja **Ustawienia → Fakturowanie → XET Base**:
+  - **Ukryj noty techniczne korekt KSeF** (domyślnie włączone) – noty techniczne znikają z list
+    faktur i not kredytowych; filtr **Noty techniczne KSeF** pokazuje je mimo to; księgowanie,
+    rozrachunki, raporty i numeracja bez zmian,
+  - **Dziennik korekt KSeF** – korekty KSeF w osobnym dzienniku (osobna numeracja),
+  - **Dziennik not technicznych KSeF** – noty techniczne w osobnym dzienniku.
+  Puste dzienniki: jak dotąd, dziennik faktury korygowanej.
+- Poprawka: nota techniczna jest wiązana z korektą także w trybie „Odwróć i utwórz nową”
+  (dotąd kod szukał jej w wyniku kreatora, który zawiera tylko nową fakturę).
+- `USER_GUIDE.md` (6.5): opis noty technicznej i ustawień.
+
+### Wygląd
+
+- Nowa ikona modułu (`static/description/icon.png`, kafelek w menu i w Aplikacjach): logo XET Base.
+
+### Testy
+
+- `tests/uzytkowe/test_korekta.py`: znacznik noty, ukrycie na listach (domyślnie, filtr,
+  wyłączenie przełącznika), dzienniki z ustawień (XML korekty zgodny z XSD), dzienniki domyślne,
+  oznaczenie istniejących not (migracja).
+
 ## [2.20] – 2026-12-07
 
 Wersja modułu: `19.0.2.20`. Bez migracji (nowe pole ma wartość domyślną `java` – zachowanie bez zmian).

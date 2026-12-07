@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+	<!-- Ustawienia → Fakturowanie → XET Base: korekty KSeF (#24) -->
+	<record id="res_config_settings_view_form_xet_base" model="ir.ui.view">
+		<field name="name">res.config.settings.view.form.xet.base</field>
+		<field name="model">res.config.settings</field>
+		<field name="inherit_id" ref="account.res_config_settings_view_form"/>
+		<field name="arch" type="xml">
+			<xpath expr="//app[@name='account']" position="inside">
+				<block title="XET Base" id="xet_base_settings">
+					<setting id="ksef_ukryj_noty_techniczne" string="Ukryj noty techniczne korekt KSeF"
+							 help="Nota kredytowa odwracająca fakturę korygowaną (tworzona automatycznie przy korekcie KSeF) nie jest widoczna na listach faktur i not kredytowych. Filtr „Noty techniczne KSeF” pokazuje je mimo to.">
+						<field name="ksef_ukryj_noty_techniczne"/>
+					</setting>
+					<setting id="ksef_correction_journal" string="Dziennik korekt KSeF" company_dependent="1"
+							 help="Faktury korygujące KSeF (KOR, KOR_ZAL, KOR_ROZ) tworzone w tym dzienniku – osobna numeracja. Puste: dziennik faktury korygowanej.">
+						<field name="ksef_correction_journal_id"
+							   domain="[('type', '=', 'sale'), ('company_id', '=', company_id)]"
+							   options="{'no_create': True}"/>
+					</setting>
+					<setting id="ksef_technical_refund_journal" string="Dziennik not technicznych KSeF" company_dependent="1"
+							 help="Noty kredytowe odwracające fakturę korygowaną przy korekcie KSeF. Puste: dziennik faktury korygowanej.">
+						<field name="ksef_technical_refund_journal_id"
+							   domain="[('type', '=', 'sale'), ('company_id', '=', company_id)]"
+							   options="{'no_create': True}"/>
+					</setting>
+				</block>
+			</xpath>
+		</field>
+	</record>
+
+	<!-- Filtr „Noty techniczne KSeF” na listach faktur i not kredytowych -->
+	<record id="view_account_invoice_filter_ksef_nota_techniczna" model="ir.ui.view">
+		<field name="name">account.move.filter.ksef.nota.techniczna</field>
+		<field name="model">account.move</field>
+		<field name="inherit_id" ref="account.view_account_invoice_filter"/>
+		<field name="arch" type="xml">
+			<xpath expr="//search" position="inside">
+				<separator/>
+				<filter name="ksef_nota_techniczna" string="Noty techniczne KSeF"
+						domain="[('ksef_nota_techniczna', '=', True)]"/>
+			</xpath>
+		</field>
+	</record>
+
+</odoo>

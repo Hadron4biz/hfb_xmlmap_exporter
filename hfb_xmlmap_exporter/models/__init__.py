@@ -69,4 +69,5 @@ from . import account_move_ksef_qr					# Rozszezenia obsługi QR Type I
 from . import upo_pdf								# Wizualizacja UPO
 from . import ksef_timeline_helpers					# Wizualizacja Timeline
 from . import ksef_podatki							# Podatki o nazwach z TStawkaPodatku (#9)
+from . import ksef_korekta_ustawienia				# Korekta KSeF: nota techniczna, dzienniki (#24)
 #EoF
