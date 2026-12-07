@@ -1340,24 +1340,32 @@ class AccountMoveKsef(models.Model):
 		# ---------------------------------------------------------------------
 		# 1. Wywołanie standardowego wizardu Odoo (identycznie jak z UI)
 		# ---------------------------------------------------------------------
+		# Nota techniczna (pełne odwrócenie faktury) - w dzienniku not technicznych z ustawień (#24)
+		company = self.company_id
 		wizard = self.env['account.move.reversal'].with_context(
 			active_ids=[self.id],
 			active_model='account.move',
 		).create({
 			'date': fields.Date.context_today(self),
-			'journal_id': self.journal_id.id,
+			'journal_id': (company.ksef_technical_refund_journal_id or self.journal_id).id,
 			'reason': _('Korekta KSeF: %s') % self.name,
 		})
 
 		wizard.modify_moves()
 
-		new_moves = wizard.new_move_ids
-
-		refund = new_moves.filtered(lambda m: m.move_type == 'out_refund')[:1]
-		correction = new_moves.filtered(lambda m: m.move_type == 'out_invoice')[:1]
+		# W trybie „Odwróć i utwórz nową” new_move_ids zawiera tylko nową fakturę - notę
+		# odwracającą szukamy po reversed_entry_id
+		correction = wizard.new_move_ids.filtered(lambda m: m.move_type == 'out_invoice')[:1]
+		refund = self.reversal_move_ids.filtered(lambda m: m.move_type == 'out_refund').sorted('id')[-1:]
 
 		if not correction:
 			raise UserError(_("Nie udało się utworzyć faktury korekty."))
+
+		if refund:
+			refund.ksef_nota_techniczna = True
+		# Korekta KSeF w dzienniku korekt z ustawień (osobna numeracja); szkic bez numeru
+		if company.ksef_correction_journal_id and correction.journal_id != company.ksef_correction_journal_id:
+			correction.journal_id = company.ksef_correction_journal_id
 
 		# ---------------------------------------------------------------------
 		# 2. OKREŚLENIE TYPU KOREKTY
@@ -1390,12 +1398,6 @@ class AccountMoveKsef(models.Model):
 		# 5. HOOK SPECJALNY (ZAL / ROZ)
 		# ---------------------------------------------------------------------
 		self._apply_ksef_correction_strategy(correction)
-
-		# ---------------------------------------------------------------------
-		# 6. POWIĄZANIE REFUND
-		# ---------------------------------------------------------------------
-		if refund and hasattr(self, 'reversal_move_id'):
-			self.reversal_move_id = refund.id
 
 		# ---------------------------------------------------------------------
 		# 7. UI
