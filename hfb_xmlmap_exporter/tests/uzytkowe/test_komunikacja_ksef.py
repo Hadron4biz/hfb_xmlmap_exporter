@@ -293,3 +293,31 @@ class TestKomunikacjaKsef(KsefTestCommon):
 		wygasle = {"accessTokenValidUntil": (teraz + timedelta(minutes=2)).isoformat()}
 		self.assertTrue(Log._are_tokens_valid(wazne))
 		self.assertFalse(Log._are_tokens_valid(wygasle))   # bufor 5 minut
+
+	# --- wywołanie klienta Java: poziom logu i komunikat błędu ---
+
+	LOGGER_KSEF = "odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef"
+
+	def _java(self, kod, stdout, stderr):
+		"""_call_java_jar z podstawionym procesem Javy."""
+		import tempfile
+		from unittest.mock import MagicMock
+		proces = MagicMock(returncode=kod)
+		proces.communicate.return_value = (stdout, stderr)
+		with tempfile.NamedTemporaryFile(suffix=".jar") as jar, \
+				patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef.subprocess.Popen",
+					  return_value=proces):
+			return self.env["communication.provider.ksef"]._call_java_jar(jar.name, {"operation": "test"})
+
+	def test_java_diagnostyka_bez_bledu_w_logu(self):
+		"""Udane wywołanie: komunikaty klienta (stderr) to diagnostyka - nie ERROR w logu serwera."""
+		with self.assertNoLogs(self.LOGGER_KSEF, level="WARNING"):
+			wynik = self._java(0, '{"success": true, "data": {}}', "Open session: HTTP 201\n")
+		self.assertTrue(wynik["success"])
+
+	def test_java_blad_z_przyczyna_na_stdout(self):
+		"""Błąd JVM wypisany na stdout (np. za mało pamięci) - przyczyna w komunikacie, nie „No error message”."""
+		with self.assertLogs(self.LOGGER_KSEF, level="ERROR"):
+			wynik = self._java(1, "Error occurred during initialization of VM\nCould not reserve enough space\n", "")
+		self.assertFalse(wynik["success"])
+		self.assertIn("Could not reserve enough space", wynik["error"])

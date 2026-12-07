@@ -5034,18 +5034,23 @@ class CommunicationProviderKsef(models.Model):
 			_logger.debug("[Java] Stdout length: %s chars", len(stdout))
 			_logger.debug("[Java] Stderr length: %s chars", len(stderr))
 			
+			# stderr klienta to diagnostyka (kroki, kody HTTP) - błędem jest dopiero kod wyjścia != 0
 			if stderr:
-				_logger.error("[Java] Stderr content: %s", mask_text(stderr[:1000]))
+				_logger.log(
+					logging.ERROR if process.returncode != 0 else logging.DEBUG,
+					"[Java] Stderr content: %s", mask_text(stderr[:1000]))
 			
 			if stdout:
 				_logger.debug("[Java] Stdout preview: %s", mask_text(stdout[:500]))
 			
 			# Sprawdź kod wyjścia
 			if process.returncode != 0:
-				_logger.error("[Java] Process exited with code %s", process.returncode)
+				# JVM wypisuje część błędów startu (np. za mało pamięci przy limit_memory_hard) na stdout
+				przyczyna = (stderr or stdout or '').strip()
+				_logger.error("[Java] Process exited with code %s: %s", process.returncode, mask_text(przyczyna[:1000]))
 				return {
 					'success': False,
-					'error': f"Java process error (exit {process.returncode}): {stderr[:500] if stderr else 'No error message'}",
+					'error': f"Java process error (exit {process.returncode}): {mask_text(przyczyna[:500]) if przyczyna else 'No error message'}",
 					'stdout': stdout,
 					'stderr': stderr,
 					'duration_ms': duration_ms,
