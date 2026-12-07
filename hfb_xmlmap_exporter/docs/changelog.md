@@ -1,5 +1,15 @@
 # Historia zmian
 
+## [2.23] – 2026-12-07
+
+Wersja modułu: `19.0.2.23`. Bez migracji. Tylko dokumentacja.
+
+### Klient Java na odoo.sh – status
+
+- `JAVA-CLIENT.md`, sekcja „Odoo.sh”: uwaga, że Odoo nie potwierdziło jeszcze, czy na odoo.sh wolno
+  uruchamiać przenośne JRE 17 spoza obrazu kontenera. Do czasu potwierdzenia na odoo.sh zalecany
+  jest backend Python; backend Java – po potwierdzeniu w zgłoszeniu do pomocy technicznej Odoo.
+
 ## [2.22] – 2026-12-07
 
 Wersja modułu: `19.0.2.22`. Bez migracji.
