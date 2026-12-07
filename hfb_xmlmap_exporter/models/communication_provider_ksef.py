@@ -40,7 +40,7 @@
 #################################################################################
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import re
 import os
 import json
@@ -66,6 +66,20 @@ _logger = logging.getLogger(__name__)
 # =============================================================================
 # Rozszerzenie CommunicationLog dla KSeF
 # =============================================================================
+def _ksef_data_utc(tekst):
+	"""Data z KSeF (ISO 8601, np. "2026-12-07T08:43:19.0336803+00:00" albo "...Z") jako datetime w UTC.
+
+	KSeF podaje 7 cyfr ułamka sekundy - Python 3.10 (Odoo 18) przyjmuje najwyżej 6. Data bez strefy
+	traktowana jako UTC.
+	"""
+	tekst = tekst.strip().replace('Z', '+00:00')
+	tekst = re.sub(r'(\.\d{6})\d+', r'\1', tekst)
+	data = datetime.fromisoformat(tekst)
+	if data.tzinfo is None:
+		data = data.replace(tzinfo=timezone.utc)
+	return data.astimezone(timezone.utc)
+
+
 class CommunicationLog(models.Model):
 	_inherit = "communication.log"
 
@@ -1099,9 +1113,10 @@ class CommunicationLog(models.Model):
 			
 			# Parsuj datę ważności
 			try:
-				# Format: "2024-01-01T12:00:00Z"
-				expiry = datetime.fromisoformat(expiry_str.replace('Z', '+00:00'))
-				now = datetime.utcnow()
+				# Format KSeF: "2026-12-07T08:43:19.0336803+00:00" (też "…Z"); porównanie w UTC ze strefą -
+				# naiwne utcnow() z datą ze strefą dawało TypeError i logowanie przed każdym krokiem
+				expiry = _ksef_data_utc(expiry_str)
+				now = datetime.now(timezone.utc)
 				
 				# Dodaj 5-minutowy bufor
 				buffer = timedelta(minutes=5)
@@ -2336,7 +2351,7 @@ class CommunicationLog(models.Model):
 				
 				# Jeśli tokeny nieważne → wykonaj auth
 				if not is_valid:
-					_logger.warning("[KSeF] Tokens invalid, running auth before %s", self.ksef_operation)
+					_logger.warning("[KSeF] Tokens invalid (%s), running auth before %s", error_msg, self.ksef_operation)
 					
 					# Zapamiętaj oryginalną operację
 					original_operation = self.ksef_operation
@@ -4498,8 +4513,8 @@ class CommunicationLog(models.Model):
 			return False
 		
 		try:
-			expiry = datetime.fromisoformat(access_expiry.replace('Z', '+00:00'))
-			now = datetime.utcnow()
+			expiry = _ksef_data_utc(access_expiry)
+			now = datetime.now(timezone.utc)
 			# 5-minutowy bufor bezpieczeństwa
 			return now < (expiry - timedelta(minutes=5))
 		except:
