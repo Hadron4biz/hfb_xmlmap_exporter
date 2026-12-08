@@ -532,3 +532,42 @@ class TestKomunikacjaKsef(KsefTestCommon):
 				self.assertFalse(konfiguracja._ksef_java_plik("ksef-check-status.jar"))
 			with self._srodowisko(jar_directory=katalog, jar_wspolny=sciezka):
 				self.assertEqual(konfiguracja._ksef_java_plik("ksef-check-status.jar"), sciezka)
+
+	# --- limit pamięci workerów Odoo (limit_memory_hard → RLIMIT_AS) nie obejmuje procesu Javy ---
+
+	def test_java_bez_limitu_przestrzeni_adresowej_odoo(self):
+		"""
+		Java nie dziedziczy miękkiego limitu przestrzeni adresowej workera Odoo (limit_memory_hard):
+		JVM rezerwuje przy starcie więcej niż domyślne 2,5 GB. Prawdziwy proces (udawana Java w sh)
+		wypisuje swoje limity - miękki musi być równy twardemu.
+		"""
+		import resource
+		import stat
+		import tempfile
+		miekki, twardy = resource.getrlimit(resource.RLIMIT_AS)
+		if miekki == twardy:  # bez limitu Odoo w procesie testów - ustaw miękki jak worker Odoo
+			nowy = 64 * 1024 ** 3 if twardy == resource.RLIM_INFINITY else twardy - 1
+			resource.setrlimit(resource.RLIMIT_AS, (nowy, twardy))
+			self.addCleanup(resource.setrlimit, resource.RLIMIT_AS, (miekki, twardy))
+		with tempfile.TemporaryDirectory() as katalog, tempfile.NamedTemporaryFile(suffix=".jar") as jar:
+			java = os.path.join(katalog, "java")
+			with open(java, "w") as f:
+				f.write('#!/bin/sh\ncat >/dev/null\n'
+						'echo "{\\"success\\": true, \\"data\\": {\\"miekki\\": \\"$(ulimit -S -v)\\", '
+						'\\"twardy\\": \\"$(ulimit -H -v)\\"}}"\n')
+			os.chmod(java, os.stat(java).st_mode | stat.S_IXUSR)
+			with self._srodowisko(java=java):
+				wynik = self.env["communication.provider.ksef"].new({})._call_java_jar(
+					jar.name, {"operation": "test"})
+		self.assertTrue(wynik.get("success"), wynik)
+		self.assertEqual(wynik["data"]["miekki"], wynik["data"]["twardy"])
+
+	def test_java_limit_podnoszony_do_twardego(self):
+		"""Podnoszony jest tylko miękki limit, do twardego - twardego (np. z systemd) nie da się przekroczyć."""
+		from odoo.addons.hfb_xmlmap_exporter.models import communication_provider_ksef as modul
+		with patch.object(modul.resource, "getrlimit", return_value=(2560 * 1024 ** 2, 8 * 1024 ** 3)), \
+				patch.object(modul.resource, "setrlimit") as setrlimit:
+			modul._java_bez_limitu_pamieci_odoo()
+		setrlimit.assert_called_once_with(modul.resource.RLIMIT_AS, (8 * 1024 ** 3, 8 * 1024 ** 3))
+		_wynik, popen = self._java_z_poleceniem("java")
+		self.assertIs(popen.call_args.kwargs.get("preexec_fn"), modul._java_bez_limitu_pamieci_odoo)
