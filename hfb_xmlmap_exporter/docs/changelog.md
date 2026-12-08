@@ -1,5 +1,13 @@
 # Historia zmian
 
+## [2.29] – 2026-12-08
+
+Wersja modułu: `20.0.2.29`. Bez migracji. Tylko plik tłumaczeń.
+
+- `i18n/pl.po`: usunięte 2 nieaktualne wpisy z dawnymi komunikatami kreatora importu
+  („Dla backendu Java wymagany jest również certyfikat / klucz prywatny SIGN”) – kreator od 2.28
+  nie wymaga SIGN, a komunikaty nie występują już w kodzie.
+
 ## [2.28] – 2026-12-08
 
 Wersja modułu: `20.0.2.28`. Bez migracji.
