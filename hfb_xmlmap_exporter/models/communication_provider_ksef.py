@@ -47,6 +47,7 @@ import json
 from lxml import etree
 import base64
 import subprocess
+import resource
 import tempfile
 import logging
 import uuid
@@ -66,6 +67,19 @@ _logger = logging.getLogger(__name__)
 # Klasy główne klienta Java dla trybu „jeden JAR + klasa główna” (java -cp <JAR> <klasa>).
 # Wszystkie pliki JAR klienta mają tę samą zawartość i różnią się tylko klasą główną w manifeście,
 # więc gotowa paczka klienta (moduł dodatkowy) może dostarczyć jeden plik zamiast siedmiu.
+def _java_bez_limitu_pamieci_odoo():
+	"""
+	Wywoływane w procesie potomnym tuż przed uruchomieniem Javy (subprocess preexec_fn).
+	Worker Odoo ma miękki limit przestrzeni adresowej = limit_memory_hard (domyślnie 2,5 GB), który
+	dziedziczyłaby Java - JVM rezerwuje przy starcie więcej (sterta, przestrzeń klas, kod) i nie startuje.
+	Miękki limit jest podnoszony do twardego (bez uprawnień administratora); pamięć Javy ograniczają
+	jej opcje (-Xmx, -XX:MaxMetaspaceSize). Twardy limit (np. z systemd) pozostaje bez zmian.
+	Celowo minimalne: dwa wywołania systemowe, bez logowania i blokad (wykonywane po fork, przed exec).
+	"""
+	_miekki, twardy = resource.getrlimit(resource.RLIMIT_AS)
+	resource.setrlimit(resource.RLIMIT_AS, (twardy, twardy))
+
+
 KSEF_JAVA_KLASY_GLOWNE = {
 	'ksef-auth.jar': 'pl.ksef.auth.Main',
 	'ksef-open-session.jar': 'pl.ksef.session.Session',
@@ -5118,6 +5132,7 @@ class CommunicationProviderKsef(models.Model):
 				text=True,
 				encoding='utf-8',
 				bufsize=-1,
+				preexec_fn=_java_bez_limitu_pamieci_odoo,	# bez limitu limit_memory_hard workera Odoo
 			)
 			
 			# Wyślij dane i poczekaj na wynik z timeout
