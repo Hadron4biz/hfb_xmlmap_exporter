@@ -5,8 +5,15 @@ z KSeF po pobraniu plików certyfikatu i klucza z aplikacji Ministerstwa Finans�
 
 Dotyczy certyfikatów:
 
-- **AUTH** – uwierzytelnienie w KSeF (wymagany dla obu backendów),
-- **SIGN** – podpis dokumentów (wymagany dla backendu **Java Client**).
+- **AUTH** – uwierzytelnienie w KSeF podpisem XAdES (wymagany dla obu backendów),
+- **SIGN** – **obecnie nieużywany** w komunikacji z KSeF. Kreator **Importuj certyfikaty**
+  w wariancie **Java Client** nadal wymaga pary plików SIGN; bez niej zaimportuj AUTH w wariancie
+  **Python** i potem zmień backend providera na **Java Client** (zob. `JAVA-CLIENT.md`,
+  „Certyfikaty AUTH i SIGN”).
+
+KSeF wydaje certyfikaty dwóch typów: `Authentication` (uwierzytelnienie w API – to jest AUTH)
+i `Offline` (wyłącznie kod QR II na fakturach wystawianych w trybie offline, którego moduł nie
+obsługuje). Jeden certyfikat ma tylko jeden typ.
 
 Zamiast ręcznej konwersji można użyć kreatora **Importuj certyfikaty** w konfiguracji
 providera KSeF – przyjmuje plik certyfikatu i klucz prywatny, tworzy plik `.p12`
@@ -57,7 +64,10 @@ Sprawdź:
 - `Alias name: ksef-auth`,
 - algorytm podpisu zgodny z kluczem (`SHA256withECDSA` lub `SHA256withRSA`).
 
-## 4. Tworzenie pliku .p12 – SIGN
+## 4. Tworzenie pliku .p12 – SIGN (opcjonalnie)
+
+Potrzebne tylko, gdy wgrywasz certyfikaty kreatorem w wariancie **Java Client**; sam moduł
+i klient Java certyfikatu SIGN nie używają.
 
 	openssl pkcs12 -export \
 	  -inkey certyfikat-api-sign.key \
@@ -77,7 +87,7 @@ zakładka **Certyfikat** (przy **Typie autoryzacji** `Certyfikat .p12/.pfx`):
 | NIP Firmy | NIP podmiotu (10 cyfr) |
 | AUTH keystore (.p12) | `certyfikat-api-auth.p12` |
 | hasło AUTH | hasło z `openssl pkcs12 -export` |
-| SIGN keystore (.p12) | `certyfikat-api-sign.p12` (dla Java Client) |
+| SIGN keystore (.p12) | `certyfikat-api-sign.p12` (opcjonalnie, obecnie nieużywany) |
 | hasło SIGN | hasło z `openssl pkcs12 -export` |
 | Klucz publiczny MF (PEM) | przycisk **Pobierz klucze publiczne MF** |
 

@@ -3105,7 +3105,7 @@ class CommunicationLog(models.Model):
 				credentials['auth_password'] = ksef_config.auth_keystore_password or ""
 				credentials['auth_alias'] = "ksef-auth"
 				
-				# SIGN certificate - WYMAGANY dla certificate auth
+				# SIGN certificate - opcjonalny, przekazywany, ale klient Java go nie odczytuje
 				if ksef_config.sign_keystore_p12 and ksef_config.sign_keystore_p12.raw:
 					sign_data = ksef_config.sign_keystore_p12.raw.to_base64().encode()
 					
@@ -4929,6 +4929,9 @@ class CommunicationProviderKsef(models.Model):
 	sign_keystore_p12 = fields.Many2one(
 		'ir.attachment',
 		string="SIGN keystore (.p12)",
+		help="Obecnie nieużywany: moduł i klient Java uwierzytelniają się certyfikatem AUTH, a KSeF 2.0 "
+			 "nie przewiduje podpisywania dokumentów drugim certyfikatem. Kreator importu w wariancie "
+			 "Java Client nadal go wymaga.",
 	)
 
 	sign_keystore_password = fields.Char(
