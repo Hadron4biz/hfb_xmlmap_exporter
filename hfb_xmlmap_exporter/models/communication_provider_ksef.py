@@ -63,6 +63,18 @@ from .ksef_secrets import mask_secrets, mask_text, mask_preview, safe_json
 from .ksef_secrets import log_error
 _logger = logging.getLogger(__name__)
 
+# Klasy główne klienta Java dla trybu „jeden JAR + klasa główna” (java -cp <JAR> <klasa>).
+# Wszystkie pliki JAR klienta mają tę samą zawartość i różnią się tylko klasą główną w manifeście,
+# więc gotowa paczka klienta (moduł dodatkowy) może dostarczyć jeden plik zamiast siedmiu.
+KSEF_JAVA_KLASY_GLOWNE = {
+	'ksef-auth.jar': 'pl.ksef.auth.Main',
+	'ksef-open-session.jar': 'pl.ksef.session.Session',
+	'ksef-send-invoice.jar': 'pl.ksef.invoice.Invoice',
+	'ksef-close-session.jar': 'pl.ksef.session.SessionClose',
+	'ksef-check-status.jar': 'pl.ksef.session.CheckSessionStatus',
+	'ksef-get-received-invoices.jar': 'pl.ksef.invoice.GetReceivedInvoices',
+}
+
 # =============================================================================
 # Rozszerzenie CommunicationLog dla KSeF
 # =============================================================================
@@ -2464,8 +2476,8 @@ class CommunicationLog(models.Model):
 				'duration_ms': 0,
 			}
 
-		# Zbuduj pełną ścieżkę do JAR-a
-		jar_path = ksef_config._get_jar_path(jar_file)
+		# Zbuduj pełną ścieżkę do JAR-a (wspólny JAR z modułu dodatkowego albo JAR operacji z katalogu)
+		jar_path = ksef_config._ksef_java_plik(jar_file)
 		if not jar_path or not os.path.exists(jar_path):
 			return {
 				'success': False,
@@ -2486,7 +2498,7 @@ class CommunicationLog(models.Model):
 		# Wywołaj Javę
 		start_time = time.time()
 		try:
-			result = ksef_config._call_java_jar(jar_path, input_data)
+			result = ksef_config._call_java_jar(jar_path, input_data, operacja_jar=jar_file)
 			duration_ms = int((time.time() - start_time) * 1000)
 			
 			# Dodaj duration do wyniku
@@ -4942,6 +4954,33 @@ class CommunicationProviderKsef(models.Model):
 	# METODY POMOCNICZE - JAVA
 	# -------------------------------------------------------------------------
 	
+	def _ksef_java_srodowisko(self):
+		"""
+		Środowisko klienta Java: punkt zaczepienia dla modułu dodatkowego (gotowa paczka klienta Java).
+
+		Zwraca słownik:
+			java – polecenie uruchamiające Javę (pole „Polecenie Java”, domyślnie `java` z PATH),
+			jar_directory – katalog z plikami JAR operacji (pole „Ścieżka do plików JAR”),
+			jar_wspolny – ścieżka jednego JAR-a z klasami wszystkich operacji (tryb „jeden JAR +
+				klasa główna”, KSEF_JAVA_KLASY_GLOWNE) albo None.
+
+		Moduł dodatkowy nadpisuje tę metodę i podaje własne wartości, gdy pola providera są puste
+		lub domyślne. Bez modułu dodatkowego działanie jest takie jak dotąd.
+		"""
+		konfiguracja = self[:1]
+		return {
+			'java': (konfiguracja.java_command or '').strip() or 'java',
+			'jar_directory': konfiguracja.jar_directory or '',
+			'jar_wspolny': None,
+		}
+
+	def _ksef_java_plik(self, jar_filename):
+		"""Plik JAR do uruchomienia dla operacji: wspólny JAR (jeśli jest) albo JAR operacji z katalogu."""
+		jar_wspolny = self._ksef_java_srodowisko().get('jar_wspolny')
+		if jar_wspolny:
+			return jar_wspolny
+		return self._get_jar_path(jar_filename)
+
 	def _get_jar_path(self, jar_filename):
 		"""
 		Zwraca pełną ścieżkę do pliku JAR.
@@ -4952,10 +4991,11 @@ class CommunicationProviderKsef(models.Model):
 		Returns:
 			str: Pełna ścieżka lub None jeśli nie istnieje
 		"""
-		if not self.jar_directory:
+		jar_directory = self._ksef_java_srodowisko().get('jar_directory')
+		if not jar_directory:
 			return None
 		
-		jar_path = os.path.join(self.jar_directory, jar_filename)
+		jar_path = os.path.join(jar_directory, jar_filename)
 		
 		# Sprawdź czy plik istnieje
 		if os.path.isfile(jar_path):
@@ -4963,11 +5003,11 @@ class CommunicationProviderKsef(models.Model):
 		
 		# Próba z różnymi rozszerzeniami
 		for ext in ['', '.jar', '.JAR']:
-			test_path = os.path.join(self.jar_directory, f"{jar_filename}{ext}")
+			test_path = os.path.join(jar_directory, f"{jar_filename}{ext}")
 			if os.path.isfile(test_path):
 				return test_path
 		
-		_logger.warning("JAR file not found: %s in %s", jar_filename, self.jar_directory)
+		_logger.warning("JAR file not found: %s in %s", jar_filename, jar_directory)
 		return None
 	
 	@staticmethod
@@ -4977,15 +5017,30 @@ class CommunicationProviderKsef(models.Model):
 		with os.fdopen(fd, 'w', encoding='utf-8') as f:
 			f.write(content)
 
-	def _call_java_jar(self, jar_path, input_data, timeout=300):
+	def _call_java_jar(self, jar_path, input_data, timeout=300, operacja_jar=None):
 		"""
 		Wywołuje plik JAR z danymi JSON przez stdin.
+
+		operacja_jar – nazwa JAR-a operacji (np. ksef-auth.jar); w trybie „jeden JAR” wybiera klasę
+		główną (KSEF_JAVA_KLASY_GLOWNE). Bez niej nazwą operacji jest nazwa pliku jar_path.
 		"""
 		if not os.path.isfile(jar_path):
 			return {
 				'success': False,
 				'error': f"JAR file does not exist: {jar_path}"
 			}
+
+		srodowisko = self._ksef_java_srodowisko()
+		nazwa_jar = operacja_jar or os.path.basename(jar_path)
+		klasa_glowna = None
+		if srodowisko.get('jar_wspolny') and jar_path == srodowisko['jar_wspolny']:
+			klasa_glowna = KSEF_JAVA_KLASY_GLOWNE.get(nazwa_jar)
+			if not klasa_glowna:
+				_logger.error("[Java] No main class for %s in single JAR %s", nazwa_jar, jar_path)
+				return {
+					'success': False,
+					'error': f"Klient Java (jeden JAR) nie obsługuje operacji {nazwa_jar}",
+				}
 		
 		json_input = json.dumps(input_data, ensure_ascii=False, indent=2)
 		_logger.debug("[Java] Input size: %s chars", len(json_input))
@@ -5011,18 +5066,21 @@ class CommunicationProviderKsef(models.Model):
 			# DEBUG: Log command
 			_logger.debug("[Java] Running: java -jar %s", jar_path)
 
-			java_cmd = (self[:1].java_command or '').strip() or 'java'
+			java_cmd = srodowisko.get('java') or 'java'
 			java_args = [
 				java_cmd,
 				'-Xmx2g',						# 2GB heap memory
 				'-Xms512m',						# 512MB initial heap
 				'-XX:MaxMetaspaceSize=512m',	# Limit metaspace
 				'-XX:+UseSerialGC',				# ← SerialGC (prostszy, stabilniejszy)
-				'-jar', jar_path,
 			]
+			if klasa_glowna:
+				java_args.extend(['-cp', jar_path, klasa_glowna])	# tryb „jeden JAR + klasa główna”
+			else:
+				java_args.extend(['-jar', jar_path])
 
 			# TYLKO dla JAR-ów które nie są send-invoice
-			if 'send-invoice' not in jar_path:
+			if 'send-invoice' not in nazwa_jar:
 				java_args.extend(['--json-input', '-out', 'stdout'])
 
 			_logger.debug("[Java] Running: java_args = %s", java_args)

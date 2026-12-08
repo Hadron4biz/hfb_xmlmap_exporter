@@ -60,6 +60,22 @@ Zalecane uprawnienia katalogu z plikami JAR: Odoo ma prawo odczytu, ale nie zapi
 (np. właściciel `root`, grupa `odoo`, katalog `750`, pliki `640`). Dzięki temu proces Odoo
 nie może podmienić plików, które sam uruchamia.
 
+### Środowisko Java z modułu dodatkowego
+
+Polecenie Java i pliki JAR może też dostarczyć moduł dodatkowy (gotowa paczka klienta Java).
+Moduł nadpisuje metodę `_ksef_java_srodowisko()` providera KSeF i zwraca:
+
+| Klucz | Znaczenie |
+|---|---|
+| `java` | polecenie uruchamiające Javę |
+| `jar_directory` | katalog z plikami JAR operacji (jak pole **Ścieżka do plików JAR**) |
+| `jar_wspolny` | jeden plik JAR z klasami wszystkich operacji albo `None` |
+
+Wszystkie pliki JAR klienta mają tę samą zawartość i różnią się tylko klasą główną. Gdy
+`jar_wspolny` jest ustawiony, moduł uruchamia `java <opcje JVM> -cp <jar_wspolny> <klasa główna>`
+z klasą właściwą dla operacji (np. `pl.ksef.auth.Main` dla `ksef-auth.jar`). Bez modułu dodatkowego
+środowisko pochodzi z pól providera – działanie bez zmian.
+
 ## Limit pamięci workerów Odoo
 
 Moduł uruchamia Javę z opcją `-Xmx2g` (do 2 GB sterty) i kilkoma innymi obszarami pamięci. Gdy
