@@ -33,8 +33,8 @@ Pliki w formacie XET stanowią szablony mapowania struktur opisanych w XSD na st
 #### Z uwagi na ograniczony czas realizacji oraz dostępne zasoby, wersja 1.0 obejmuje
 - dostawców API: lokalny katalog oraz KSeF,
 - podstawowy generator dokumentów XML oparty o XET na potrzeby KSeF,
-- klienta Java (pełna obsługa XAdES) do wysyłki i importu faktur VAT z KSeF,
-- wbudowanego klienta Odoo (uproszczona obsługa XAdES) do wysyłki i importu faktur VAT z KSeF.
+- klienta Java (oficjalne SDK Ministerstwa Finansów) do wysyłki i importu faktur VAT z KSeF,
+- wbudowanego klienta Odoo (Python) do wysyłki i importu faktur VAT z KSeF – oba klienty uwierzytelniają się podpisem XAdES certyfikatem KSeF,
 - obsługę certyfikatów KSeF generowanych w środowisku aplikacji KSeF Ministerstwa Finansów Rzeczypospolitej Polskiej.
 
 #### Dalszy rozwój modułu
