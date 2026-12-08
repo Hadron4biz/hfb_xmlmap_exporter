@@ -60,9 +60,9 @@ class TestSzablonProvidera(KsefTestCommon):
 @tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_konfiguracja")
 class TestCertyfikatSign(KsefTestCommon):
 	"""
-	Certyfikat SIGN jest obecnie nieużywany (oba backendy uwierzytelniają się certyfikatem AUTH),
-	ale kreator importu w wariancie Java Client nadal go wymaga - opisane w JAVA-CLIENT.md
-	(„Certyfikaty AUTH i SIGN”) wraz z obejściem przez wariant Python.
+	Certyfikat SIGN jest obecnie nieużywany (oba backendy uwierzytelniają się podpisem XAdES
+	certyfikatem AUTH). Od 2.28 kreator importu nie wymaga go także w wariancie Java Client;
+	podany - musi być kompletną parą (certyfikat + klucz). JAVA-CLIENT.md, „Certyfikaty AUTH i SIGN”.
 	"""
 
 	def _kreator(self, backend):
@@ -74,10 +74,34 @@ class TestCertyfikatSign(KsefTestCommon):
 		pole = self.env["communication.provider.ksef"]._fields["sign_keystore_p12"]
 		self.assertIn("nieużywany", pole.help)
 
-	def test_kreator_java_wymaga_sign(self):
+	def test_kreator_java_bez_sign(self):
+		kreator = self._kreator("java")
+		kreator._validate_required_files()
+		self.assertFalse(kreator._z_certyfikatem_sign())
+
+	def test_kreator_java_niepelny_sign(self):
 		from odoo.exceptions import UserError
+		kreator = self._kreator("java")
+		kreator.sign_cert_file = "Y2VydA=="
 		with self.assertRaisesRegex(UserError, "SIGN"):
-			self._kreator("java")._validate_required_files()
+			kreator._validate_required_files()
+
+	def test_kreator_java_z_pelnym_sign(self):
+		kreator = self._kreator("java")
+		kreator.sign_cert_file = "Y2VydA=="
+		kreator.sign_key_file = "a2V5"
+		kreator._validate_required_files()
+		self.assertTrue(kreator._z_certyfikatem_sign())
+
+	def test_podpowiedzi_bez_xades_tylko_w_javie(self):
+		"""Podpis XAdES robi także Python - żadna podpowiedź nie może twierdzić inaczej."""
+		pola = [
+			self.env["communication.provider.ksef"]._fields["use_python_http"],
+			self.env["ksef.certificate.import.wizard"]._fields["api_backend"],
+		]
+		for pole in pola:
+			self.assertNotIn("XAdES signing", pole.help)
+			self.assertNotIn("wymaga dwóch", pole.help.lower())
 
 	def test_kreator_python_bez_sign(self):
 		self._kreator("python")._validate_required_files()

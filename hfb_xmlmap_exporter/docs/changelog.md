@@ -1,5 +1,28 @@
 # Historia zmian
 
+## [2.28] – 2026-12-08
+
+Wersja modułu: `19.0.2.28`. Bez migracji.
+
+### Kreator importu certyfikatów: SIGN opcjonalny także dla Java Client
+
+- Kreator **Importuj certyfikaty** w wariancie **Java Client** wymaga już tylko certyfikatu AUTH.
+  Pola SIGN są opcjonalne; podane muszą być kompletną parą (certyfikat + klucz). Klient Java
+  nigdy nie odczytywał SIGN, a wymóg zmuszał do wgrywania zbędnego pliku i drugiej kopii klucza.
+  Dotychczasowe obejście (import w wariancie Python i zmiana backendu) nie jest już potrzebne.
+- Istniejące providery bez zmian – zapisany SIGN zostaje.
+
+### Usunięte nieprawdziwe opisy
+
+- Podpowiedź pola **Użyj Python** (`use_python_http`): zamiast „Java JAR nadal używany dla
+  autoryzacji (XAdES signing)” – opis rzeczywistego podziału operacji; Python sam podpisuje XAdES.
+- Komunikaty kreatora po imporcie: bez „Java JAR będzie używał SIGN do podpisywania dokumentów”.
+- `przygotowanie-certyfikatow.html`, krok 2: warianty kreatora to Python / Java Client
+  (nie „AUTH / SIGN”).
+- `i18n/pl.po`: usunięte nieaktualne wpisy z tezą o dwóch certyfikatach dla Javy i o podpisywaniu dokumentów certyfikatem SIGN.
+- `JAVA-CLIENT.md`, `USER_GUIDE.md`, `docs/przygotowanie-certyfikatow.md`: bez obejścia przez
+  wariant Python.
+
 ## [2.27] – 2026-12-08
 
 Wersja modułu: `19.0.2.27`. Bez migracji. Tylko dokumentacja.

@@ -59,8 +59,8 @@
 <div class="step">
     <strong>Krok 2:</strong> Wybierz wariant:
     <ul>
-        <li>Import certyfikatów AUTH</li>
-        <li>Import certyfikatów SIGN</li>
+        <li>Python HTTP Client – wbudowany w moduł</li>
+        <li>Java Client – zewnętrzny JAR (wymaga Javy 17)</li>
     </ul>
 </div>
 
@@ -97,8 +97,8 @@
 
 <div class="note">
     Certyfikat SIGN jest obecnie nieużywany w komunikacji z KSeF – oba backendy uwierzytelniają się
-    certyfikatem AUTH. Kreator w wariancie Java Client nadal wymaga pary plików SIGN; jeśli masz tylko
-    AUTH, zaimportuj go w wariancie Python, a potem zmień backend providera na Java Client.
+    podpisem XAdES certyfikatem AUTH. Kreator wymaga tylko AUTH w obu wariantach (Python i Java Client);
+    pola SIGN są opcjonalne.
 </div>
 
 <div class="img">

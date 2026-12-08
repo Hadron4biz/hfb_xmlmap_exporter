@@ -66,9 +66,9 @@
 									<div class="alert alert-info" role="status">
 										<i class="fa fa-coffee" title="Java Client"/>
 										<strong>Java Client (z zewnętrznym JAR)</strong><br/>
-										• Kreator wymaga <strong>DWÓCH</strong> par plików (AUTH + SIGN); SIGN nie jest obecnie używany w komunikacji z KSeF<br/>
+										• Wymaga tylko certyfikatu AUTH – SIGN opcjonalny, obecnie nieużywany<br/>
 										• Używa zewnętrznych plików JAR do komunikacji<br/>
-										• Podpis realizowany przez JAR<br/>
+										• Podpis XAdES uwierzytelnienia realizowany przez JAR (oficjalne SDK MF)<br/>
 										• Wybierz tylko jeśli masz skonfigurowane JAR-y
 									</div>
 								</group>
@@ -105,10 +105,10 @@
 						</page>
 						
 						<!-- KARTA 3: SIGN (tylko dla Java) -->
-						<page string="3. Certyfikat SIGN" 
+						<page string="3. Certyfikat SIGN (opcjonalnie)" 
 							  invisible="api_backend != 'java'">
 							<group>
-								<group string="Pliki certyfikatu SIGN (wymagane dla Java)">
+								<group string="Pliki certyfikatu SIGN (opcjonalne, obecnie nieużywane)">
 									<field name="sign_cert_file" 
 										   filename="sign_cert_filename"
 										   widget="binary"
@@ -223,7 +223,7 @@
 			</p>
 			<p>
 				<strong>Python backend</strong> - wystarczy jeden certyfikat (AUTH)<br/>
-				<strong>Java backend</strong> - kreator wymaga dwóch certyfikatów (AUTH + SIGN); SIGN jest obecnie nieużywany – mając tylko AUTH, wybierz wariant Python i potem zmień backend providera na Java Client
+				<strong>Java backend</strong> - wymagany tylko certyfikat AUTH; SIGN opcjonalny, obecnie nieużywany
 			</p>
 		</field>
 	</record>
