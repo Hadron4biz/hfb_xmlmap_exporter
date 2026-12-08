@@ -6,10 +6,8 @@ z KSeF po pobraniu plików certyfikatu i klucza z aplikacji Ministerstwa Finans�
 Dotyczy certyfikatów:
 
 - **AUTH** – uwierzytelnienie w KSeF podpisem XAdES (wymagany dla obu backendów),
-- **SIGN** – **obecnie nieużywany** w komunikacji z KSeF. Kreator **Importuj certyfikaty**
-  w wariancie **Java Client** nadal wymaga pary plików SIGN; bez niej zaimportuj AUTH w wariancie
-  **Python** i potem zmień backend providera na **Java Client** (zob. `JAVA-CLIENT.md`,
-  „Certyfikaty AUTH i SIGN”).
+- **SIGN** – **obecnie nieużywany** w komunikacji z KSeF i opcjonalny w kreatorze **Importuj
+  certyfikaty** w obu wariantach (zob. `JAVA-CLIENT.md`, „Certyfikaty AUTH i SIGN”).
 
 KSeF wydaje certyfikaty dwóch typów: `Authentication` (uwierzytelnienie w API – to jest AUTH)
 i `Offline` (wyłącznie kod QR II na fakturach wystawianych w trybie offline, którego moduł nie

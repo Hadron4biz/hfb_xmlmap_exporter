@@ -1110,7 +1110,8 @@ class CommunicationLog(models.Model):
 			if not ksef_config.use_python_http:
 				return False
 		
-		# 2. Operations that MUST stay in Java (XAdES signing)
+		# 2. Operacje wykonywane przez klienta Java, gdy use_python_http=False
+		#    (Python obsługuje je równie dobrze, z podpisem XAdES włącznie - wybór backendu, nie konieczność)
 		java_only_operations = {
 			'auth',
 			'open_session',
@@ -4795,8 +4796,9 @@ class CommunicationProviderKsef(models.Model):
 	use_python_http = fields.Boolean(
 		string="Użyj Python",
 		default=True,
-		help="""Użyj implementacji Python HTTP zamiast Java JAR dla operacji HTTP.
-		Java JAR nadal używany dla autoryzacji (XAdES signing).
+		help="""Przy backendzie Java Client: część operacji wykonuje wbudowany klient Python
+		(pobieranie UPO, odtworzenie faktury). Backend Python sam uwierzytelnia się podpisem
+		XAdES certyfikatem AUTH - Java nie jest do tego potrzebna.
 		"""
 	)
 	
