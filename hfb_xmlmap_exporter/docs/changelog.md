@@ -1,5 +1,23 @@
 # Historia zmian
 
+## [2.25] – 2026-12-08
+
+Wersja modułu: `20.0.2.25`. Bez migracji.
+
+### Klient Java: bez limitu pamięci workerów Odoo
+
+- Proces Javy nie dziedziczy już miękkiego limitu przestrzeni adresowej workera Odoo
+  (`limit_memory_hard`, domyślnie 2,5 GB), w którym JVM nie startowała. Przed uruchomieniem Javy
+  moduł podnosi miękki limit do twardego (`preexec_fn`); workery Odoo zachowują swój limit, a pamięć
+  Javy ograniczają `-Xmx2g` i `-XX:MaxMetaspaceSize=512m`. Zwiększanie `limit_memory_hard` do 6 GB
+  nie jest już potrzebne – poza twardym limitem ustawionym w systemie (opis: `JAVA-CLIENT.md`,
+  „Limit pamięci workerów Odoo”).
+
+### Testy
+
+- `tests/uzytkowe/test_komunikacja_ksef.py`: prawdziwy proces uruchomiony jak Java ma miękki limit
+  równy twardemu przy limicie Odoo w procesie testów; podnoszony jest tylko miękki limit, do twardego.
+
 ## [2.24] – 2026-12-08
 
 Wersja modułu: `20.0.2.24`. Bez migracji.

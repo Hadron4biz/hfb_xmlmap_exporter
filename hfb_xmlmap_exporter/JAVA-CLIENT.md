@@ -79,21 +79,23 @@ z klasą właściwą dla operacji (np. `pl.ksef.auth.Main` dla `ksef-auth.jar`).
 ## Limit pamięci workerów Odoo
 
 Moduł uruchamia Javę z opcją `-Xmx2g` (do 2 GB sterty) i kilkoma innymi obszarami pamięci. Gdy
-Odoo działa z workerami (`workers > 0` w konfiguracji), proces Java dziedziczy limit pamięci
-wirtualnej workera – `limit_memory_hard`, domyślnie 2,5 GB. To za mało: JVM nie startuje, a żadna
-operacja KSeF przez backend Java się nie wykonuje. Objaw w logu serwera Odoo i w logu komunikacji:
+Odoo działa z workerami (`workers > 0` w konfiguracji), worker ma limit pamięci wirtualnej
+`limit_memory_hard` (domyślnie 2,5 GB). JVM rezerwuje przy starcie więcej i w takim limicie nie startuje.
+
+**Od wersji 2.25 moduł znosi ten limit tylko w procesie Javy** – podnosi miękki limit przestrzeni
+adresowej do twardego tuż przed uruchomieniem Javy. Workery Odoo zachowują swój limit, a pamięć Javy
+ograniczają jej własne opcje (`-Xmx2g`, `-XX:MaxMetaspaceSize=512m`). Zmiana `limit_memory_hard`
+nie jest już potrzebna.
+
+Wyjątek: **twardy limit** ustawiony poza Odoo (np. `LimitAS=` w usłudze systemd, `/etc/security/limits.conf`,
+`ulimit -H -v` w skrypcie startowym) – tego nie da się podnieść bez uprawnień administratora. Objaw w logu
+serwera Odoo i w logu komunikacji:
 
 	[KSeF] Operation failed: Java process error (exit 1): … Could not reserve enough space …
 
-(moduł przed wersją 2.17 pokazywał w tym miejscu tylko `No error message`).
-
-Ustaw w pliku konfiguracyjnym Odoo co najmniej:
-
-	limit_memory_hard = 6442450944
-	limit_memory_soft = 5368709120
-
-i zrestartuj Odoo. Bez workerów (`workers = 0`) limit nie dotyczy procesów Java. Backend Python
-nie potrzebuje tej zmiany.
+(albo `Could not allocate compressed class space`). Wtedy usuń twardy limit albo podnieś go co najmniej
+do 6 GB i zrestartuj Odoo. W wersjach przed 2.25 trzeba było zamiast tego ustawić w konfiguracji Odoo
+`limit_memory_hard = 6442450944` i `limit_memory_soft = 5368709120`. Backend Python tego nie dotyczy.
 
 ## Konfiguracja w Odoo
 
