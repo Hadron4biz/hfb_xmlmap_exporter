@@ -24,7 +24,7 @@ class KsefCertificateImportWizard(models.TransientModel):
 	
 	W zależności od wybranego backendu:
 	- Python: wymaga tylko certyfikatu AUTH
-	- Java: wymaga AUTH + SIGN (dwa certyfikaty)
+	- Java: kreator wymaga AUTH + SIGN (SIGN obecnie nieużywany przez klienta Java)
 	
 	Użytkownik wgrywa pliki, system automatycznie:
 	1. Sprawdza algorytm (wymagany RSA)
@@ -64,8 +64,9 @@ class KsefCertificateImportWizard(models.TransientModel):
 			Python HTTP Client: Wymaga tylko jednego certyfikatu (AUTH).
 			System samodzielnie realizuje podpis cyfrowy.
 			
-			Java Client: Wymaga dwóch certyfikatów (AUTH + SIGN).
-			Zewnętrzny JAR realizuje podpis i komunikację.
+			Java Client: kreator wymaga dwóch par plików (AUTH + SIGN), ale klient Java
+			używa tylko AUTH – SIGN jest obecnie nieużywany. Zewnętrzny JAR realizuje
+			podpis XAdES uwierzytelnienia i komunikację.
 		'''
 	)
 	
