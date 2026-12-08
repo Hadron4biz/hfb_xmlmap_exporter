@@ -72,18 +72,6 @@ msgid ""
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
-#: model:ir.model.fields,help:hfb_xmlmap_exporter.field_ksef_certificate_import_wizard__api_backend
-msgid ""
-"\n"
-"\t\t\tPython HTTP Client: Wymaga tylko jednego certyfikatu (AUTH).\n"
-"\t\t\tSystem samodzielnie realizuje podpis cyfrowy.\n"
-"\t\t\t\n"
-"\t\t\tJava Client: Wymaga dwóch certyfikatów (AUTH + SIGN).\n"
-"\t\t\tZewnętrzny JAR realizuje podpis i komunikację.\n"
-"\t\t"
-msgstr ""
-
-#. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_log__status
 msgid ""
 "\n"
@@ -568,17 +556,6 @@ msgstr ""
 #. module: hfb_xmlmap_exporter
 #: model_terms:ir.ui.view,arch_db:hfb_xmlmap_exporter.view_ksef_certificate_import_wizard_form
 msgid ""
-"<i class=\"fa fa-coffee\" title=\"Java Client\"/>\n"
-"\t\t\t\t\t\t\t\t\t\t<strong>Java Client (z zewnętrznym JAR)</strong><br/>\n"
-"\t\t\t\t\t\t\t\t\t\t• Wymaga <strong>DWÓCH</strong> certyfikatów (AUTH + SIGN)<br/>\n"
-"\t\t\t\t\t\t\t\t\t\t• Używa zewnętrznych plików JAR do komunikacji<br/>\n"
-"\t\t\t\t\t\t\t\t\t\t• Podpis realizowany przez JAR<br/>\n"
-"\t\t\t\t\t\t\t\t\t\t• Wybierz tylko jeśli masz skonfigurowane JAR-y"
-msgstr ""
-
-#. module: hfb_xmlmap_exporter
-#: model_terms:ir.ui.view,arch_db:hfb_xmlmap_exporter.view_ksef_certificate_import_wizard_form
-msgid ""
 "<i class=\"fa fa-exclamation-circle\" title=\"Wystąpił błąd\"/> \n"
 "\t\t\t\t\t\t<strong>❌ Wystąpił błąd:</strong><br/>"
 msgstr ""
@@ -732,13 +709,6 @@ msgstr ""
 #. module: hfb_xmlmap_exporter
 #: model_terms:ir.ui.view,arch_db:hfb_xmlmap_exporter.report_ksef_upo
 msgid "<strong>Numer seryjny certyfikatu:</strong>"
-msgstr ""
-
-#. module: hfb_xmlmap_exporter
-#: model_terms:ir.actions.act_window,help:hfb_xmlmap_exporter.action_ksef_certificate_import_wizard
-msgid ""
-"<strong>Python backend</strong> - wystarczy jeden certyfikat (AUTH)<br>\n"
-"\t\t\t\t<strong>Java backend</strong> - wymagane dwa certyfikaty (AUTH + SIGN)"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
@@ -4353,11 +4323,6 @@ msgid "Pliki certyfikatu AUTH (wymagane)"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
-#: model_terms:ir.ui.view,arch_db:hfb_xmlmap_exporter.view_ksef_certificate_import_wizard_form
-msgid "Pliki certyfikatu SIGN (wymagane dla Java)"
-msgstr ""
-
-#. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,field_description:hfb_xmlmap_exporter.field_xml_export_template__xsd_type_attachment_ids
 msgid "Pliki definicji typów XSD"
 msgstr ""
@@ -5687,14 +5652,6 @@ msgid "Użyj Python"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
-#: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_provider_ksef__use_python_http
-msgid ""
-"Użyj implementacji Python HTTP zamiast Java JAR dla operacji HTTP.\n"
-"\t\tJava JAR nadal używany dla autoryzacji (XAdES signing).\n"
-"\t\t"
-msgstr ""
-
-#. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,field_description:hfb_xmlmap_exporter.field_xml_validation_log__user_id
 msgid "Użytkownik"
 msgstr ""
@@ -6722,40 +6679,6 @@ msgstr ""
 #. odoo-python
 #: code:addons/hfb_xmlmap_exporter/models/invoice.py:0
 msgid "✅ Dokument spełnia wymagania schemy XSD."
-msgstr ""
-
-#. module: hfb_xmlmap_exporter
-#. odoo-python
-#: code:addons/hfb_xmlmap_exporter/wizard/ksef_certificate_import_wizard.py:0
-msgid ""
-"✅ Import zakończony sukcesem! (Backend: Java)\n"
-"\n"
-"Utworzono:\n"
-"• AUTH .p12: %s\n"
-"• SIGN .p12: %s\n"
-"\n"
-"Hasło dla obu plików: [zachowane]\n"
-"Alias AUTH: ksef-auth\n"
-"Alias SIGN: ksef-sign\n"
-"\n"
-"⚠️ Uwaga: Dla backendu Java wymagane są oba certyfikaty.\n"
-"Java JAR będzie używał SIGN do podpisywania dokumentów."
-msgstr ""
-
-#. module: hfb_xmlmap_exporter
-#. odoo-python
-#: code:addons/hfb_xmlmap_exporter/wizard/ksef_certificate_import_wizard.py:0
-msgid ""
-"✅ Import zakończony sukcesem! (Backend: Python)\n"
-"\n"
-"Utworzono:\n"
-"• AUTH .p12: %s\n"
-"\n"
-"Hasło dla .p12: [zachowane]\n"
-"Alias: ksef-auth\n"
-"\n"
-"⚠️ Uwaga: Dla backendu Python wystarczy jeden certyfikat.\n"
-"System będzie samodzielnie podpisywał dokumenty."
 msgstr ""
 
 #. module: hfb_xmlmap_exporter

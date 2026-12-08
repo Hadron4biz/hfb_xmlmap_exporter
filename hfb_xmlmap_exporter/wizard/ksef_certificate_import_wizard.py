@@ -24,7 +24,7 @@ class KsefCertificateImportWizard(models.TransientModel):
 	
 	W zależności od wybranego backendu:
 	- Python: wymaga tylko certyfikatu AUTH
-	- Java: kreator wymaga AUTH + SIGN (SIGN obecnie nieużywany przez klienta Java)
+	- Java: wymaga tylko certyfikatu AUTH; SIGN opcjonalny (obecnie nieużywany przez klienta Java)
 	
 	Użytkownik wgrywa pliki, system automatycznie:
 	1. Sprawdza algorytm (wymagany RSA)
@@ -61,12 +61,12 @@ class KsefCertificateImportWizard(models.TransientModel):
 		required=True,
 		default='python',
 		help='''
-			Python HTTP Client: Wymaga tylko jednego certyfikatu (AUTH).
-			System samodzielnie realizuje podpis cyfrowy.
-			
-			Java Client: kreator wymaga dwóch par plików (AUTH + SIGN), ale klient Java
-			używa tylko AUTH – SIGN jest obecnie nieużywany. Zewnętrzny JAR realizuje
-			podpis XAdES uwierzytelnienia i komunikację.
+			Oba backendy uwierzytelniają się w KSeF podpisem XAdES jednym certyfikatem AUTH.
+
+			Python HTTP Client: wbudowany w moduł, bez dodatkowej instalacji.
+
+			Java Client: zewnętrzny JAR na oficjalnym SDK MF (wymaga Javy 17).
+			Certyfikat SIGN jest opcjonalny i obecnie nieużywany.
 		'''
 	)
 	
@@ -185,7 +185,12 @@ class KsefCertificateImportWizard(models.TransientModel):
 			self.sign_cert_file = False
 			self.sign_key_file = False
 			self.sign_key_password = False
-		# Dla Java pozostawiamy pola SIGN
+		# Dla Java pozostawiamy pola SIGN (opcjonalne)
+
+	def _z_certyfikatem_sign(self):
+		"""Czy importować także SIGN: tylko wariant Java i tylko gdy podano oba pliki (opcjonalny, obecnie nieużywany)."""
+		self.ensure_one()
+		return self.api_backend == 'java' and bool(self.sign_cert_file) and bool(self.sign_key_file)
 	
 	@api.constrains('p12_password', 'p12_password_confirm')
 	def _check_passwords_match(self):
@@ -203,18 +208,12 @@ class KsefCertificateImportWizard(models.TransientModel):
 		if not self.auth_key_file:
 			raise UserError(_("Klucz prywatny AUTH (.key) jest wymagany"))
 		
-		# Java wymaga dodatkowo SIGN
-		if self.api_backend == 'java':
-			if not self.sign_cert_file:
-				raise UserError(_(
-					"Dla backendu Java wymagany jest również certyfikat SIGN (.crt).\n"
-					"Jeśli chcesz używać tylko jednego certyfikatu, wybierz backend Python."
-				))
-			if not self.sign_key_file:
-				raise UserError(_(
-					"Dla backendu Java wymagany jest również klucz prywatny SIGN (.key).\n"
-					"Jeśli chcesz używać tylko jednego certyfikatu, wybierz backend Python."
-				))
+		# SIGN jest opcjonalny (obecnie nieużywany) - podany, musi być kompletną parą
+		if self.api_backend == 'java' and bool(self.sign_cert_file) != bool(self.sign_key_file):
+			raise UserError(_(
+				"Certyfikat SIGN jest opcjonalny, ale podany musi być kompletny: "
+				"certyfikat (.crt) i klucz prywatny (.key). Wgraj brakujący plik albo usuń oba."
+			))
 	
 	# =========================================================================
 	# METODY GŁÓWNE
@@ -257,7 +256,7 @@ class KsefCertificateImportWizard(models.TransientModel):
 			log_entries.append(f"   → AUTH cert: {os.path.basename(files['auth_cert_path'])}")
 			log_entries.append(f"   → AUTH key: {os.path.basename(files['auth_key_path'])}")
 			
-			if self.api_backend == 'java':
+			if self._z_certyfikatem_sign():
 				log_entries.append(f"   → SIGN cert: {os.path.basename(files['sign_cert_path'])}")
 				log_entries.append(f"   → SIGN key: {os.path.basename(files['sign_key_path'])}")
 			
@@ -279,7 +278,7 @@ class KsefCertificateImportWizard(models.TransientModel):
 					"Wygeneruj nowy certyfikat RSA w aplikacji MF KSeF."
 				) % auth_algorithm)
 			
-			if self.api_backend == 'java':
+			if self._z_certyfikatem_sign():
 				sign_algorithm = self._check_certificate_algorithm(files['sign_cert_path'])
 				log_entries.append(f"   → SIGN algorytm: {sign_algorithm}")
 				
@@ -316,7 +315,7 @@ class KsefCertificateImportWizard(models.TransientModel):
 			# ================================================================
 			sign_p12_path = None
 			
-			if self.api_backend == 'java':
+			if self._z_certyfikatem_sign():
 				log_entries.append("\n🔄 [4/7] Konwertuję SIGN na .p12...")
 				self._update_log('\n'.join(log_entries))
 				
@@ -747,7 +746,7 @@ class KsefCertificateImportWizard(models.TransientModel):
 				'Hasło dla .p12: [zachowane]\n'
 				'Alias: ksef-auth\n\n'
 				'⚠️ Uwaga: Dla backendu Python wystarczy jeden certyfikat.\n'
-				'System będzie samodzielnie podpisywał dokumenty.'
+				'Backend Python uwierzytelnia się podpisem XAdES certyfikatem AUTH.'
 			) % (self.auth_p12_attachment_id.name if self.auth_p12_attachment_id else 'N/A')
 		else:
 			message = _(
@@ -758,8 +757,8 @@ class KsefCertificateImportWizard(models.TransientModel):
 				'Hasło dla obu plików: [zachowane]\n'
 				'Alias AUTH: ksef-auth\n'
 				'Alias SIGN: ksef-sign\n\n'
-				'⚠️ Uwaga: Dla backendu Java wymagane są oba certyfikaty.\n'
-				'Java JAR będzie używał SIGN do podpisywania dokumentów.'
+				'Klient Java uwierzytelnia się podpisem XAdES certyfikatem AUTH; '
+				'SIGN jest opcjonalny i obecnie nieużywany.'
 			) % (
 				self.auth_p12_attachment_id.name if self.auth_p12_attachment_id else 'N/A',
 				self.sign_p12_attachment_id.name if self.sign_p12_attachment_id else 'N/A'

@@ -165,8 +165,8 @@ Na zakładce **Certyfikat**:
 
 - **NIP Firmy** – 10 cyfr, wymagany do uwierzytelnienia,
 - **AUTH keystore (.p12)** i hasło – certyfikat uwierzytelniający,
-- **SIGN keystore (.p12)** i hasło – obecnie nieużywany (kreator importu w wariancie Java Client
-  nadal go wymaga, zob. [JAVA-CLIENT.md](JAVA-CLIENT.md), „Certyfikaty AUTH i SIGN”),
+- **SIGN keystore (.p12)** i hasło – opcjonalny, obecnie nieużywany (zob. [JAVA-CLIENT.md](JAVA-CLIENT.md),
+  „Certyfikaty AUTH i SIGN”),
 - **Klucz publiczny MF (PEM)** – uzupełniany przyciskiem **Pobierz klucze publiczne MF**.
 
 Zamiast ręcznego wgrywania plików można użyć kreatora **Importuj certyfikaty**,

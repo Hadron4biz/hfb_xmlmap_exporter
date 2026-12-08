@@ -48,9 +48,8 @@ Klient Java warto wybrać, gdy:
   `Offline` – służy wyłącznie do kodu QR II na fakturach wystawianych w trybie offline
   (dokumentacja KSeF: certyfikaty KSeF, kody QR).
 
-Kreator **Importuj certyfikaty** w wariancie **Java Client** nadal wymaga pary plików SIGN. Jeżeli
-masz tylko certyfikat AUTH: zaimportuj go w wariancie **Python**, a potem zmień w providerze
-**KSeF API Backend** na **Java Client** – klient Java działa z samym certyfikatem AUTH.
+Od wersji 2.28 kreator **Importuj certyfikaty** w wariancie **Java Client** wymaga tylko certyfikatu
+AUTH; pola SIGN są opcjonalne (podane – muszą być kompletną parą certyfikat + klucz).
 
 ## Czego oczekuje moduł
 
