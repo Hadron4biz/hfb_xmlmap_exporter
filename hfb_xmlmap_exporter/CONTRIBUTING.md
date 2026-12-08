@@ -21,6 +21,10 @@ Hadron for Business. Przekazanie zmian nie przenosi praw do tych koncepcji.
 
 ### 1. Zgłoszenia
 
+Zgłoszenia prowadzimy w GitLab Issues (szablony **Blad** i **Funkcja**). Pełny opis pracy zespołu –
+zgłoszenia, etykiety, commity, przenoszenie zmian między gałęziami, CI i weryfikacja:
+[docs/praca-zespolu.md](docs/praca-zespolu.md).
+
 - Sprawdź, czy podobne zgłoszenie już istnieje.
 - Opisz problem lub proponowaną funkcjonalność jasno i szczegółowo
   (wersja Odoo, gałąź modułu, kroki do odtworzenia, fragment logu).
