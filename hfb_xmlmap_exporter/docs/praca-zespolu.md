@@ -109,6 +109,26 @@ w porządku. Raport: `tests/docker/wyniki/raport-<wersja>.html` (nie trafia do g
 - `tests/README.md` – liczba testów i opis nowego pliku testów,
 - instrukcje użytkownika – jeśli zmienia się coś widocznego.
 
+**Twierdzenia o KSeF – zawsze ze źródłem.** Każde zdanie o wymaganiach KSeF, które piszemy
+w dokumentacji, podpowiedziach pól, komunikatach, opisie modułu, README lub materiałach na stronę
+(np. „wymagany jest certyfikat…”, „tego nie da się zrobić w…”, „przepisy wymagają…”), musi mieć
+co najmniej jedno źródło:
+
+- oficjalna dokumentacja KSeF (przewodnik MF i OpenAPI – lokalna kopia repozytorium
+  `CIRFMF/ksef-docs`): plik i sekcja,
+- komunikat lub akt prawny MF: tytuł i data,
+- miejsce w kodzie, które to robi (`plik:linia`) – dla zdań o tym, co robi moduł.
+
+Źródło podajemy w opisie zgłoszenia albo commita; w dokumentacji – przy zdaniu, jeśli czytelnik
+może chcieć je sprawdzić. Twierdzenie bez źródła nie trafia do repozytorium ani na stronę.
+Zanim przepiszemy zdanie ze starszego dokumentu, sprawdzamy je w kodzie i w dokumentacji KSeF –
+stare notatki mogą opisywać stan, który już się zmienił.
+
+Przykład z historii projektu: przez rok dokumentacja twierdziła, że klient Java wymaga drugiego
+certyfikatu (SIGN), a podpisu XAdES nie da się złożyć w Pythonie. Żadne źródło tego nie
+potwierdzało – klient Java od początku podpisywał certyfikatem AUTH, a backend Python od lutego
+2026 sam podpisuje XAdES. Poprawione w 2.26–2.28 (`docs/changelog.md`).
+
 ### 4.4. Commit
 
 ```
