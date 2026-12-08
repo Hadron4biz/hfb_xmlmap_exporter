@@ -1,5 +1,25 @@
 # Historia zmian
 
+## [2.24] – 2026-12-08
+
+Wersja modułu: `19.0.2.24`. Bez migracji.
+
+### Klient Java: środowisko z modułu dodatkowego
+
+- Nowa metoda providera KSeF `_ksef_java_srodowisko()` – punkt zaczepienia dla modułu dodatkowego
+  z gotową paczką klienta Java (polecenie Java, katalog plików JAR, wspólny JAR). Bez modułu
+  dodatkowego wartości pochodzą z pól **Polecenie Java** i **Ścieżka do plików JAR** – bez zmian.
+- Tryb „jeden JAR + klasa główna”: zamiast siedmiu identycznych plików JAR (~22 MB każdy) wystarcza
+  jeden, uruchamiany `java -cp <JAR> <klasa główna operacji>` (`KSEF_JAVA_KLASY_GLOWNE`). Operacja
+  bez klasy (np. `download_upo`) kończy się czytelnym błędem bez uruchamiania Javy.
+- Opis: `JAVA-CLIENT.md`, „Środowisko Java z modułu dodatkowego”.
+
+### Testy
+
+- `tests/uzytkowe/test_komunikacja_ksef.py`: środowisko z pól providera, polecenie Java ze
+  środowiska, tryb „jeden JAR” (klasa główna, wysyłka bez argumentów JSON, klasy wszystkich operacji,
+  operacja bez klasy), wybór pliku JAR ze środowiska.
+
 ## [2.23] – 2026-12-07
 
 Wersja modułu: `19.0.2.23`. Bez migracji. Tylko dokumentacja.

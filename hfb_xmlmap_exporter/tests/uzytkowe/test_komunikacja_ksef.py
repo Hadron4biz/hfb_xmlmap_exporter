@@ -435,3 +435,100 @@ class TestKomunikacjaKsef(KsefTestCommon):
 		self.assertFalse(wynik["success"])
 		self.assertIn("/brak/java/bin/java", wynik["error"])
 		self.assertIn("Polecenie Java", wynik["error"])
+
+	# --- środowisko Java z punktu zaczepienia: moduł dodatkowy (paczka klienta Java) podaje Javę i JAR ---
+
+	MODEL_KSEF = "odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef.CommunicationProviderKsef"
+
+	def _srodowisko(self, **zmiany):
+		srodowisko = {"java": "/paczka/java/bin/java", "jar_directory": "", "jar_wspolny": None}
+		srodowisko.update(zmiany)
+		return patch(f"{self.MODEL_KSEF}._ksef_java_srodowisko", autospec=True, return_value=srodowisko)
+
+	def _java_jeden_jar(self, jar_operacji, stdout='{"success": true, "data": {}}', **popen):
+		"""_call_java_jar w trybie „jeden JAR + klasa główna” z podstawionym procesem Javy."""
+		import tempfile
+		from unittest.mock import MagicMock
+		proces = MagicMock(returncode=0)
+		proces.communicate.return_value = (stdout, "")
+		with tempfile.NamedTemporaryFile(suffix=".jar") as jar, self._srodowisko(jar_wspolny=jar.name), \
+				patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef.subprocess.Popen",
+					  return_value=proces, **popen) as popen_mock:
+			konfiguracja = self.env["communication.provider.ksef"].new({})
+			wynik = konfiguracja._call_java_jar(jar.name, {"operation": "test"}, operacja_jar=jar_operacji)
+			return wynik, popen_mock, jar.name
+
+	def test_java_srodowisko_domyslne_z_pol_providera(self):
+		"""Bez modułu dodatkowego środowisko Java pochodzi z pól providera - jak dotąd."""
+		konfiguracja = self.env["communication.provider.ksef"].new(
+			{"java_command": " /opt/java/bin/java ", "jar_directory": "/opt/ksef/client/"})
+		self.assertEqual(konfiguracja._ksef_java_srodowisko(), {
+			"java": "/opt/java/bin/java", "jar_directory": "/opt/ksef/client/", "jar_wspolny": None})
+		self.assertEqual(self.env["communication.provider.ksef"].new({"java_command": False})
+			._ksef_java_srodowisko()["java"], "java")
+
+	def test_java_polecenie_ze_srodowiska(self):
+		"""Polecenie Java bierze się ze środowiska (punkt zaczepienia), nie wprost z pola."""
+		import tempfile
+		from unittest.mock import MagicMock
+		proces = MagicMock(returncode=0)
+		proces.communicate.return_value = ('{"success": true, "data": {}}', "")
+		with tempfile.NamedTemporaryFile(suffix=".jar") as jar, self._srodowisko(), \
+				patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef.subprocess.Popen",
+					  return_value=proces) as popen:
+			self.env["communication.provider.ksef"].new({})._call_java_jar(jar.name, {"operation": "test"})
+		argumenty = popen.call_args[0][0]
+		self.assertEqual(argumenty[0], "/paczka/java/bin/java")
+		self.assertEqual(argumenty[argumenty.index("-jar") + 1], jar.name)
+
+	def test_java_jeden_jar_klasa_glowna(self):
+		"""Tryb „jeden JAR”: -cp <wspólny JAR> <klasa główna operacji> i argumenty JSON jak dotąd."""
+		wynik, popen, jar = self._java_jeden_jar("ksef-auth.jar")
+		self.assertTrue(wynik["success"])
+		argumenty = popen.call_args[0][0]
+		self.assertEqual(argumenty[0], "/paczka/java/bin/java")
+		self.assertNotIn("-jar", argumenty)
+		self.assertEqual(argumenty[argumenty.index("-cp") + 1:argumenty.index("-cp") + 3],
+			[jar, "pl.ksef.auth.Main"])
+		self.assertEqual(argumenty[-3:], ["--json-input", "-out", "stdout"])
+		self.assertIn("-Xmx2g", argumenty)
+
+	def test_java_jeden_jar_wysylka_bez_argumentow_json(self):
+		"""Wysyłka faktury w trybie „jeden JAR” - jak ksef-send-invoice.jar: bez --json-input."""
+		_wynik, popen, _jar = self._java_jeden_jar("ksef-send-invoice.jar")
+		argumenty = popen.call_args[0][0]
+		self.assertEqual(argumenty[-1], "pl.ksef.invoice.Invoice")
+		self.assertNotIn("--json-input", argumenty)
+
+	def test_java_jeden_jar_klasy_wszystkich_operacji(self):
+		"""Każdy JAR używany przez moduł ma klasę główną w trybie „jeden JAR”."""
+		from odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef import KSEF_JAVA_KLASY_GLOWNE
+		self.assertEqual(KSEF_JAVA_KLASY_GLOWNE, {
+			"ksef-auth.jar": "pl.ksef.auth.Main",
+			"ksef-open-session.jar": "pl.ksef.session.Session",
+			"ksef-send-invoice.jar": "pl.ksef.invoice.Invoice",
+			"ksef-close-session.jar": "pl.ksef.session.SessionClose",
+			"ksef-check-status.jar": "pl.ksef.session.CheckSessionStatus",
+			"ksef-get-received-invoices.jar": "pl.ksef.invoice.GetReceivedInvoices",
+		})
+
+	def test_java_jeden_jar_operacja_bez_klasy_czytelny_blad(self):
+		"""Operacja bez klasy w trybie „jeden JAR” (np. download_upo) - błąd bez uruchamiania Javy."""
+		wynik, popen, _jar = self._java_jeden_jar("ksef-download-upo.jar")
+		self.assertFalse(wynik["success"])
+		self.assertIn("ksef-download-upo.jar", wynik["error"])
+		popen.assert_not_called()
+
+	def test_java_plik_operacji_ze_srodowiska(self):
+		"""Plik do uruchomienia: wspólny JAR, a bez niego JAR operacji z katalogu ze środowiska."""
+		import os
+		import tempfile
+		konfiguracja = self.env["communication.provider.ksef"].new({})
+		with tempfile.TemporaryDirectory() as katalog:
+			sciezka = os.path.join(katalog, "ksef-auth.jar")
+			open(sciezka, "wb").close()
+			with self._srodowisko(jar_directory=katalog):
+				self.assertEqual(konfiguracja._ksef_java_plik("ksef-auth.jar"), sciezka)
+				self.assertFalse(konfiguracja._ksef_java_plik("ksef-check-status.jar"))
+			with self._srodowisko(jar_directory=katalog, jar_wspolny=sciezka):
+				self.assertEqual(konfiguracja._ksef_java_plik("ksef-check-status.jar"), sciezka)
