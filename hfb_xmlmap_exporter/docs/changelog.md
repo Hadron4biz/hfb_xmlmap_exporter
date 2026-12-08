@@ -1,5 +1,17 @@
 # Historia zmian
 
+## [2.27] – 2026-12-08
+
+Wersja modułu: `18.0.2.27`. Bez migracji. Tylko dokumentacja.
+
+### Dokumentacja: XAdES w obu backendach (uzupełnienie 2.26)
+
+- `AUTHOR.md`: zamiast „pełna obsługa XAdES” (Java) i „uproszczona obsługa XAdES” (Python) –
+  oba klienty uwierzytelniają się podpisem XAdES certyfikatem KSeF; klient Java na oficjalnym SDK MF.
+- Podpowiedź pola „Backend komunikacji” w kreatorze importu: klient Java używa tylko AUTH.
+- Opis modułu (`static/description/index.html`): podpis XAdES nie odróżnia backendów – oba
+  uwierzytelniają się jednym certyfikatem KSeF.
+
 ## [2.26] – 2026-12-08
 
 Wersja modułu: `18.0.2.26`. Bez migracji. Bez zmian w działaniu.
