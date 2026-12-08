@@ -1717,22 +1717,6 @@ msgid "Display Name"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
-#. odoo-python
-#: code:addons/hfb_xmlmap_exporter/wizard/ksef_certificate_import_wizard.py:0
-msgid ""
-"Dla backendu Java wymagany jest również certyfikat SIGN (.crt).\n"
-"Jeśli chcesz używać tylko jednego certyfikatu, wybierz backend Python."
-msgstr ""
-
-#. module: hfb_xmlmap_exporter
-#. odoo-python
-#: code:addons/hfb_xmlmap_exporter/wizard/ksef_certificate_import_wizard.py:0
-msgid ""
-"Dla backendu Java wymagany jest również klucz prywatny SIGN (.key).\n"
-"Jeśli chcesz używać tylko jednego certyfikatu, wybierz backend Python."
-msgstr ""
-
-#. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_provider_ksef__import_days_back
 msgid "Dla bezpieczeństwa - zawsze pobieraj X dni wstecz"
 msgstr ""
