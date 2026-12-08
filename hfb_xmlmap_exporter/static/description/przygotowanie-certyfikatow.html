@@ -90,9 +90,15 @@
     <ul>
         <li>certyfikat-api-auth.crt</li>
         <li>certyfikat-api-auth.key</li>
-        <li>certyfikat-api-sign.crt</li>
-        <li>certyfikat-api-sign.key</li>
+        <li>certyfikat-api-sign.crt (opcjonalnie)</li>
+        <li>certyfikat-api-sign.key (opcjonalnie)</li>
     </ul>
+</div>
+
+<div class="note">
+    Certyfikat SIGN jest obecnie nieużywany w komunikacji z KSeF – oba backendy uwierzytelniają się
+    certyfikatem AUTH. Kreator w wariancie Java Client nadal wymaga pary plików SIGN; jeśli masz tylko
+    AUTH, zaimportuj go w wariancie Python, a potem zmień backend providera na Java Client.
 </div>
 
 <div class="img">

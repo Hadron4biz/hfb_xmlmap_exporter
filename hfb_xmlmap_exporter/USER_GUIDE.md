@@ -27,7 +27,7 @@ dla Odoo 19 i schematu faktury **FA(3)**.
 - biblioteki Python z pliku `requirements.txt`: `cryptography`, `lxml`, `markupsafe`,
   `psycopg2`, `qrcode`, `requests`,
 - dostęp z serwera do API KSeF (HTTPS, port 443),
-- certyfikaty KSeF AUTH (i SIGN dla klienta Java) w formacie `.p12`,
+- certyfikat KSeF AUTH w formacie `.p12` (SIGN jest obecnie nieużywany – zob. [JAVA-CLIENT.md](JAVA-CLIENT.md)),
 - opcjonalnie Java 17 – tylko przy wyborze backendu **Java Client**
   (patrz [JAVA-CLIENT.md](JAVA-CLIENT.md)).
 
@@ -165,7 +165,8 @@ Na zakładce **Certyfikat**:
 
 - **NIP Firmy** – 10 cyfr, wymagany do uwierzytelnienia,
 - **AUTH keystore (.p12)** i hasło – certyfikat uwierzytelniający,
-- **SIGN keystore (.p12)** i hasło – certyfikat podpisu (wymagany dla klienta Java),
+- **SIGN keystore (.p12)** i hasło – obecnie nieużywany (kreator importu w wariancie Java Client
+  nadal go wymaga, zob. [JAVA-CLIENT.md](JAVA-CLIENT.md), „Certyfikaty AUTH i SIGN”),
 - **Klucz publiczny MF (PEM)** – uzupełniany przyciskiem **Pobierz klucze publiczne MF**.
 
 Zamiast ręcznego wgrywania plików można użyć kreatora **Importuj certyfikaty**,

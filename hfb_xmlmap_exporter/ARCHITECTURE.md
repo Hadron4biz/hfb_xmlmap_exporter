@@ -164,7 +164,7 @@ Warstwa integracyjna odpowiada za:
 
 - komunikację z API KSeF  
 - obsługę sesji  
-- podpisywanie dokumentów (XAdES)  
+- podpis XAdES przy uwierzytelnieniu (certyfikat AUTH)  
 - szyfrowanie  
 
 Nie odpowiada za:

@@ -1,5 +1,29 @@
 # Historia zmian
 
+## [2.26] – 2026-12-08
+
+Wersja modułu: `19.0.2.26`. Bez migracji. Bez zmian w działaniu.
+
+### Dokumentacja: certyfikat SIGN i XAdES
+
+- Sprostowanie: podpis XAdES nie jest cechą wyłącznie klienta Java – oba backendy uwierzytelniają
+  się w KSeF podpisem XAdES certyfikatem **AUTH**. Certyfikat **SIGN** jest obecnie nieużywany
+  (moduł przekazuje go klientowi Java, ale klient go nie odczytuje), a KSeF 2.0 nie przewiduje
+  podpisywania dokumentów drugim certyfikatem. Drugi typ certyfikatu KSeF – `Offline` – służy
+  wyłącznie do kodu QR II w trybie offline, którego moduł nie obsługuje.
+- `JAVA-CLIENT.md`: nowe uzasadnienie wyboru klienta Java (oficjalne SDK MF, druga niezależna
+  implementacja, przyszły tryb offline) i sekcja „Certyfikaty AUTH i SIGN” z obejściem wymogu SIGN
+  w kreatorze importu (wariant Python, potem zmiana backendu na Java Client).
+- `docs/przygotowanie-certyfikatow.md`, `static/description/przygotowanie-certyfikatow.html`,
+  `USER_GUIDE.md`, `ARCHITECTURE.md`: SIGN opcjonalny i nieużywany, typy certyfikatów KSeF.
+- Pole **SIGN keystore (.p12)** z podpowiedzią „obecnie nieużywany”; teksty kreatora **Importuj
+  certyfikaty** mówią, że SIGN jest wymagany przez kreator, ale nieużywany w komunikacji.
+
+### Testy
+
+- `tests/konfiguracja/test_provider.py`: podpowiedź pola SIGN; kreator w wariancie Java Client
+  wymaga SIGN, w wariancie Python – nie.
+
 ## [2.25] – 2026-12-08
 
 Wersja modułu: `19.0.2.25`. Bez migracji.
