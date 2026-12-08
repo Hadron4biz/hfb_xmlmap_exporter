@@ -64,7 +64,7 @@ Wszystkie testy mają też wspólny tag `hfb_ksef`.
 |---|---|
 | `konfiguracja/test_instalacja.py` | zadania cykliczne po instalacji |
 | `konfiguracja/test_szablony.py` | import szablonu, FA(3), XSD, `P_7`, `P_12` |
-| `konfiguracja/test_provider.py` | szablon eksportu providera: nowa faktura, formularz „Nowa”, nota, zakup, inna firma |
+| `konfiguracja/test_provider.py` | szablon eksportu providera: nowa faktura, formularz „Nowa”, nota, zakup, inna firma; certyfikat SIGN: podpowiedź pola, wymóg w kreatorze tylko w wariancie Java Client |
 | `konfiguracja/test_podatki_ksef.py` | podatki o nazwach z `TStawkaPodatku`: przemianowanie podatków l10n_pl, utworzenie brakujących, drugie uruchomienie bez zmian, faktura `zw` w XML, przycisk w konfiguracji (#9) |
 | `uzytkowe/test_wzorce_xml.py` | XML VAT = wzorzec, numeracja pozycji, faktura do własnej firmy zablokowana |
 | `uzytkowe/test_korekta.py` | Korekta KSeF (warunki, szablon, XML = wzorzec), Duplikuj; nota techniczna (znacznik, ukrycie na listach), dzienniki korekt i not z ustawień |

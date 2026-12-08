@@ -55,3 +55,29 @@ class TestSzablonProvidera(KsefTestCommon):
 		inna = self.setup_other_company(name="Inna firma")["company"]
 		provider.sudo().company_id = inna
 		self.assertFalse(self._faktura_bez_szablonu().xml_export_template_id)
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_konfiguracja")
+class TestCertyfikatSign(KsefTestCommon):
+	"""
+	Certyfikat SIGN jest obecnie nieużywany (oba backendy uwierzytelniają się certyfikatem AUTH),
+	ale kreator importu w wariancie Java Client nadal go wymaga - opisane w JAVA-CLIENT.md
+	(„Certyfikaty AUTH i SIGN”) wraz z obejściem przez wariant Python.
+	"""
+
+	def _kreator(self, backend):
+		return self.env["ksef.certificate.import.wizard"].new({
+			"api_backend": backend, "auth_cert_file": "Y2VydA==", "auth_key_file": "a2V5",
+		})
+
+	def test_pole_sign_opisane_jako_nieuzywane(self):
+		pole = self.env["communication.provider.ksef"]._fields["sign_keystore_p12"]
+		self.assertIn("nieużywany", pole.help)
+
+	def test_kreator_java_wymaga_sign(self):
+		from odoo.exceptions import UserError
+		with self.assertRaisesRegex(UserError, "SIGN"):
+			self._kreator("java")._validate_required_files()
+
+	def test_kreator_python_bez_sign(self):
+		self._kreator("python")._validate_required_files()

@@ -4,7 +4,7 @@ Moduł `hfb_xmlmap_exporter` (XET Base) komunikuje się z API KSeF 2.0 na jeden 
 (pole **KSeF API Backend** w konfiguracji providera):
 
 - **Java Client** – zestaw plików JAR zbudowanych na bazie oficjalnego SDK Ministerstwa Finansów
-  (`pl.akmf.ksef-sdk:ksef-client`), z pełną obsługą podpisu XAdES,
+  (`pl.akmf.ksef-sdk:ksef-client`),
 - **Python HTTP Client** – klient wbudowany w moduł, bez zależności od Javy.
 
 Jeżeli korzystasz z backendu Python, nie musisz instalować Javy ani klienta Java.
@@ -26,10 +26,31 @@ pobrania i instalacji:
 
 ## Kiedy potrzebny jest klient Java
 
-Backend Java obsługuje podpis XAdES dokumentów w komunikacji z KSeF drugim certyfikatem
-(SIGN), zarejestrowanym w KSeF. Podpis XAdES jest dostępny w Javie i .NET, nie w Pythonie.
-Obecnie KSeF nie wymaga tego podpisu, ale wymóg może wrócić – wtedy backend Java będzie
-jedyną działającą drogą.
+Oba backendy komunikują się z KSeF tak samo: uwierzytelniają się podpisem XAdES certyfikatem
+**AUTH** (`/auth/xades-signature`), a faktury wysyłają w sesji z szyfrowaniem AES. Do typowej
+pracy (wysyłka faktur, UPO, import faktur zakupowych) wystarcza backend **Python**.
+
+Klient Java warto wybrać, gdy:
+
+- chcesz korzystać z **oficjalnego SDK Ministerstwa Finansów** – zmiany w API KSeF trafiają do
+  klienta razem z nowymi wersjami SDK,
+- potrzebujesz **drugiej, niezależnej implementacji** komunikacji z KSeF – np. na wypadek problemu
+  z backendem Python po zmianie API,
+- planujesz w przyszłości **tryb offline** (offline24, niedostępność, awaria KSeF): oficjalne SDK
+  zawiera generowanie kodu QR II podpisanego certyfikatem KSeF typu `Offline`. Moduł nie obsługuje
+  jeszcze trybu offline.
+
+### Certyfikaty AUTH i SIGN
+
+- **AUTH** – wymagany przez oba backendy (uwierzytelnienie XAdES).
+- **SIGN** – **obecnie nieużywany.** Moduł przekazuje go klientowi Java, ale klient go nie odczytuje;
+  KSeF 2.0 nie przewiduje podpisywania dokumentów drugim certyfikatem. Drugi typ certyfikatu KSeF –
+  `Offline` – służy wyłącznie do kodu QR II na fakturach wystawianych w trybie offline
+  (dokumentacja KSeF: certyfikaty KSeF, kody QR).
+
+Kreator **Importuj certyfikaty** w wariancie **Java Client** nadal wymaga pary plików SIGN. Jeżeli
+masz tylko certyfikat AUTH: zaimportuj go w wariancie **Python**, a potem zmień w providerze
+**KSeF API Backend** na **Java Client** – klient Java działa z samym certyfikatem AUTH.
 
 ## Czego oczekuje moduł
 
@@ -123,8 +144,9 @@ kolejne buildy – `~/data` (zakładka **SHELL**), np. `~/data/java` i `~/data/k
 W providerze: **Polecenie Java** = `/home/odoo/data/java/bin/java`, **Ścieżka do plików JAR** =
 `/home/odoo/data/ksef-client/`.
 
-Klient Java wymaga dwóch certyfikatów: **AUTH** i **SIGN** (.p12) wraz z hasłami. Najwygodniej
-wgrać je kreatorem **Importuj certyfikaty** – patrz
+Klient Java wymaga certyfikatu **AUTH** (.p12) z hasłem; **SIGN** jest obecnie nieużywany (zob.
+[Certyfikaty AUTH i SIGN](#certyfikaty-auth-i-sign)). Najwygodniej wgrać certyfikaty kreatorem
+**Importuj certyfikaty** – patrz
 [przygotowanie certyfikatów](docs/przygotowanie-certyfikatow.md). Uzupełnij też klucz publiczny
 MF (PEM).
 
