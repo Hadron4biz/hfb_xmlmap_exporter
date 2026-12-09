@@ -3,7 +3,7 @@
     <KodFormularza kodSystemowy="FA (3)" wersjaSchemy="1-0E">FA</KodFormularza>
     <WariantFormularza>3</WariantFormularza>
     <DataWytworzeniaFa>STALA</DataWytworzeniaFa>
-    <SystemInfo>Aplikacja Podatnika Odoo</SystemInfo>
+    <SystemInfo>Odoo XET Base</SystemInfo>
   </Naglowek>
   <Podmiot1>
     <DaneIdentyfikacyjne>

@@ -77,7 +77,7 @@ Weryfikacja analogiczna jak dla AUTH (alias `ksef-sign`).
 
 ## 5. Wgrywanie certyfikatów do konfiguracji
 
-**XET Provider → Konfiguracja → Konfiguracja Dostawców → Provider KSeF**,
+**XET Base → Konfiguracja → Konfiguracja Dostawców → Provider KSeF**,
 zakładka **Certyfikat** (przy **Typie autoryzacji** `Certyfikat .p12/.pfx`):
 
 | Pole | Wartość |
