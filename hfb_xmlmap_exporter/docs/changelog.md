@@ -1,5 +1,13 @@
 # Historia zmian
 
+## [2.31] – 2026-12-09
+
+Wersja modułu: `18.0.2.31`. Bez migracji. Tylko porządki w kodzie – działanie bez zmian.
+
+- `models/communication_provider_ksef.py`: usunięty zakomentowany warunek `_check_certificate_credentials`
+  z komunikatem „Dla autoryzacji certyfikatem wymagane są oba keystore (AUTH i SIGN)” – martwy kod
+  z nieprawdziwą tezą (certyfikat SIGN nie jest używany w komunikacji z KSeF).
+
 ## [2.30] – 2026-12-09
 
 Wersja modułu: `18.0.2.30`. Migracja: podpis aplikacji w istniejących szablonach
