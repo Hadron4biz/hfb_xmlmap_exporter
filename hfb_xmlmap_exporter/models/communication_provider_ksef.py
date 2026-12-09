@@ -58,6 +58,7 @@ import signal
 import requests
 
 from .communication_provider_ksef_apiservice import ProviderKsefApiService
+from .communication_provider_ksef_apiservice import ksef_utc_iso
 from .communication_provider_ksef_apiservice import ProviderXadesSigner
 from .ksef_secrets import mask_secrets, mask_text, mask_preview, safe_json
 
@@ -95,15 +96,40 @@ KSEF_JAVA_KLASY_GLOWNE = {
 def _ksef_data_utc(tekst):
 	"""Data z KSeF (ISO 8601, np. "2026-12-07T08:43:19.0336803+00:00" albo "...Z") jako datetime w UTC.
 
-	KSeF podaje 7 cyfr ułamka sekundy - Python 3.10 (Odoo 18) przyjmuje najwyżej 6. Data bez strefy
-	traktowana jako UTC.
+	KSeF podaje od 1 do 7 cyfr ułamka sekundy - Python 3.10 (Odoo 18) przyjmuje tylko 3 albo 6.
+	Data bez strefy traktowana jako UTC.
 	"""
 	tekst = tekst.strip().replace('Z', '+00:00')
-	tekst = re.sub(r'(\.\d{6})\d+', r'\1', tekst)
+	tekst = re.sub(r'\.(\d+)', lambda m: '.' + m.group(1)[:6].ljust(6, '0'), tekst)
 	data = datetime.fromisoformat(tekst)
 	if data.tzinfo is None:
 		data = data.replace(tzinfo=timezone.utc)
 	return data.astimezone(timezone.utc)
+
+
+# Zapytanie POST /invoices/query/metadata (ksef-docs/open-api.json): pageSize 10-250,
+# zakres dat najwyżej 100 dni.
+KSEF_IMPORT_PAGE_SIZE_MIN = 10
+KSEF_IMPORT_PAGE_SIZE_MAX = 250
+KSEF_IMPORT_MAX_DAYS = 99
+# Typ podmiotu: wartość pola konfiguracji import_subject_type -> wartość API (InvoiceQuerySubjectType)
+KSEF_IMPORT_SUBJECT_TYPES = {'SUBJECT1': 'Subject1', 'SUBJECT2': 'Subject2'}
+# Typ daty zakresu -> pole daty w metadanych faktury (wznawianie po isTruncated, znacznik pobierania)
+KSEF_IMPORT_DATE_FIELDS = {
+	'PermanentStorage': 'permanentStorageDate',
+	'Invoicing': 'invoicingDate',
+	'Issue': 'issueDate',
+}
+# Tolerancja harmonogramu: cron co godzinę startuje kilka sekund wcześniej niż godzinę po poprzednim
+# zadaniu - bez tolerancji częstotliwość 1 h dawałaby import co 2 h.
+KSEF_IMPORT_FREQUENCY_TOLERANCE = timedelta(minutes=5)
+
+
+def _ksef_data_utc_odoo(tekst):
+	"""Data z KSeF jako naiwny datetime UTC (format pól Datetime w Odoo); None, gdy brak."""
+	if not tekst:
+		return None
+	return _ksef_data_utc(tekst).replace(tzinfo=None)
 
 
 class CommunicationLog(models.Model):
@@ -316,7 +342,7 @@ class CommunicationLog(models.Model):
 	ksef_import_page_size = fields.Integer(
 		string="Rozmiar strony paginacji",
 		default=50,
-		help="Ilość faktur na stronę (max 100)"
+		help="Ilość faktur na stronę (KSeF: od 10 do 250)"
 	)
 	
 	ksef_download_all = fields.Boolean(
@@ -1552,42 +1578,96 @@ class CommunicationLog(models.Model):
 		if not ksef_config:
 			return {"success": False, "error": "No KSeF configuration"}
 
-		# 2. Oblicz zakres dat
-		date_from, date_to = self._calculate_import_date_range(ksef_config)
-		page_size = self.ksef_import_page_size or getattr(ksef_config, 'import_page_size', 100)
-		
-		_logger.debug("[KSeF] Import range: %s to %s, page_size: %s", date_from, date_to, page_size)
+		# 2. Parametry zadania - zapisane przy jego utworzeniu z konfiguracji KSeF; wykonanie używa
+		#    wyłącznie ich. Zadanie bez kompletu parametrów (np. sprzed 2.34): parametry z konfiguracji
+		#    teraz, zapisane w zadaniu - log pokazuje to, co wysłano do KSeF.
+		params = self.ksef_import_params
+		if not self._ksef_import_params_valid(params):
+			params = self._ksef_import_params(ksef_config)
+			self.write({
+				'ksef_import_params': params,
+				'ksef_import_page_size': params['page_size'],
+				'ksef_import_days_back': params['days_back'],
+			})
+		date_from = _ksef_data_utc_odoo(params['date_from'])
+		date_to = _ksef_data_utc_odoo(params['date_to'])
+		page_size = params['page_size']
+		max_pages = params['max_pages']
+		date_type = params['date_type']
+		subject_type = params['subject_type']
+		date_field = KSEF_IMPORT_DATE_FIELDS[date_type]
 
-		# 3. Wywołaj API
-		result = service.get_received_invoices(
-			date_from.strftime('%Y-%m-%d'),
-			date_to.strftime('%Y-%m-%d'),
-			page_size
-		)
+		_logger.debug("[KSeF] Import range: %s to %s, page_size: %s, max_pages: %s",
+			date_from, date_to, page_size, max_pages)
 
-		# 4. Jeśli błąd - zapisz odpowiedź i zakończ
-		if not result.get('success'):
-			# Zapisz odpowiedź błędu jeśli istnieje
-			context_updates = {}
-			if result.get('status_code'):
-				context_updates['ksef_http_status'] = result['status_code']
-			if result.get('data'):
-				context_updates['payload_response'] = json.dumps(result['data'], ensure_ascii=False)
-			if result.get('error'):
-				context_updates['provider_message'] = result['error']
-			
-			return {
-				"success": False,
-				"error": result.get('error'),
-				"context_updates": context_updates
-			}
+		# 3. Pobierz kolejne strony - scenariusz przyrostowy KSeF (sortowanie Asc):
+		#    hasMore = false -> koniec; hasMore i nie isTruncated -> następna strona;
+		#    hasMore i isTruncated -> od daty ostatniego rekordu, pageOffset = 0.
+		invoices = []
+		seen_numbers = set()
+		pages = 0
+		page_offset = 0
+		query_from = date_from
+		data = {}
+		result = {}
+		limit_reached = False
+		while True:
+			result = service.get_received_invoices(
+				query_from, date_to, page_size,
+				page_offset=page_offset, date_type=date_type, sort_order='Asc',
+				subject_type=subject_type,
+			)
 
-		# 5. Sukces - przetwarzaj odpowiedź
-		data = result.get('data', {})
-		invoices = data.get('invoices', [])
-		invoice_count = data.get('invoiceCount', 0)
-		
-		_logger.info("[KSeF] Found %s invoices", invoice_count)
+			# 4. Jeśli błąd - zapisz odpowiedź i zakończ (znacznik pobierania bez zmian)
+			if not result.get('success'):
+				context_updates = {}
+				if result.get('status_code'):
+					context_updates['ksef_http_status'] = result['status_code']
+				if result.get('data'):
+					context_updates['payload_response'] = json.dumps(result['data'], ensure_ascii=False)
+				if result.get('error'):
+					context_updates['provider_message'] = result['error']
+
+				return {
+					"success": False,
+					"error": result.get('error'),
+					"context_updates": context_updates
+				}
+
+			data = result.get('data') or {}
+			page_invoices = data.get('invoices') or []
+			pages += 1
+			for invoice in page_invoices:
+				number = invoice.get('ksefNumber')
+				if number in seen_numbers:
+					continue
+				seen_numbers.add(number)
+				invoices.append(invoice)
+
+			if not data.get('hasMore'):
+				break
+			if pages >= max_pages:
+				limit_reached = True
+				break
+			if data.get('isTruncated'):
+				last_date = _ksef_data_utc_odoo(page_invoices[-1].get(date_field)) if page_invoices else None
+				if not last_date:
+					limit_reached = True
+					break
+				query_from = last_date
+				page_offset = 0
+			else:
+				page_offset += 1
+
+		# 5. Liczba faktur i znacznik: do tej daty lista jest pobrana w całości
+		invoice_count = len(invoices)
+		_logger.info("[KSeF] Found %s invoices (%s pages)", invoice_count, pages)
+
+		last_invoice_date = _ksef_data_utc_odoo(invoices[-1].get(date_field)) if invoices else None
+		if limit_reached:
+			new_marker = last_invoice_date
+		else:
+			new_marker = _ksef_data_utc_odoo(data.get('permanentStorageHwmDate')) or last_invoice_date
 
 		# 6. Przygotuj aktualizację pól logu
 		update_vals = {
@@ -1595,11 +1675,22 @@ class CommunicationLog(models.Model):
 			'ksef_api_status_message': data.get('processingDescription'),
 			'ksef_http_status': result.get('status_code', 200),
 			'payload_request': json.dumps({
-				'date_from': date_from.strftime('%Y-%m-%d'),
-				'date_to': date_to.strftime('%Y-%m-%d'),
-				'page_size': page_size
+				'date_from': ksef_utc_iso(date_from),
+				'date_to': ksef_utc_iso(date_to),
+				'date_type': date_type,
+				'subject_type': subject_type,
+				'sort_order': 'Asc',
+				'page_size': page_size,
+				'max_pages': max_pages,
+				'pages': pages,
 			}, ensure_ascii=False),
-			'payload_response': json.dumps(data, ensure_ascii=False),
+			'payload_response': json.dumps({
+				'pages': pages,
+				'hasMore': data.get('hasMore'),
+				'isTruncated': data.get('isTruncated'),
+				'permanentStorageHwmDate': data.get('permanentStorageHwmDate'),
+				'invoices': invoices,
+			}, ensure_ascii=False),
 		}
 
 		# 7. Utwórz child logi dla nowych faktur
@@ -1662,11 +1753,33 @@ class CommunicationLog(models.Model):
 			created_count += 1
 
 		# 8. Dodaj statystyki do aktualizacji
+		message = (f"Lista faktur: {invoice_count} znaleziono ({pages} str.), "
+			f"{created_count} nowych, {skipped_count} pominiętych")
+		if limit_reached:
+			message += (f". Osiągnięto limit {max_pages} stron - pozostałe faktury zostaną pobrane "
+				f"przy następnym imporcie")
+			_logger.warning("[KSeF] Import listy: osiągnięto limit %s stron, kontynuacja przy następnym imporcie", max_pages)
 		update_vals.update({
 			'ksef_discovered_count': invoice_count,
 			'ksef_created_jobs': created_count,
-			'provider_message': f"Lista faktur: {invoice_count} znaleziono, {created_count} nowych, {skipped_count} pominiętych",
+			'provider_message': message,
 		})
+
+		# 9. Stan importu w konfiguracji:
+		#    - data ostatniego udanego importu = chwila zaplanowania zadania (harmonogram, częstotliwość),
+		#    - znacznik pobrania listy - tylko do przodu, tylko dla daty trwałego zapisu,
+		#    - kontynuacja po limicie stron: miejsce przerwania; po pełnej liście czyszczona.
+		config_vals = {}
+		if 'import_last_success_date' in ksef_config._fields:
+			config_vals['import_last_success_date'] = self.create_date or fields.Datetime.now()
+		if date_type == 'PermanentStorage' and 'import_ksef_hwm_date' in ksef_config._fields:
+			current = ksef_config.import_ksef_hwm_date
+			if new_marker and (not current or new_marker > current):
+				config_vals['import_ksef_hwm_date'] = new_marker
+			if 'import_ksef_resume_date' in ksef_config._fields:
+				config_vals['import_ksef_resume_date'] = new_marker if limit_reached else False
+		if config_vals:
+			ksef_config.sudo().write(config_vals)
 
 		_logger.info("[KSeF] Utworzono %s child logów", created_count)
 
@@ -4597,9 +4710,10 @@ class CommunicationLog(models.Model):
 			return True, "First import ever"
 		
 		# Oblicz ile godzin minęło od ostatniego importu
-		hours_passed = (fields.Datetime.now() - last_success).total_seconds() / 3600
-		
-		if hours_passed >= frequency_hours:
+		elapsed = fields.Datetime.now() - last_success
+		hours_passed = elapsed.total_seconds() / 3600
+
+		if elapsed + KSEF_IMPORT_FREQUENCY_TOLERANCE >= timedelta(hours=frequency_hours):
 			return True, f"Frequency reached ({hours_passed:.1f}h >= {frequency_hours}h)"
 		else:
 			return False, f"Frequency not reached yet ({hours_passed:.1f}h < {frequency_hours}h)"
@@ -4609,19 +4723,9 @@ class CommunicationLog(models.Model):
 		Tworzy rekord communication.log dla importu listy faktur.
 		"""
 		try:
-			# 1. Oblicz zakres dat
-			date_from, date_to = self._calculate_import_date_range(ksef_config)
-			
-			# 2. Przygotuj parametry importu
-			import_params = {
-				'date_from': date_from.isoformat(),
-				'date_to': date_to.isoformat(),
-				'subject_type': getattr(ksef_config, 'import_subject_type', 'SUBJECT2'),
-				'date_type': 'INVOICING',  # Data wystawienia faktury
-				'page_size': getattr(ksef_config, 'import_page_size', 100),
-				'max_pages': getattr(ksef_config, 'import_max_pages', 10),
-				'max_invoices': 1000,  # Bezpieczny limit
-			}
+			# 1-2. Parametry importu z konfiguracji KSeF - wykonanie użyje wyłącznie ich
+			import_params = self._ksef_import_params(ksef_config)
+			date_from, date_to = import_params['date_from'], import_params['date_to']
 			
 			# 3. Utwórz unikalny external_id
 			timestamp = fields.Datetime.now().strftime('%Y%m%d_%H%M')
@@ -4642,6 +4746,8 @@ class CommunicationLog(models.Model):
 				
 				# Pola KSeF
 				'ksef_import_params': import_params,
+				'ksef_import_page_size': import_params['page_size'],
+				'ksef_import_days_back': import_params['days_back'],
 				'ksef_status': 'pending',
 				'ksef_next_execution': fields.Datetime.now(),
 				
@@ -4672,36 +4778,76 @@ class CommunicationLog(models.Model):
 			log_error(_logger, "[KSeF Import] Error creating import list record: %s", e)
 			return None
 
+	def _ksef_import_params(self, ksef_config):
+		"""
+		Parametry zapytania o listę faktur z konfiguracji communication.provider.ksef - jedyne źródło.
+		Zapisywane w zadaniu (ksef_import_params) przy jego utworzeniu; wykonanie używa wyłącznie ich.
+		Daty w UTC (ISO 8601 z sufiksem Z).
+		"""
+		date_from, date_to = self._calculate_import_date_range(ksef_config)
+		page_size = getattr(ksef_config, 'import_page_size', 0) or 100
+		subject = getattr(ksef_config, 'import_subject_type', None) or 'SUBJECT2'
+		return {
+			'date_from': ksef_utc_iso(date_from),
+			'date_to': ksef_utc_iso(date_to),
+			'date_type': 'PermanentStorage',
+			'subject_type': KSEF_IMPORT_SUBJECT_TYPES.get(subject, 'Subject2'),
+			'page_size': min(max(page_size, KSEF_IMPORT_PAGE_SIZE_MIN), KSEF_IMPORT_PAGE_SIZE_MAX),
+			'max_pages': max(getattr(ksef_config, 'import_max_pages', 0) or 10, 1),
+			'days_back': max(getattr(ksef_config, 'import_days_back', 0) or 0, 0),
+		}
+
+	@staticmethod
+	def _ksef_import_params_valid(params):
+		"""Czy zadanie ma komplet parametrów w formacie _ksef_import_params."""
+		if not isinstance(params, dict):
+			return False
+		try:
+			return (
+				params['date_type'] in KSEF_IMPORT_DATE_FIELDS
+				and params['subject_type'] in KSEF_IMPORT_SUBJECT_TYPES.values()
+				and _ksef_data_utc_odoo(params['date_from']) is not None
+				and _ksef_data_utc_odoo(params['date_to']) is not None
+				and KSEF_IMPORT_PAGE_SIZE_MIN <= int(params['page_size']) <= KSEF_IMPORT_PAGE_SIZE_MAX
+				and int(params['max_pages']) >= 1
+				and int(params['days_back']) >= 0
+			)
+		except (KeyError, TypeError, ValueError):
+			return False
+
 	def _calculate_import_date_range(self, ksef_config):
 		"""
-		Oblicza zakres dat dla importu listy.
-		Strategia:
-		1. Jeśli nie było wcześniejszego importu: ostatnie X dni
-		2. Jeśli był: od ostatniego importu + 1 minuta do teraz
-		3. Zawsze z buforem (import_days_back)
+		Oblicza zakres dat (UTC, data trwałego zapisu w KSeF) dla importu listy.
+		1. Kontynuacja po limicie stron (import_ksef_resume_date): od miejsca przerwania do teraz.
+		2. W pozostałych przypadkach zawsze bufor „Dni wstecz” (import_days_back × 24 h): faktury,
+		   których pobranie się nie udało, wracają na listę (istniejące są pomijane). Gdy znacznik
+		   pobierania (import_ksef_hwm_date) jest starszy niż bufor - od znacznika, aby nie pominąć
+		   faktur z okresu bez importu.
+		KSeF przyjmuje zakres najwyżej 100 dni.
 		"""
 		now = fields.Datetime.now()
-		default_days = 30
-		last_success = getattr(ksef_config, 'import_last_success_date', None)
-		days_back = getattr(ksef_config, 'import_days_back', default_days)
-		
-		# Data końcowa = teraz
 		date_to = now
-		
-		if last_success:
-			# Od ostatniego udanego importu + 1 minuta (żeby uniknąć duplikatów)
-			date_from = last_success + timedelta(minutes=1)
-			
-			# Ale nie wcześniej niż X dni wstecz (bufor bezpieczeństwa)
-			min_date = now - timedelta(days=days_back)
-			date_from = max(date_from, min_date)
-			
-			_logger.debug("[KSeF Import] Using incremental range: %s to %s", date_from, date_to)
+		days_back = max(getattr(ksef_config, 'import_days_back', 2) or 0, 0)
+		buffer_from = now - timedelta(days=days_back)
+		marker = getattr(ksef_config, 'import_ksef_hwm_date', None)
+		resume = getattr(ksef_config, 'import_ksef_resume_date', None)
+
+		if resume:
+			date_from = resume
+			_logger.debug("[KSeF Import] Resuming after page limit: %s to %s", date_from, date_to)
+		elif marker and marker < buffer_from:
+			date_from = marker
+			_logger.debug("[KSeF Import] Marker older than %s days back: %s to %s", days_back, date_from, date_to)
 		else:
-			# Pierwszy import - pobierz z buforem dni
-			date_from = now - timedelta(days=days_back)
-			_logger.debug("[KSeF Import] First import, using buffer %s days: %s to %s", days_back, date_from, date_to)
-		
+			date_from = buffer_from
+			_logger.debug("[KSeF Import] Using %s days back: %s to %s", days_back, date_from, date_to)
+
+		min_date = now - timedelta(days=KSEF_IMPORT_MAX_DAYS)
+		if date_from < min_date:
+			_logger.warning("[KSeF Import] Range start %s older than %s days, limited to %s",
+				date_from, KSEF_IMPORT_MAX_DAYS, min_date)
+			date_from = min_date
+
 		# Sprawdź czy zakres nie jest zbyt mały (mniej niż 1 minuta)
 		if (date_to - date_from).total_seconds() < 60:
 			date_from = date_to - timedelta(minutes=5)
@@ -4838,7 +4984,23 @@ class CommunicationProviderKsef(models.Model):
 	import_days_back = fields.Integer(
 		string="Dni wstecz (bufor)",
 		default=2,
-		help="Dla bezpieczeństwa - zawsze pobieraj X dni wstecz"
+		help="Każdy import listy obejmuje co najmniej ostatnie X dni (X × 24 h): faktury, których "
+			 "pobranie się nie udało, wracają na listę, istniejące są pomijane"
+	)
+
+	import_ksef_hwm_date = fields.Datetime(
+		string="Lista pobrana do",
+		copy=False,
+		help="Data trwałego zapisu w KSeF, do której lista faktur została pobrana w całości. "
+			 "Gdy jest starsza niż „Dni wstecz” (np. po przerwie w imporcie), kolejny import "
+			 "zaczyna od niej."
+	)
+
+	import_ksef_resume_date = fields.Datetime(
+		string="Kontynuacja listy od",
+		copy=False,
+		help="Ustawiane po osiągnięciu „Maksymalnej ilości stron”: kolejny import kontynuuje listę "
+			 "od tej daty. Czyszczone po pobraniu pełnej listy."
 	)
 
 	import_subject_type = fields.Selection([
@@ -4853,13 +5015,14 @@ class CommunicationProviderKsef(models.Model):
 	import_page_size = fields.Integer(
 		string="Rozmiar strony API",
 		default=100,
-		help="Ilość faktur na stronie (max 100 dla KSeF)"
+		help="Ilość faktur na stronie (KSeF: od 10 do 250)"
 	)
 
 	import_max_pages = fields.Integer(
 		string="Maksymalna ilość stron",
 		default=10,
-		help="Bezpieczny limit - maksymalnie 10 stron × 100 = 1000 faktur"
+		help="Najwięcej stron w jednym imporcie listy. Po osiągnięciu limitu kolejny import "
+			 "kontynuuje od miejsca przerwania. KSeF przyjmuje 20 zapytań o listę na godzinę."
 	)
 
 	# Pole pomocnicze do obliczeń
