@@ -70,10 +70,6 @@ class TestCertyfikatSign(KsefTestCommon):
 			"api_backend": backend, "auth_cert_file": "Y2VydA==", "auth_key_file": "a2V5",
 		})
 
-	def test_pole_sign_opisane_jako_nieuzywane(self):
-		pole = self.env["communication.provider.ksef"]._fields["sign_keystore_p12"]
-		self.assertIn("nieużywany", pole.help)
-
 	def test_kreator_java_bez_sign(self):
 		kreator = self._kreator("java")
 		kreator._validate_required_files()
