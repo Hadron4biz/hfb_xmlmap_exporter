@@ -274,8 +274,8 @@ class KsefCertificateImportWizard(models.TransientModel):
 			if auth_algorithm not in ['rsaEncryption', 'id-ecPublicKey']:
 				raise UserError(_(
 					"Certyfikat AUTH ma algorytm '%s'. "
-					"KSeF wymaga algorytmu RSA (rsaEncryption). "
-					"Wygeneruj nowy certyfikat RSA w aplikacji MF KSeF."
+					"KSeF przyjmuje certyfikaty z kluczem RSA albo EC (krzywa P-256). "
+					"Wygeneruj nowy certyfikat w aplikacji MF KSeF."
 				) % auth_algorithm)
 			
 			if self._z_certyfikatem_sign():
@@ -285,11 +285,11 @@ class KsefCertificateImportWizard(models.TransientModel):
 				if sign_algorithm not in ['rsaEncryption', 'id-ecPublicKey']:
 					raise UserError(_(
 						"Certyfikat SIGN ma algorytm '%s'. "
-						"KSeF wymaga algorytmu RSA (rsaEncryption). "
-						"Wygeneruj nowy certyfikat RSA w aplikacji MF KSeF."
+						"KSeF przyjmuje certyfikaty z kluczem RSA albo EC (krzywa P-256). "
+						"Wygeneruj nowy certyfikat w aplikacji MF KSeF."
 					) % sign_algorithm)
 			
-			log_entries.append("   ✅ Algorytmy poprawne (RSA)")
+			log_entries.append("   ✅ Algorytmy poprawne")
 			self._update_log('\n'.join(log_entries))
 			
 			# ================================================================

@@ -32,24 +32,20 @@ pracy (wysyłka faktur, UPO, import faktur zakupowych) wystarcza backend **Pytho
 
 Klient Java warto wybrać, gdy:
 
-- chcesz korzystać z **oficjalnego SDK Ministerstwa Finansów** – zmiany w API KSeF trafiają do
-  klienta razem z nowymi wersjami SDK,
-- potrzebujesz **drugiej, niezależnej implementacji** komunikacji z KSeF – np. na wypadek problemu
-  z backendem Python po zmianie API,
-- planujesz w przyszłości **tryb offline** (offline24, niedostępność, awaria KSeF): oficjalne SDK
-  zawiera generowanie kodu QR II podpisanego certyfikatem KSeF typu `Offline`. Moduł nie obsługuje
-  jeszcze trybu offline.
+- chcesz korzystać z **oficjalnego SDK Ministerstwa Finansów**,
+- potrzebujesz **drugiej implementacji** komunikacji z KSeF – przy problemie z jednym backendem
+  można przełączyć się na drugi, o ile problem go nie dotyczy.
 
 ### Certyfikaty AUTH i SIGN
 
 - **AUTH** – wymagany przez oba backendy (uwierzytelnienie XAdES).
-- **SIGN** – **obecnie nieużywany.** Moduł przekazuje go klientowi Java, ale klient go nie odczytuje;
+- **SIGN** – **nieużywany.** Jeśli jest wgrany, moduł przekazuje go klientowi Java, ale klient go nie odczytuje;
   KSeF 2.0 nie przewiduje podpisywania dokumentów drugim certyfikatem. Drugi typ certyfikatu KSeF –
   `Offline` – służy wyłącznie do kodu QR II na fakturach wystawianych w trybie offline
   (dokumentacja KSeF: certyfikaty KSeF, kody QR).
 
-Od wersji 2.28 kreator **Importuj certyfikaty** w wariancie **Java Client** wymaga tylko certyfikatu
-AUTH; pola SIGN są opcjonalne (podane – muszą być kompletną parą certyfikat + klucz).
+Kreator **Importuj certyfikaty** w wariancie **Java Client** wymaga tylko certyfikatu AUTH; pola SIGN
+są opcjonalne (podane – muszą być kompletną parą certyfikat + klucz).
 
 ## Czego oczekuje moduł
 
@@ -102,7 +98,7 @@ Moduł uruchamia Javę z opcją `-Xmx2g` (do 2 GB sterty) i kilkoma innymi obsza
 Odoo działa z workerami (`workers > 0` w konfiguracji), worker ma limit pamięci wirtualnej
 `limit_memory_hard` (domyślnie 2,5 GB). JVM rezerwuje przy starcie więcej i w takim limicie nie startuje.
 
-**Od wersji 2.25 moduł znosi ten limit tylko w procesie Javy** – podnosi miękki limit przestrzeni
+**Moduł znosi ten limit tylko w procesie Javy** – podnosi miękki limit przestrzeni
 adresowej do twardego tuż przed uruchomieniem Javy. Workery Odoo zachowują swój limit, a pamięć Javy
 ograniczają jej własne opcje (`-Xmx2g`, `-XX:MaxMetaspaceSize=512m`). Zmiana `limit_memory_hard`
 nie jest już potrzebna.
@@ -114,8 +110,7 @@ serwera Odoo i w logu komunikacji:
 	[KSeF] Operation failed: Java process error (exit 1): … Could not reserve enough space …
 
 (albo `Could not allocate compressed class space`). Wtedy usuń twardy limit albo podnieś go co najmniej
-do 6 GB i zrestartuj Odoo. W wersjach przed 2.25 trzeba było zamiast tego ustawić w konfiguracji Odoo
-`limit_memory_hard = 6442450944` i `limit_memory_soft = 5368709120`. Backend Python tego nie dotyczy.
+do 6 GB i zrestartuj Odoo. Backend Python tego nie dotyczy.
 
 ## Konfiguracja w Odoo
 
@@ -124,26 +119,10 @@ W konfiguracji providera KSeF, w sekcji **Środowisko i autoryzacja**:
 - **KSeF API Backend**: `Java Client`,
 - **Ścieżka do plików JAR**: katalog z plikami JAR (domyślnie `/opt/ksef/client/`),
 - **Typ autoryzacji**: `Certyfikat .p12/.pfx`.
-- **Polecenie Java**: `java`, gdy Java jest zainstalowana w systemie; inaczej pełna ścieżka,
-  np. `/home/odoo/data/java/bin/java`.
+- **Polecenie Java**: `java`, gdy Java jest zainstalowana w systemie; inaczej pełna ścieżka do
+  programu `java`.
 
-### Odoo.sh
-
-> **Status na odoo.sh – do potwierdzenia przez Odoo.** Odoo.sh nie pozwala instalować pakietów
-> systemowych, a warunki platformy nie mówią wprost, czy wolno uruchamiać programy spoza obrazu
-> kontenera, takie jak przenośne JRE 17 w `~/data`. Technicznie klient Java działa na odoo.sh
-> (sprawdzone na środowisku testowym KSeF: wysyłka, UPO, pobieranie faktur zakupowych), ale Odoo
-> nie potwierdziło jeszcze, że takie użycie jest dozwolone. Do czasu potwierdzenia na odoo.sh
-> zalecany jest backend **Python HTTP Client** (bez Javy). Backendu Java używaj tam dopiero po
-> potwierdzeniu w zgłoszeniu do pomocy technicznej Odoo.
-
-Kontenery odoo.sh nie mają Javy i nie pozwalają na instalację pakietów systemowych. Przenośne
-JRE 17 (np. Eclipse Temurin, archiwum `.tar.gz`) i pliki JAR rozpakuj w katalogu, który przetrwa
-kolejne buildy – `~/data` (zakładka **SHELL**), np. `~/data/java` i `~/data/ksef-client`.
-W providerze: **Polecenie Java** = `/home/odoo/data/java/bin/java`, **Ścieżka do plików JAR** =
-`/home/odoo/data/ksef-client/`.
-
-Klient Java wymaga certyfikatu **AUTH** (.p12) z hasłem; **SIGN** jest obecnie nieużywany (zob.
+Klient Java wymaga certyfikatu **AUTH** (.p12) z hasłem; **SIGN** jest nieużywany (zob.
 [Certyfikaty AUTH i SIGN](#certyfikaty-auth-i-sign)). Najwygodniej wgrać certyfikaty kreatorem
 **Importuj certyfikaty** – patrz
 [przygotowanie certyfikatów](docs/przygotowanie-certyfikatow.md). Uzupełnij też klucz publiczny

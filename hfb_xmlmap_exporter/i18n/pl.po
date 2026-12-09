@@ -1330,8 +1330,8 @@ msgstr ""
 #. odoo-python
 #: code:addons/hfb_xmlmap_exporter/wizard/ksef_certificate_import_wizard.py:0
 msgid ""
-"Certyfikat AUTH ma algorytm '%s'. KSeF wymaga algorytmu RSA (rsaEncryption)."
-" Wygeneruj nowy certyfikat RSA w aplikacji MF KSeF."
+"Certyfikat AUTH ma algorytm '%s'. KSeF przyjmuje certyfikaty z kluczem RSA albo EC (krzywa P-256)."
+" Wygeneruj nowy certyfikat w aplikacji MF KSeF."
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
@@ -1343,8 +1343,8 @@ msgstr ""
 #. odoo-python
 #: code:addons/hfb_xmlmap_exporter/wizard/ksef_certificate_import_wizard.py:0
 msgid ""
-"Certyfikat SIGN ma algorytm '%s'. KSeF wymaga algorytmu RSA (rsaEncryption)."
-" Wygeneruj nowy certyfikat RSA w aplikacji MF KSeF."
+"Certyfikat SIGN ma algorytm '%s'. KSeF przyjmuje certyfikaty z kluczem RSA albo EC (krzywa P-256)."
+" Wygeneruj nowy certyfikat w aplikacji MF KSeF."
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
