@@ -1,4 +1,4 @@
-# XET Base – KSeF dla Odoo 20
+# XET Base + KSeF dla Odoo 20
 
 Moduł Odoo `hfb_xmlmap_exporter` (XET Base): wystawianie i wysyłka faktur FA(3) do KSeF 2.0,
 UPO, import faktur zakupowych. Szablony XET oparte na schematach XSD.
