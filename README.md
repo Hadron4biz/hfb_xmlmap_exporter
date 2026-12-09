@@ -12,6 +12,9 @@ UPO, import faktur zakupowych. Szablony XET oparte na schematach XSD.
 | `20.0` (także `main`) | 20 |
 | `19.0` | 19 |
 | `18.0` | 18 |
+| `17.0` – ostatni commit `72df7d1` (zamrożony) | 17 |
+| `16.0` – ostatni commit `ada3b38` (zamrożony) | 16 |
+| `15.0` – ostatni commit `88d7405` (zamrożony) | 15 |
 
 ## Moduł
 
