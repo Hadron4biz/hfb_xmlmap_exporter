@@ -4931,9 +4931,7 @@ class CommunicationProviderKsef(models.Model):
 	sign_keystore_p12 = fields.Many2one(
 		'ir.attachment',
 		string="SIGN keystore (.p12)",
-		help="Obecnie nieużywany: moduł i klient Java uwierzytelniają się certyfikatem AUTH, a KSeF 2.0 "
-			 "nie przewiduje podpisywania dokumentów drugim certyfikatem. Kreator importu w wariancie "
-			 "Java Client nadal go wymaga.",
+		help="Wymagany do obsługi trybu Offline",
 	)
 
 	sign_keystore_password = fields.Char(

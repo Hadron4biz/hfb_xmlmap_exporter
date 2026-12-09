@@ -1,5 +1,15 @@
 # Historia zmian
 
+## [2.33] – 2026-12-09
+
+Wersja modułu: `20.0.2.33`. Bez migracji. Poprawki tekstów.
+
+- Kreator importu certyfikatów: komunikat o algorytmie – KSeF przyjmuje certyfikaty z kluczem RSA albo EC
+  (krzywa P-256), zamiast nieprawdziwego „KSeF wymaga algorytmu RSA” (dokumentacja KSeF: certyfikaty KSeF).
+- Pole SIGN keystore (.p12): opis „Wymagany do obsługi trybu Offline”.
+- JAVA-CLIENT.md: usunięte nieprawdziwe i nadmiarowe treści (tryb offline, odoo.sh, obietnice, historia wersji).
+- Usunięty test `test_pole_sign_opisane_jako_nieuzywane` (utrwalał nieaktualny opis pola).
+
 ## [2.32] – 2026-12-09
 
 Wersja modułu: `20.0.2.32`. Bez migracji. Testy: 117/117 na 20/19/18.
