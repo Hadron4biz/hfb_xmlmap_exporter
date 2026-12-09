@@ -266,7 +266,7 @@
                         Oryginalny plik UPO stanowi jedyną prawnie wiążącą wersję dokumentu.
                     </div>
                     <div style="text-align: right; margin-top: 5px;">
-                        <strong>Wygenerowano:</strong> <span t-out="datetime.datetime.now().strftime('%d.%m.%Y %H:%M:%S')"/>
+                        <strong>Wygenerowano:</strong> <span t-out="wygenerowano"/>
                     </div>
                 </div>
 
