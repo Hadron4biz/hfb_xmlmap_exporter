@@ -1,5 +1,16 @@
 # Historia zmian
 
+## [2.32] – 2026-12-09
+
+Wersja modułu: `18.0.2.32`. Bez migracji. Testy: 117/117 na 20/19/18.
+
+### PDF UPO: czas „Wygenerowano” w strefie użytkownika (#23)
+
+- Stopka PDF z UPO pokazywała czas serwera w UTC (o 1 h zimą / 2 h latem wcześniej niż czas polski),
+  przez co PDF wyglądał na „wygenerowany” przed podpisaniem UPO. Teraz czas jest w strefie użytkownika
+  (`fields.Datetime.context_timestamp`), format bez zmian.
+- Nowy test `test_pdf_upo_czas_wygenerowania_w_strefie_uzytkownika` (zima i lato, Europe/Warsaw).
+
 ## [2.31] – 2026-12-09
 
 Wersja modułu: `18.0.2.31`. Bez migracji. Tylko porządki w kodzie – działanie bez zmian.

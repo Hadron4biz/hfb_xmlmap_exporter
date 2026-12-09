@@ -125,3 +125,21 @@ class TestUpoIPodglad(KsefTestCommon):
 
 		self.assertEqual(wynik["data"]["numer_ksef_dokumentu"], numer)
 		self.assertEqual(faktura.ksef_number, numer)
+
+	def test_pdf_upo_czas_wygenerowania_w_strefie_uzytkownika(self):
+		"""PDF UPO, stopka „Wygenerowano”: czas w strefie użytkownika, nie UTC serwera (#23)."""
+		from datetime import datetime
+		from unittest.mock import patch
+		faktura, log = self._wyslana()
+		log._store_upo_after_status({"ksefNumber": faktura.ksef_number}, self._upo(faktura))
+		raport = self.env["report.hfb_xmlmap_exporter.report_ksef_upo"].with_context(tz="Europe/Warsaw")
+		for utc, polski in (
+			(datetime(2026, 12, 7, 12, 9, 23), "07.12.2026 13:09:23"),  # zima: UTC+1
+			(datetime(2026, 7, 1, 10, 0, 0), "01.07.2026 12:00:00"),    # lato: UTC+2
+		):
+			with patch("odoo.fields.Datetime.now", return_value=utc):
+				wartosci = raport._get_report_values(faktura.ids)
+			self.assertEqual(wartosci["wygenerowano"], polski)
+		szablon = self.env.ref("hfb_xmlmap_exporter.report_ksef_upo").arch_db
+		self.assertNotIn("datetime.datetime.now()", szablon)
+		self.assertRegex(szablon, r't-(out|esc)="wygenerowano"')
