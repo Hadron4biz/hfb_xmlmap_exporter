@@ -105,3 +105,32 @@ class TestCertyfikatSign(KsefTestCommon):
 
 	def test_kreator_python_bez_sign(self):
 		self._kreator("python")._validate_required_files()
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_konfiguracja")
+class TestNazwaXetBase(KsefTestCommon):
+	"""
+	Moduł nazywa się „XET Base”: menu główne i podpis aplikacji w XML FA(3)
+	(Naglowek/SystemInfo = „Odoo XET Base”). Szablony zaimportowane wcześniej z dawną stałą
+	„Aplikacja Podatnika Odoo” aktualizuje migracja 2.30; wartości zmienione przez wdrożeniowca zostają.
+	"""
+
+	def test_menu_glowne_xet_base(self):
+		self.assertEqual(self.env.ref("hfb_xmlmap_exporter.menu_xml_export_root").name, "XET Base")
+
+	def test_szablon_podpisuje_xml_odoo_xet_base(self):
+		wezly = self.szablony["VAT"].node_ids.filtered(lambda w: w.name == "SystemInfo")
+		self.assertEqual(wezly.mapped("value_constant"), ["Odoo XET Base"])
+
+	def test_aktualizacja_dawnego_podpisu(self):
+		wezly = self.env["xml.export.node"].sudo().search([("name", "=", "SystemInfo")])
+		self.assertTrue(wezly)
+		dawny, wlasny = wezly[0], wezly[1:2]
+		dawny.value_constant = "Aplikacja Podatnika Odoo"
+		if wlasny:
+			wlasny.value_constant = "Mój system"
+		zmienione = self.env["xml.export.node"]._xet_aktualizuj_podpis_systeminfo()
+		self.assertIn(dawny, zmienione)
+		self.assertEqual(dawny.value_constant, "Odoo XET Base")
+		if wlasny:
+			self.assertEqual(wlasny.value_constant, "Mój system")

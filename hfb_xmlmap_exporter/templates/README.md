@@ -8,7 +8,7 @@ i poprawność importu.
 |---|---|
 | `ksef-fa3-uniwersalny.xet.json` | Szablon **20.0.1** (Odoo 20). KSeF FA(3): eksport faktur sprzedaży VAT, KOR, ZAL, ROZ (także KOR_ZAL, KOR_ROZ) oraz import faktur zakupowych. Zawiera schemę FA(3) i zależne schematy XSD (walidacja bez dostępu do sieci). |
 
-Import: **XET Provider → Kreatory → Import szablonu XET JSON**. Następnie ten sam szablon wskazuje się
+Import: **XET Base → Kreatory → Import szablonu XET JSON**. Następnie ten sam szablon wskazuje się
 u providera dwa razy: jako **Szablon eksportu faktur** (rekord providera – Odoo wstawia go na nowe faktury
 sprzedaży, duplikaty i korekty KSeF) oraz jako **Szablon importu faktur** (konfiguracja KSeF lub LocalDir).
 
