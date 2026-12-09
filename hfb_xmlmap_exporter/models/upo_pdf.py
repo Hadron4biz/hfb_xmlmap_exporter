@@ -65,6 +65,8 @@ class ReportKsefUpo(models.AbstractModel):
 			'docs': docs,
 			'o': doc,
 			'upo': doc._get_ksef_upo_data(),
+			# Stopka „Wygenerowano”: czas w strefie użytkownika (serwer pracuje w UTC) - #23
+			'wygenerowano': fields.Datetime.context_timestamp(self, fields.Datetime.now()).strftime('%d.%m.%Y %H:%M:%S'),
 		}
 
 class AccountMove(models.Model):
