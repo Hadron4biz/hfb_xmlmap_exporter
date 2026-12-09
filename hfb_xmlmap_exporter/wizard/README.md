@@ -83,7 +83,7 @@ Pliki:
 
 ## Przepływ użytkownika
 
-1. Otwórz kreator: **XET Provider → Kreatory → Konwersja XSD → XET**.  
+1. Otwórz kreator: **XET Base → Kreatory → Konwersja XSD → XET**.  
    ID akcji: `action_xml_template_name_wizard`.
 
 2. Wskaż **XSD** oraz uzupełnij pola: Odoo, System, Wersja systemu, Typ dokumentu, Semver.

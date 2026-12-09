@@ -1,5 +1,19 @@
 # Historia zmian
 
+## [2.30] – 2026-12-09
+
+Wersja modułu: `19.0.2.30`. Migracja: podpis aplikacji w istniejących szablonach
+(`migrations/19.0.2.30/post-migrate.py`).
+
+### Nazwa modułu: XET Base
+
+- Menu główne modułu: **XET Base** (wcześniej „XET Provider”); dokumentacja i opisy ścieżek menu
+  zaktualizowane.
+- Podpis aplikacji w XML FA(3) – element `Naglowek/SystemInfo`: **Odoo XET Base** (wcześniej
+  „Aplikacja Podatnika Odoo”). Zmieniona stała w szablonach dostarczanych z modułem.
+- Migracja zmienia ten podpis także w szablonach już zaimportowanych do bazy – tylko tam, gdzie
+  była dawna wartość domyślna; podpis ustawiony ręcznie przez wdrożeniowca zostaje.
+
 ## [2.29] – 2026-12-08
 
 Wersja modułu: `19.0.2.29`. Bez migracji. Tylko plik tłumaczeń.

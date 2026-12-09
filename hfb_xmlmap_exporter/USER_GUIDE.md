@@ -108,7 +108,7 @@ Szczegóły: [security/SECURITY.md](security/SECURITY.md).
 ## 4. Szablony XET
 
 Szablon XET (`xml.export.template`) opisuje, jak dane z Odoo trafiają do kolejnych
-elementów XML zgodnych ze schematem XSD. Menu: **XET Provider → Szablony**.
+elementów XML zgodnych ze schematem XSD. Menu: **XET Base → Szablony**.
 
 ### 4.1. Szablony dostarczone z modułem
 
@@ -121,15 +121,15 @@ W katalogu `templates/` jest szablon objęty testami automatycznymi:
 Ten sam szablon wybiera się na fakturze (zakładka **Szablon Eksportu**) i jako szablon importu
 w konfiguracji providera. Szczegóły: [templates/README.md](templates/README.md).
 
-Import szablonu: **XET Provider → Kreatory → Import szablonu XET JSON**.
+Import szablonu: **XET Base → Kreatory → Import szablonu XET JSON**.
 Konwencję nazw opisuje [docs/szablony-xet.md](docs/szablony-xet.md).
 
 Szablon rozpoznaje stawkę VAT po **nazwie podatku** – patrz [5.7. Podatki KSeF](#57-podatki-ksef).
 
 ### 4.2. Tworzenie szablonu ze schematu XSD
 
-1. Utwórz szablon (**XET Provider → Szablony → Nowy**) lub użyj kreatora
-   **XET Provider → Kreatory → Konwersja XSD → XET**.
+1. Utwórz szablon (**XET Base → Szablony → Nowy**) lub użyj kreatora
+   **XET Base → Kreatory → Konwersja XSD → XET**.
 2. Kliknij **Wgraj schemę (XSD)** i wskaż plik schematu FA(3).
 3. Kliknij **Import struktury z XSD** – moduł utworzy drzewo węzłów.
 4. Opcjonalnie **Import typów XSD** – typy i ograniczenia służą do formatowania wartości.
@@ -142,7 +142,7 @@ Gotowy szablon można przenieść do innej instancji przyciskiem **Eksportuj JSO
 
 ## 5. Konfiguracja providera KSeF
 
-Menu: **XET Provider → Konfiguracja → Konfiguracja Dostawców → Provider KSeF**.
+Menu: **XET Base → Konfiguracja → Konfiguracja Dostawców → Provider KSeF**.
 
 ### 5.1. Podstawowe
 
@@ -191,7 +191,7 @@ Zakładka **Import Configuration**:
 
 ### 5.6. Szablon eksportu faktur
 
-Na rekordzie providera (**XET Provider → Providerzy**) pole **Szablon eksportu faktur** wskazuje
+Na rekordzie providera (**XET Base → Providerzy**) pole **Szablon eksportu faktur** wskazuje
 szablon wstawiany automatycznie na nowe faktury sprzedaży firmy: wystawione ręcznie, z zamówień
 (także zaliczki ZAL i faktury końcowe ROZ) i duplikaty. Korekta utworzona przyciskiem **Korekta KSeF**
 dostaje szablon providera, przez którego wysłano fakturę korygowaną (bez niego – szablon faktury
@@ -227,7 +227,7 @@ z polskim planem kont (`l10n_pl`):
 
 Stawek historycznych `22`, `7`, `4`, `3` moduł nie tworzy.
 
-**Ręcznie.** **XET Provider → Konfiguracja → Konfiguracja Dostawców → Provider KSeF**, rekord firmy → przycisk
+**Ręcznie.** **XET Base → Konfiguracja → Konfiguracja Dostawców → Provider KSeF**, rekord firmy → przycisk
 **Uzupełnij podatki KSeF** w nagłówku. Używaj po dodaniu nowej firmy, po wczytaniu planu kont albo gdy
 ktoś zmienił nazwę podatku. Przycisk można naciskać wielokrotnie; raport pokazuje, co przemianowano,
 co utworzono i co pominięto („Bez zmian” – wszystko jest na miejscu).
@@ -342,7 +342,7 @@ na zakładce **Pliki**, przycisk **Odtwórz Fakturę z pliku XML**.
 Faktury XML KSeF (FA(3)) mogą być importowane z katalogu na serwerze Odoo –
 tym samym mechanizmem co przy pobieraniu z KSeF, różni się tylko źródło plików.
 
-1. **XET Provider → Konfiguracja → Konfiguracja Dostawców → Provider LocalDir**,
+1. **XET Base → Konfiguracja → Konfiguracja Dostawców → Provider LocalDir**,
    zakładka **Import**:
    - **Ścieżka wejściowa** – katalog z plikami XML (dostępny dla użytkownika
      systemowego Odoo),
@@ -404,7 +404,7 @@ Menu: **Ustawienia → Techniczne → Automatyzacja → Zaplanowane akcje**.
 
 ## 9. Kontrola procesu
 
-**XET Provider → Logi komunikacji** – każda operacja (wysyłka, sprawdzenie statusu,
+**XET Base → Logi komunikacji** – każda operacja (wysyłka, sprawdzenie statusu,
 UPO, import) ma osobny rekord z etapem przetwarzania:
 
 Szkic → Wygenerowano → Zwalidowano → W kolejce → Wysłano → Odebrano / Zaimportowano

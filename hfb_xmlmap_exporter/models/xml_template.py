@@ -2606,6 +2606,24 @@ class XmlExportNode(models.Model):
 #  DEFINICJE TYPÓW XSD (NOWA WARSTWA)
 # ======================================================
 
+	# Podpis aplikacji w XML FA(3): Naglowek/SystemInfo. Dawna stała szablonów „Aplikacja Podatnika Odoo”
+	# zastąpiona nazwą modułu; wartości zmienione przez wdrożeniowca zostają bez zmian.
+	XET_PODPIS_SYSTEMINFO = "Odoo XET Base"
+	XET_PODPIS_SYSTEMINFO_DAWNY = "Aplikacja Podatnika Odoo"
+
+	@api.model
+	def _xet_aktualizuj_podpis_systeminfo(self):
+		"""Zmienia dawny podpis SystemInfo na „Odoo XET Base” we wszystkich szablonach (wszystkie firmy)."""
+		wezly = self.sudo().with_context(active_test=False).search([
+			("name", "=", "SystemInfo"),
+			("value_source", "=", "constant"),
+			("value_constant", "=", self.XET_PODPIS_SYSTEMINFO_DAWNY),
+		])
+		if wezly:
+			wezly.write({"value_constant": self.XET_PODPIS_SYSTEMINFO})
+		return wezly
+
+
 class XmlXsdType(models.Model):
 	_name = "xml.xsd.type"
 	_description = "XSD Type Definition"

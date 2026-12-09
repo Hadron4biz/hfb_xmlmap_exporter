@@ -5003,7 +5003,7 @@
               "zero_policy": "emit",
               "as_cdata": false,
               "value_source": "constant",
-              "value_constant": "Aplikacja Podatnika Odoo",
+              "value_constant": "Odoo XET Base",
               "value_literal": false,
               "value_expr": false,
               "value_fixed": false,

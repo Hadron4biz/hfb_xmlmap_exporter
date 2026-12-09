@@ -140,7 +140,7 @@ Moduł udostępnia kompletne UI do:
 1. Umieść moduł w katalogu `addons` Odoo i zainstaluj zależności: `pip install -r requirements.txt`.
 2. Zaktualizuj listę aplikacji.
 3. Zainstaluj **eXtensible Exchange Template – Base Provider**.
-4. Zaimportuj szablon z `templates/` (**XET Provider → Kreatory → Import szablonu XET JSON**) i skonfiguruj
+4. Zaimportuj szablon z `templates/` (**XET Base → Kreatory → Import szablonu XET JSON**) i skonfiguruj
    providera: wskaż ten szablon jako **Szablon eksportu faktur** (rekord providera) oraz **Szablon importu
    faktur** (konfiguracja KSeF / LocalDir). Szablon eksportu trafia na nowe faktury sprzedaży automatycznie.
 

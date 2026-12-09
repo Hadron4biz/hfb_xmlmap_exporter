@@ -6153,7 +6153,7 @@ msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.ui.menu,name:hfb_xmlmap_exporter.menu_xml_export_root
-msgid "XET Provider"
+msgid "XET Base"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter

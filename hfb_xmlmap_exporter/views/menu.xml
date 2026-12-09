@@ -5,7 +5,7 @@
        GŁÓWNE MENU MODUŁU
        ====================================================== -->
   <menuitem id="menu_xml_export_root"
-            name="XET Provider"
+            name="XET Base"
             sequence="10"
 			web_icon="hfb_xmlmap_exporter,static/description/icon.png"
             groups="base.group_user"/>
