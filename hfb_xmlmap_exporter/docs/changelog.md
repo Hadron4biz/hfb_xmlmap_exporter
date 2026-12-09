@@ -1,5 +1,62 @@
 # Historia zmian
 
+## [2.35] – 2026-12-09
+
+Wersja modułu: `19.0.2.35`. Bez migracji (nowe pole dodaje aktualizacja modułu). Testy: 131/131 na 20/19/18.
+
+### Import listy faktur: faktury nieudane wracają na listę (#26)
+
+W 2.34 kolejny import listy zaczynał się od „Lista pobrana do”. Znacznik przesuwał się po pobraniu
+listy, a nie po imporcie faktur, więc faktura, której pobranie skończyło się błędem (np. po przekroczeniu
+limitu zapytań KSeF i wyczerpaniu prób), nie wracała na listę i nie była importowana.
+
+- Każdy import listy obejmuje co najmniej ostatnie **„Dni wstecz”** (× 24 h). Faktury, których pobranie
+  się nie udało, wracają na listę i dostają nowe zadanie pobrania; faktury już zaimportowane są pomijane.
+- **„Lista pobrana do”** wyznacza początek zakresu tylko wtedy, gdy jest starsza niż „Dni wstecz”
+  (np. po przerwie w imporcie) – faktury z tego okresu nie zostaną pominięte.
+- Nowe pole **„Kontynuacja listy od”**: po osiągnięciu „Maksymalnej ilości stron” kolejny import
+  kontynuuje listę od miejsca przerwania (wcześniej tę rolę pełniła „Lista pobrana do”); czyszczone
+  po pobraniu pełnej listy.
+
+**Po aktualizacji:** „Dni wstecz” określa, jak długo nieudane faktury wracają na listę. Większa wartość
+to więcej stron w każdym imporcie listy (KSeF: 20 zapytań o listę na godzinę).
+
+## [2.34] – 2026-12-09
+
+Wersja modułu: `19.0.2.34`. Bez migracji (nowe pole dodaje aktualizacja modułu). Testy: 129/129 na 20/19/18.
+
+### Import listy faktur z KSeF zgodny z konfiguracją (#26)
+
+Zapytanie o listę faktur (`POST /invoices/query/metadata`) było wykonywane niezgodnie z konfiguracją KSeF:
+rozmiar strony z pola zadania (50) zamiast z konfiguracji, tylko pierwsza strona wyniku, zakres obcięty
+do pełnych dni, typ podmiotu na stałe w kodzie, a częstotliwość z konfiguracji nie działała. Gdy w zakresie
+było więcej faktur niż rozmiar strony, nowsze faktury nie były importowane.
+
+- **Jedno źródło parametrów – konfiguracja KSeF** (zakładka Import Configuration). Zadanie importu
+  listy zapisuje komplet parametrów przy utworzeniu (`ksef_import_params`, także pola zadania „Rozmiar
+  strony paginacji” i „Importuj z ostatnich (dni)”), wykonanie używa wyłącznie ich. Log pokazuje
+  dokładnie to, co wysłano do KSeF.
+- **Wszystkie strony wyniku:** `pageOffset` do `hasMore = false`, limit „Maksymalna ilość stron”,
+  przy `isTruncated = true` wznowienie od daty ostatniej faktury – wg scenariusza przyrostowego KSeF.
+  Po osiągnięciu limitu stron kolejny import kontynuuje od miejsca przerwania (ostrzeżenie w komunikacie).
+- **Typ podmiotu z konfiguracji** („Typ faktur do importu”) zamiast stałej w kodzie.
+- **Zakres według daty trwałego zapisu w KSeF** (`PermanentStorage`), sortowanie rosnące, z ograniczeniem
+  do `permanentStorageHwmDate`; daty w UTC (sufiks `Z`) bez obcinania do pełnych dni.
+- Nowe pole **„Lista pobrana do”**: data, do której lista została pobrana w całości; kolejny import
+  zaczyna od niej. Puste pole – zakres od chwili sprzed „Dni wstecz” (× 24 h).
+- **Częstotliwość importu działa:** po udanym imporcie zapisywana jest „Data ostatniego udanego
+  importu” (chwila zaplanowania zadania), więc harmonogram stosuje „Częstotliwość importu (godziny)”,
+  a „Następny zaplanowany import” pokazuje prawdziwą datę. Tolerancja 5 min – cron co godzinę startuje
+  kilka sekund przed upływem pełnej godziny.
+- Komunikat i log: faktyczna liczba faktur (wcześniej zawsze 0 – pole `invoiceCount` nie występuje
+  w tej odpowiedzi KSeF), liczba stron, nowych i pominiętych.
+- Opisy pól rozmiaru strony: KSeF przyjmuje od 10 do 250 faktur na stronę.
+- Daty z KSeF z dowolną liczbą cyfr ułamka sekundy (Python 3.10 w Odoo 18 przyjmował tylko 3 albo 6).
+- Nowe testy: `tests/uzytkowe/test_import_listy_ksef.py`.
+
+**Po aktualizacji:** sprawdź „Częstotliwość importu (godziny)” w konfiguracji KSeF – zaczyna obowiązywać
+(wcześniej import uruchamiał się co godzinę niezależnie od tej wartości).
+
 ## [2.33] – 2026-12-09
 
 Wersja modułu: `19.0.2.33`. Bez migracji. Poprawki tekstów.

@@ -185,9 +185,16 @@ Przygotowanie certyfikatów: [docs/przygotowanie-certyfikatow.md](docs/przygotow
 Zakładka **Import Configuration**:
 
 - **Szablon importu faktur**, **Import faktur włączony**,
-- **Częstotliwość importu (godziny)**, **Dni wstecz (bufor)**,
+- **Częstotliwość importu (godziny)** – co ile godzin import listy faktur (zadanie cron sprawdza to co godzinę),
+- **Lista pobrana do** – data trwałego zapisu w KSeF, do której lista faktur została pobrana w całości;
+  gdy jest starsza niż **Dni wstecz (bufor)** (np. po przerwie w imporcie), kolejny import zaczyna od niej,
+- **Kontynuacja listy od** – ustawiane po osiągnięciu **Maksymalnej ilości stron**: kolejny import kontynuuje
+  listę od tej daty; czyszczone po pobraniu pełnej listy,
+- **Dni wstecz (bufor)** – każdy import listy obejmuje co najmniej ostatnie X dni (× 24 h): faktury, których
+  pobranie się nie udało (np. po przekroczeniu limitu zapytań KSeF), wracają na listę, istniejące są pomijane,
 - **Typ faktur do importu** – `Faktury wystawione` lub `Faktury odebrane`,
-- **Rozmiar strony API**, **Maksymalna ilość stron**.
+- **Rozmiar strony API** – od 10 do 250 faktur na stronę (limit KSeF),
+- **Maksymalna ilość stron** – po osiągnięciu limitu kolejny import kontynuuje od miejsca przerwania.
 
 ### 5.6. Szablon eksportu faktur
 

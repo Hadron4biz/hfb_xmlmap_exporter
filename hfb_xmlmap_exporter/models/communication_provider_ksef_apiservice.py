@@ -88,6 +88,13 @@ from .ksef_secrets import log_error
 _logger = logging.getLogger(__name__)
 TIMEOUT = 10
 
+def ksef_utc_iso(value):
+	"""Datetime (naiwny = UTC, jak w Odoo, albo ze strefą) jako ISO 8601 w UTC z sufiksem Z."""
+	if value.tzinfo is not None:
+		value = value.astimezone(timezone.utc).replace(tzinfo=None)
+	return value.strftime("%Y-%m-%dT%H:%M:%S") + "Z"
+
+
 class ProviderKsefApiService:
 	"""
 	Python-native backend komunikacji z KSeF.
@@ -964,25 +971,38 @@ class ProviderKsefApiService:
 
 	# --------------------- IMPORT INVOICE --------------------
 
-	def get_received_invoices(self, date_from, date_to, page_size=100):
+	def get_received_invoices(self, date_from, date_to=None, page_size=100, page_offset=0,
+			date_type="PermanentStorage", sort_order="Asc", subject_type="Subject2"):
 		"""
-		Pobiera listę faktur otrzymanych (SUBJECT2) z KSeF.
-		Używa POST /invoices/query/metadata (zgodnie z Javą)
+		Pobiera jedną stronę listy metadanych faktur z KSeF (subject_type: Subject1 - wystawione,
+		Subject2 - otrzymane).
+
+		POST /invoices/query/metadata: pageOffset = numer strony (0 = pierwsza), pageSize 10-250,
+		sortOrder Asc/Desc. Odpowiedź: invoices, hasMore, isTruncated, permanentStorageHwmDate.
+		date_from / date_to - datetime (naiwny = UTC), wysyłane w UTC z sufiksem Z.
+		Dla PermanentStorage zakres kończy się na permanentStorageHwmDate - dane poniżej tej
+		daty są w KSeF kompletne.
 		"""
 		endpoint = f"{self.api_url}/invoices/query/metadata"
-		
-		# Request body (tak jak w Javie)
-		payload = {
-			"subjectType": "SUBJECT2",
-			"dateRange": {
-				"dateType": "INVOICING",
-				"from": date_from + "T00:00:00+01:00",
-				"to": date_to + "T23:59:59+01:00",
-			}
+
+		date_range = {
+			"dateType": date_type,
+			"from": ksef_utc_iso(date_from),
 		}
-		
+		if date_to:
+			date_range["to"] = ksef_utc_iso(date_to)
+		if date_type == "PermanentStorage":
+			date_range["restrictToPermanentStorageHwmDate"] = True
+
+		payload = {
+			"subjectType": subject_type,
+			"dateRange": date_range,
+		}
+
 		params = {
 			"pageSize": page_size,
+			"pageOffset": page_offset,
+			"sortOrder": sort_order,
 		}
 		
 		try:

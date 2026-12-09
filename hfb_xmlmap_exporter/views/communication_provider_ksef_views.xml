@@ -169,6 +169,8 @@
 								<field name="import_enabled"/>
 								<field name="import_frequency_hours"/>
 								<field name="import_last_success_date" readonly="1"/>
+								<field name="import_ksef_hwm_date"/>
+								<field name="import_ksef_resume_date"/>
 								<field name="import_next_schedule" readonly="1"/>
 								<field name="import_days_back"/>
 								<field name="import_subject_type"/>

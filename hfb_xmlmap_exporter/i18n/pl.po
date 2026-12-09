@@ -1047,7 +1047,9 @@ msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_provider_ksef__import_max_pages
-msgid "Bezpieczny limit - maksymalnie 10 stron × 100 = 1000 faktur"
+msgid ""
+"Najwięcej stron w jednym imporcie listy. Po osiągnięciu limitu kolejny import "
+"kontynuuje od miejsca przerwania. KSeF przyjmuje 20 zapytań o listę na godzinę."
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
@@ -1718,7 +1720,9 @@ msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_provider_ksef__import_days_back
-msgid "Dla bezpieczeństwa - zawsze pobieraj X dni wstecz"
+msgid ""
+"Każdy import listy obejmuje co najmniej ostatnie X dni (X × 24 h): faktury, "
+"których pobranie się nie udało, wracają na listę, istniejące są pomijane"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
@@ -1735,6 +1739,31 @@ msgstr ""
 #. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,help:hfb_xmlmap_exporter.field_xml_export_node__loop_domain
 msgid "Dla loop_mode=domain"
+msgstr ""
+
+#. module: hfb_xmlmap_exporter
+#: model:ir.model.fields,field_description:hfb_xmlmap_exporter.field_communication_provider_ksef__import_ksef_hwm_date
+msgid "Lista pobrana do"
+msgstr ""
+
+#. module: hfb_xmlmap_exporter
+#: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_provider_ksef__import_ksef_hwm_date
+msgid ""
+"Data trwałego zapisu w KSeF, do której lista faktur została pobrana w całości. "
+"Gdy jest starsza niż „Dni wstecz” (np. po przerwie w imporcie), kolejny import "
+"zaczyna od niej."
+msgstr ""
+
+#. module: hfb_xmlmap_exporter
+#: model:ir.model.fields,field_description:hfb_xmlmap_exporter.field_communication_provider_ksef__import_ksef_resume_date
+msgid "Kontynuacja listy od"
+msgstr ""
+
+#. module: hfb_xmlmap_exporter
+#: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_provider_ksef__import_ksef_resume_date
+msgid ""
+"Ustawiane po osiągnięciu „Maksymalnej ilości stron”: kolejny import kontynuuje "
+"listę od tej daty. Czyszczone po pobraniu pełnej listy."
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
@@ -2333,12 +2362,12 @@ msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_provider_ksef__import_page_size
-msgid "Ilość faktur na stronie (max 100 dla KSeF)"
+msgid "Ilość faktur na stronie (KSeF: od 10 do 250)"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_log__ksef_import_page_size
-msgid "Ilość faktur na stronę (max 100)"
+msgid "Ilość faktur na stronę (KSeF: od 10 do 250)"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
