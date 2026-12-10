@@ -33,7 +33,7 @@
 {
     "name": "XET Base – integracja KSeF, XML i EDI",
     "summary": "Szablony XML z walidacją XSD; w zestawie providery KSeF i LocalDir.",
-    "version": "20.0.2.35",
+    "version": "20.0.2.38",
     "license": "AGPL-3",
     "author": "Hadron for Business, Andrzej Wiśniewski",
     'category': 'Accounting/Invoicing',
@@ -80,6 +80,7 @@
 		"views/menu.xml",
         "views/communication_provider_localdir_menu.xml",
         "views/communication_provider_ksef_menu.xml",
+		"views/communication_provider_ksef_latarnia_views.xml",
 		"wizard/wizard_template_import_json_menu.xml",
 
 		# --- addons

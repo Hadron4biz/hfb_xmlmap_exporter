@@ -22,6 +22,8 @@ class TestInstalacja(TransactionCase):
 			"ir_cron_ksef_environment_check",
 			"ir_cron_ksef_daily_report",
 			"ir_cron_ksef_monitor_failures",
+			"ir_cron_ksef_latarnia_init",
+			"ir_cron_ksef_latarnia_process",
 		)
 		for xmlid in wylaczone:
 			with self.subTest(xmlid=xmlid):

@@ -102,4 +102,34 @@
         </record>
     </data>
 
+    <data noupdate="1">
+        <!-- Latarnia KSeF: inicjowanie przebiegów (pobranie komunikatów o niedostępności i awariach KSeF) -->
+        <record id="ir_cron_ksef_latarnia_init" model="ir.cron">
+            <field name="name">🔦 Latarnia KSeF – inicjowanie przebiegów</field>
+            <field name="active">False</field>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="interval_number">15</field>
+            <field name="interval_type">minutes</field>
+            <field name="model_id" ref="model_communication_provider_ksef_latarnia"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_lat_init()</field>
+            <field name="priority">10</field>
+        </record>
+    </data>
+
+    <data noupdate="1">
+        <!-- Latarnia KSeF: wykonywanie przebiegów (worker) -->
+        <record id="ir_cron_ksef_latarnia_process" model="ir.cron">
+            <field name="name">🔦 Latarnia KSeF – przetwarzanie przebiegów (worker)</field>
+            <field name="active">False</field>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="interval_number">1</field>
+            <field name="interval_type">minutes</field>
+            <field name="model_id" ref="model_communication_log"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_lat_process()</field>
+            <field name="priority">10</field>
+        </record>
+    </data>
+
 </odoo>

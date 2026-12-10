@@ -31,3 +31,8 @@ access_communication_log_reader,communication.log reader,communication.log,hfb_x
 access_ir_model_communication_log_reader,ir.model communication log reader,ir.model,hfb_xmlmap_exporter.group_communication_log_reader,r,
 access_ksef_gtu_user,ksef.gtu user,ksef.gtu,base.group_user,r,
 access_ksef_gtu_system,ksef.gtu system,ksef.gtu,base.group_system,crud,
+access_communication_provider_ksef_latarnia_s,communication.provider.ksef.latarnia,communication.provider.ksef.latarnia,base.group_system,crud,
+access_communication_provider_ksef_latarnia_u,communication.provider.ksef.latarnia,communication.provider.ksef.latarnia,base.group_user,r,
+access_ksef_latarnia_zdarzenie_user,ksef.latarnia.zdarzenie user,ksef.latarnia.zdarzenie,base.group_user,r,
+access_ksef_latarnia_zdarzenie_manager,ksef.latarnia.zdarzenie manager,ksef.latarnia.zdarzenie,account.group_account_manager,crud,
+access_ksef_latarnia_zdarzenie_system,ksef.latarnia.zdarzenie system,ksef.latarnia.zdarzenie,base.group_system,crud,
