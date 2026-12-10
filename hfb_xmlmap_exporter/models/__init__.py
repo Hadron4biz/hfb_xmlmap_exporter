@@ -59,6 +59,8 @@ from . import communication_provider_ksef_addons	# Rozszerzenia dla importu/konw
 from . import communication_provider_ksef_qrcode	# Obsługa QR Type I
 from . import communication_provider_ksef_offline	# Obsługa Trybu Offline i QR Type II
 from . import communication_provider_ksef_mfcert    # Dodatek do pobierania klucza publicznego MF
+from . import communication_provider_ksef_latarnia	# Latarnia KSeF: komunikaty o niedostępności i awariach (#27)
+from . import communication_log_latarnia			# Latarnia KSeF: przebiegi w communication.log (#27)
 from . import communication_provider_ksef_line_import# hardkodowany xpath, bez żadnego fallbacku do szablonu
 #from . import communication_provider_ksef_workflow # Rozszerzenie CommunicationProviderKsef o pełny workflow sesji kwalifikowanej
 #from . import communication_provider_peppol		# Rozszerzenie dla obsługo PEPPOL

@@ -91,6 +91,7 @@ class CommunicationProvider(models.Model):
 		selection=[
 			('localdir', 'Lokalny katalog (LocalDir)'),
 			("ksef", "Krajowy System e-Faktur (KSeF)"),
+			("ksef_latarnia", "Latarnia KSeF (komunikaty o awariach)"),
 			# Provider.* będzie dodawał swoje wpisy przez selection_add
 		],
 		string="Typ providera",
@@ -290,12 +291,8 @@ class CommunicationProvider(models.Model):
 	# -------------------------------------------------------------------------
 	@api.depends('provider_type')
 	def _compute_provider_model(self):
-		"""Mapuje provider_type na nazwę modelu pluginu"""
-		type_to_model = {
-			'ksef': 'communication.provider.ksef',
-			'localdir': 'communication.provider.localdir',
-			# mapowanie dla innych typów
-		}
+		"""Mapuje provider_type na nazwę modelu pluginu wg _provider_model_map() (rozszerzanej przez moduły)."""
+		type_to_model = self._provider_model_map()
 		for record in self:
 			record.provider_model = type_to_model.get(record.provider_type)
 			if record.provider_model:
@@ -348,7 +345,17 @@ class CommunicationProvider(models.Model):
 		return {
 			"localdir": "communication.provider.localdir",
 			"ksef": "communication.provider.ksef",
+			"ksef_latarnia": "communication.provider.ksef.latarnia",
 		}
+
+	@api.model
+	def _recompute_provider_model(self):
+		"""Przelicza provider_model wszystkich providerów (pole zapisywane - nie przelicza się samo, gdy
+		zmienia się tylko mapa typów). Wywoływane z migracji."""
+		providers = self.with_context(active_test=False).search([])
+		providers._compute_provider_model()
+		providers.flush_recordset(['provider_model'])
+		return providers
 
 
 	# -------------------------------------------------------------------------
@@ -407,11 +414,7 @@ class CommunicationProvider(models.Model):
 		# 2. Sprawdź czy obliczono model
 		if not self.provider_model:
 			# Powinno być obliczone, ale na wszelki wypadek
-			model_map = {
-				'ksef': 'communication.provider.ksef',
-				'localdir': 'communication.provider.localdir',
-			}
-			model_name = model_map.get(self.provider_type)
+			model_name = self._provider_model_map().get(self.provider_type)
 			if not model_name:
 				raise UserError(
 					_("Nieznany typ providera: %s") % self.provider_type
