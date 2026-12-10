@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+	<!-- ================= Konfiguracja Latarni KSeF ================= -->
+	<record id="view_communication_provider_ksef_latarnia_list" model="ir.ui.view">
+		<field name="name">communication.provider.ksef.latarnia.list</field>
+		<field name="model">communication.provider.ksef.latarnia</field>
+		<field name="arch" type="xml">
+			<list string="Latarnia KSeF">
+				<field name="name"/>
+				<field name="code"/>
+				<field name="environment"/>
+				<field name="company_id" groups="base.group_multi_company"/>
+				<field name="last_status"/>
+				<field name="last_status_at"/>
+				<field name="active" widget="boolean_toggle"/>
+			</list>
+		</field>
+	</record>
+
+	<record id="view_communication_provider_ksef_latarnia_form" model="ir.ui.view">
+		<field name="name">communication.provider.ksef.latarnia.form</field>
+		<field name="model">communication.provider.ksef.latarnia</field>
+		<field name="arch" type="xml">
+			<form string="Latarnia KSeF">
+				<header>
+					<button name="action_run_now" type="object" string="Pobierz komunikaty teraz" class="btn-primary"/>
+					<button name="action_test_connection" type="object" string="Sprawdź stan KSeF"/>
+				</header>
+				<sheet>
+					<field name="ksef_stan" invisible="1"/>
+					<div class="alert alert-success" role="alert" invisible="ksef_stan != 'available'">
+						<strong>KSeF dostępny</strong>
+						<div><field name="ksef_stan_opis" readonly="1"/></div>
+					</div>
+					<div class="alert alert-warning" role="alert" invisible="ksef_stan != 'maintenance'">
+						<strong>Planowana niedostępność KSeF – tryb offline</strong>
+						<div><field name="ksef_stan_opis" readonly="1"/></div>
+					</div>
+					<div class="alert alert-danger" role="alert" invisible="ksef_stan != 'failure'">
+						<strong>Awaria KSeF – tryb awaryjny</strong>
+						<div><field name="ksef_stan_opis" readonly="1"/></div>
+					</div>
+					<div class="alert alert-danger" role="alert" invisible="ksef_stan != 'total_failure'">
+						<strong>Awaria całkowita KSeF</strong>
+						<div><field name="ksef_stan_opis" readonly="1"/></div>
+					</div>
+					<div class="alert alert-secondary" role="alert" invisible="ksef_stan != 'unknown'">
+						<strong>Brak aktualnych danych z Latarni KSeF</strong>
+						<div><field name="ksef_stan_opis" readonly="1"/></div>
+					</div>
+					<div class="oe_button_box" name="button_box">
+						<button name="action_open_logs" type="object" class="oe_stat_button" icon="fa-list">
+							<field name="log_count" widget="statinfo" string="Przebiegi"/>
+						</button>
+					</div>
+					<group>
+						<group>
+							<field name="name"/>
+							<field name="code"/>
+							<field name="environment"/>
+							<field name="company_id" groups="base.group_multi_company"/>
+							<field name="active"/>
+							<field name="provider_id"/>
+						</group>
+						<group>
+							<field name="last_status"/>
+							<field name="last_status_at"/>
+							<field name="timeout"/>
+							<field name="max_attempts"/>
+							<field name="retry_delay_minutes"/>
+							<field name="lock_timeout_minutes"/>
+						</group>
+					</group>
+					<notebook>
+						<page string="Zdarzenia" name="zdarzenia">
+							<field name="zdarzenia_srodowiska_ids" readonly="1">
+								<list>
+									<field name="start"/>
+									<field name="end"/>
+									<field name="category"/>
+									<field name="name"/>
+									<field name="trwa"/>
+								</list>
+							</field>
+						</page>
+					</notebook>
+				</sheet>
+				<chatter/>
+			</form>
+		</field>
+	</record>
+
+	<record id="action_communication_provider_ksef_latarnia" model="ir.actions.act_window">
+		<field name="name">Latarnia KSeF</field>
+		<field name="res_model">communication.provider.ksef.latarnia</field>
+		<field name="view_mode">list,form</field>
+		<field name="help">Pobieranie komunikatów Latarni KSeF (Ministerstwo Finansów) o planowanej niedostępności i awariach KSeF. Jedna konfiguracja na firmę i środowisko.</field>
+	</record>
+
+	<menuitem id="menu_communication_provider_ksef_latarnia"
+			  name="Latarnia KSeF"
+			  parent="menu_communication_provider"
+			  action="action_communication_provider_ksef_latarnia"
+			  groups="base.group_system"
+			  sequence="30"/>
+
+	<!-- ================= Rejestr zdarzeń ================= -->
+	<record id="view_ksef_latarnia_zdarzenie_list" model="ir.ui.view">
+		<field name="name">ksef.latarnia.zdarzenie.list</field>
+		<field name="model">ksef.latarnia.zdarzenie</field>
+		<field name="arch" type="xml">
+			<list string="Komunikaty Latarni KSeF" decoration-danger="trwa and category != 'MAINTENANCE'" decoration-warning="trwa and category == 'MAINTENANCE'">
+				<field name="start"/>
+				<field name="end"/>
+				<field name="category"/>
+				<field name="name"/>
+				<field name="environment"/>
+				<field name="source"/>
+				<field name="trwa"/>
+			</list>
+		</field>
+	</record>
+
+	<record id="view_ksef_latarnia_zdarzenie_form" model="ir.ui.view">
+		<field name="name">ksef.latarnia.zdarzenie.form</field>
+		<field name="model">ksef.latarnia.zdarzenie</field>
+		<field name="arch" type="xml">
+			<form string="Zdarzenie Latarni KSeF">
+				<sheet>
+					<group>
+						<group>
+							<field name="name" readonly="source == 'latarnia'"/>
+							<field name="category" readonly="source == 'latarnia'"/>
+							<field name="environment" readonly="source == 'latarnia'"/>
+							<field name="source" readonly="1"/>
+						</group>
+						<group>
+							<field name="start" readonly="source == 'latarnia'"/>
+							<field name="end" readonly="source == 'latarnia'"/>
+							<field name="trwa"/>
+							<field name="config_id" invisible="source != 'latarnia'"/>
+							<field name="log_id" invisible="source != 'latarnia'"/>
+							<field name="event_id" invisible="source != 'latarnia'"/>
+							<field name="version" invisible="source != 'latarnia'"/>
+							<field name="published" invisible="source != 'latarnia'"/>
+						</group>
+					</group>
+					<field name="text" readonly="source == 'latarnia'"/>
+					<group invisible="source != 'latarnia'">
+						<field name="message_data"/>
+					</group>
+				</sheet>
+			</form>
+		</field>
+	</record>
+
+	<record id="view_ksef_latarnia_zdarzenie_search" model="ir.ui.view">
+		<field name="name">ksef.latarnia.zdarzenie.search</field>
+		<field name="model">ksef.latarnia.zdarzenie</field>
+		<field name="arch" type="xml">
+			<search>
+				<field name="name"/>
+				<filter name="niedostepnosc" string="Planowana niedostępność" domain="[('category', '=', 'MAINTENANCE')]"/>
+				<filter name="awaria" string="Awaria" domain="[('category', '=', 'FAILURE')]"/>
+				<filter name="calkowita" string="Awaria całkowita" domain="[('category', '=', 'TOTAL_FAILURE')]"/>
+				<separator/>
+				<filter name="bez_konca" string="Bez ogłoszonego końca" domain="[('end', '=', False)]"/>
+				<separator/>
+				<filter name="produkcja" string="Produkcja" domain="[('environment', '=', 'production')]"/>
+				<filter name="test" string="Test" domain="[('environment', '=', 'test')]"/>
+				<group>
+					<filter name="po_rodzaju" string="Rodzaj" context="{'group_by': 'category'}"/>
+					<filter name="po_srodowisku" string="Środowisko" context="{'group_by': 'environment'}"/>
+				</group>
+			</search>
+		</field>
+	</record>
+
+	<record id="action_ksef_latarnia_zdarzenie" model="ir.actions.act_window">
+		<field name="name">Komunikaty Latarni KSeF</field>
+		<field name="res_model">ksef.latarnia.zdarzenie</field>
+		<field name="view_mode">list,form</field>
+		<field name="help">Planowane niedostępności i awarie KSeF z Latarni KSeF oraz wpisy ręczne. Od zakończenia zdarzenia liczy się termin dosłania faktur offline.</field>
+	</record>
+
+	<menuitem id="menu_ksef_latarnia_zdarzenie"
+			  name="Komunikaty Latarni KSeF"
+			  parent="account.menu_finance_configuration"
+			  sequence="61"
+			  action="action_ksef_latarnia_zdarzenie"
+			  groups="account.group_account_manager"/>
+
+	<!-- ================= Baner stanu KSeF na formularzu providera KSeF ================= -->
+	<record id="view_communication_provider_ksef_form_latarnia" model="ir.ui.view">
+		<field name="name">communication.provider.ksef.form.latarnia</field>
+		<field name="model">communication.provider.ksef</field>
+		<field name="inherit_id" ref="view_communication_provider_ksef_form"/>
+		<field name="arch" type="xml">
+			<xpath expr="//form/sheet/group[1]" position="before">
+				<field name="ksef_stan" invisible="1"/>
+				<div class="alert alert-success" role="alert" invisible="ksef_stan != 'available'">
+					<strong>KSeF dostępny</strong>
+					<div><field name="ksef_stan_opis" readonly="1"/></div>
+				</div>
+				<div class="alert alert-warning" role="alert" invisible="ksef_stan != 'maintenance'">
+					<strong>Planowana niedostępność KSeF – tryb offline</strong>
+					<div><field name="ksef_stan_opis" readonly="1"/></div>
+				</div>
+				<div class="alert alert-danger" role="alert" invisible="ksef_stan != 'failure'">
+					<strong>Awaria KSeF – tryb awaryjny</strong>
+					<div><field name="ksef_stan_opis" readonly="1"/></div>
+				</div>
+				<div class="alert alert-danger" role="alert" invisible="ksef_stan != 'total_failure'">
+					<strong>Awaria całkowita KSeF</strong>
+					<div><field name="ksef_stan_opis" readonly="1"/></div>
+				</div>
+				<div class="alert alert-secondary" role="alert" invisible="ksef_stan != 'unknown'">
+					<strong>Brak aktualnych danych z Latarni KSeF</strong>
+					<div><field name="ksef_stan_opis" readonly="1"/></div>
+				</div>
+			</xpath>
+		</field>
+	</record>
+
+	<!-- ================= Przebieg w communication.log ================= -->
+	<record id="view_communication_log_form_latarnia" model="ir.ui.view">
+		<field name="name">communication.log.form.latarnia</field>
+		<field name="model">communication.log</field>
+		<field name="inherit_id" ref="view_communication_log_form"/>
+		<field name="arch" type="xml">
+			<xpath expr="//notebook" position="inside">
+				<page string="Latarnia KSeF" name="latarnia" invisible="not lat_config_id">
+					<group>
+						<group>
+							<field name="lat_config_id"/>
+							<field name="lat_environment"/>
+							<field name="lat_stage"/>
+							<field name="lat_result"/>
+							<field name="lat_attempts"/>
+							<field name="lat_next_try_at"/>
+							<field name="lat_lock_at"/>
+						</group>
+						<group>
+							<field name="lat_count_messages"/>
+							<field name="lat_count_created"/>
+							<field name="lat_count_updated"/>
+						</group>
+					</group>
+					<field name="lat_last_error" invisible="not lat_last_error"/>
+					<field name="lat_event_ids" readonly="1">
+						<list>
+							<field name="start"/>
+							<field name="end"/>
+							<field name="category"/>
+							<field name="name"/>
+						</list>
+					</field>
+				</page>
+			</xpath>
+		</field>
+	</record>
+
+</odoo>

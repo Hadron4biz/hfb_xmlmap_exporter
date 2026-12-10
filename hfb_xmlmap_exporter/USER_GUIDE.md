@@ -402,10 +402,40 @@ Menu: **Ustawienia → Techniczne → Automatyzacja → Zaplanowane akcje**.
 | Provider KSeF: Communication Queue | 1 minuta | przetwarzanie kolejki operacji KSeF |
 | Provider KSeF: Schedule Import List | 1 godzina | planowanie importu faktur |
 | Provider KSeF – Offline Monitor | 15 minut | dosyłanie faktur wystawionych offline |
+| Latarnia KSeF – inicjowanie przebiegów | 15 minut | zakłada przebieg pobrania komunikatów Latarni KSeF dla aktywnych konfiguracji |
+| Latarnia KSeF – przetwarzanie przebiegów (worker) | 1 minuta | wykonuje przebiegi Latarni (pobranie komunikatów, zapis zdarzeń) |
 | Provider KSeF – Environment Health Check | 1 godzina | kontrola dostępności środowiska |
 | Provider KSeF – Monitor Health Check | 1 godzina | wykrywanie zablokowanych i opóźnionych operacji |
 | Provider KSeF – Communication Report | 1 dzień | raport dzienny do kontaktu alarmowego |
 | Provider LocalDir: Import faktur z katalogu | 15 minut | import faktur XML z katalogów LocalDir z włączonym importem automatycznym |
+
+### Latarnia KSeF – komunikaty o niedostępności i awariach
+
+Latarnia KSeF (Ministerstwo Finansów) publikuje komunikaty o planowanej niedostępności i awariach KSeF.
+Od zakończenia takiego zdarzenia liczy się termin dosłania faktur wystawionych offline.
+
+1. **XET Base → Konfiguracja → Konfiguracja Dostawców → Latarnia KSeF** (administrator): utwórz konfigurację
+   – nazwa, kod, **środowisko** (testowe/produkcyjne, zgodne z providerem KSeF). Przycisk **Sprawdź stan KSeF**
+   pokazuje bieżący stan, **Pobierz komunikaty teraz** wykonuje pobranie od razu.
+2. Włącz zadania **Latarnia KSeF – inicjowanie przebiegów** i **Latarnia KSeF – przetwarzanie przebiegów (worker)**
+   (domyślnie wyłączone). Serwer Odoo musi mieć dostęp do `api-latarnia.ksef.mf.gov.pl`
+   (test: `api-latarnia-test.ksef.mf.gov.pl`).
+3. Każde pobranie to jeden wpis w **Logach komunikacji** (zakładka **Latarnia KSeF**: etap, wynik, liczniki,
+   zdarzenia). Odpowiedź Latarni jest w zakładce danych technicznych.
+4. **Faktury → Konfiguracja → Komunikaty Latarni KSeF** (kierownik księgowości): rejestr zdarzeń –
+   **Planowana niedostępność** (tryb offline, dosłanie do następnego dnia roboczego po zakończeniu),
+   **Awaria** (tryb awaryjny, 7 dni roboczych od zakończenia; puste pole **Koniec** – awaria trwa),
+   **Awaria całkowita** (bez obowiązku przesłania faktur do KSeF). Latarnia udostępnia komunikaty tylko
+   30 dni po zakończeniu – rejestr przechowuje je trwale. Gdy Latarnia nie działa, zdarzenie można dodać ręcznie.
+5. **Baner stanu KSeF** na formularzu konfiguracji Latarni i na formularzu **providera KSeF** (dla jego środowiska)
+   pokazuje stan w chwili otwarcia: **KSeF dostępny** (z zapowiedziami niedostępności na 7 dni), **Planowana
+   niedostępność – tryb offline**, **Awaria – tryb awaryjny**, **Awaria całkowita** – z terminem dosłania faktur –
+   albo **Brak aktualnych danych z Latarni** (brak konfiguracji, zadania wyłączone, dane starsze niż godzina).
+6. Konfiguracja tworzy swojego providera automatycznie. Jedna konfiguracja może mieć tylko jednego providera;
+   w formularzu providera typu „Latarnia KSeF” pole **Konfiguracja** pokazuje konfiguracje Latarni.
+7. Zakładka **Zdarzenia** i baner dotyczą środowiska wybranego w konfiguracji; zmiana środowiska czyści ostatni
+   stan KSeF. **Środowisko testowe Latarni** służy do testowania integracji – jego komunikaty (np. awaria bez
+   zakończenia) nie muszą odpowiadać dostępności KSeF test; baner przypomina o tym na środowisku testowym.
 
 ---
 

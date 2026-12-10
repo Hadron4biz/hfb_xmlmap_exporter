@@ -1,5 +1,72 @@
 # Historia zmian
 
+## [2.38] – 2026-12-10
+
+Wersja modułu: `18.0.2.38`. Migracja: `migrations/18.0.2.38/post-migrate.py` (środowisko przebiegów Latarni).
+
+### Latarnia KSeF – poprawki po testach 2.37 (#27)
+
+- **Dane formularza z bieżącego środowiska:** po zmianie środowiska konfiguracji zakładka „Zdarzenia” pokazywała
+  zdarzenia poprzedniego środowiska, a „Ostatni stan KSeF” – jego stan. Teraz zakładka pokazuje zdarzenia
+  wybranego środowiska (z Latarni i ręczne), a zmiana środowiska czyści ostatni stan.
+- **Stan KSeF tylko z przebiegów tego samego środowiska:** przebieg ma zapisane środowisko (`lat_environment`,
+  widoczne w zakładce „Latarnia KSeF” logu); przebieg innego środowiska nie potwierdza dostępności. Migracja
+  uzupełnia środowisko istniejących przebiegów (z adresu żądania, a bez niego z konfiguracji).
+- **Środowisko testowe:** baner (konfiguracja Latarni, provider KSeF) i pomoc pola „Środowisko KSeF” informują, że
+  środowisko testowe Latarni służy do testowania integracji, a jego komunikaty nie muszą odpowiadać dostępności
+  KSeF test. Stan 2026-12-10: Latarnia testowa zwraca stałe komunikaty ze stycznia 2026 (awaria i awaria całkowita
+  bez zakończenia), produkcja – `AVAILABLE`.
+- Nowe testy w `tests/uzytkowe/test_latarnia_ksef.py`.
+
+## [2.37] – 2026-12-09
+
+Wersja modułu: `18.0.2.37`. Migracja: `migrations/18.0.2.37/post-migrate.py` (przeliczenie `provider_model`).
+
+### Latarnia KSeF – poprawki po testach 2.36 (#27)
+
+- **Formularz providera: pole „Konfiguracja” nieaktywne dla Latarni** – `provider_model` jest teraz liczony
+  z `_provider_model_map()` (także słownik awaryjny przy wywołaniu pluginu). Moduł, który nadpisywał
+  `_compute_provider_model` mapą typów (np. `hfb_xet_products`), dawał Latarni puste `provider_model`; teraz
+  wystarczy rozszerzyć mapę. Migracja przelicza `provider_model` istniejących providerów.
+- **Jedna konfiguracja Latarni = jeden provider** – drugi provider wskazujący tę samą konfigurację jest odrzucany
+  z komunikatem (przebiegi używają providera tworzonego automatycznie z konfiguracją).
+- **Baner stanu KSeF** na formularzu konfiguracji Latarni i na formularzu providera KSeF: KSeF dostępny
+  (z zapowiedziami na 7 dni), planowana niedostępność – tryb offline, awaria – tryb awaryjny, awaria całkowita
+  (z terminem dosłania faktur) albo brak aktualnych danych z Latarni (dane starsze niż godzina).
+- **„Sprawdź stan KSeF”** pokazuje także tytuły aktywnych komunikatów z `/status`.
+- Nowe testy w `tests/uzytkowe/test_latarnia_ksef.py`.
+
+**Po aktualizacji:** jeśli provider typu Latarnia KSeF został utworzony ręcznie (bez konfiguracji), połącz go
+z konfiguracją bez innego providera albo usuń – konfiguracja ma już providera utworzonego automatycznie.
+
+## [2.36] – 2026-12-09
+
+Wersja modułu: `18.0.2.36`. Bez migracji (nowe modele, pola i zadania dodaje aktualizacja modułu).
+
+### Latarnia KSeF – komunikaty o niedostępności i awariach KSeF (#27)
+
+Pierwszy krok planu zgodności trybu offline z wymogami ustawowymi: terminy dosłania faktur offline liczy się
+od zakończenia niedostępności lub awarii KSeF, które Ministerstwo Finansów publikuje w Latarni KSeF
+(publiczne API bez autoryzacji, `GET /messages`, `GET /status`).
+
+- Nowy typ providera **`ksef_latarnia`** i konfiguracja **Latarnia KSeF** (XET Base → Konfiguracja →
+  Konfiguracja Dostawców): środowisko testowe/produkcyjne, limity prób i blokady; każda konfiguracja ma swój
+  rekord `communication.provider`. Przyciski **Sprawdź stan KSeF** i **Pobierz komunikaty teraz**.
+- **Każde pobranie to jeden przebieg w `communication.log`** (etapy: pobranie komunikatów → zapis zdarzeń →
+  zakończenie): odpowiedź Latarni w `payload_response`, liczniki, wynik, ponowienia z opóźnieniem, najwyżej
+  jeden aktywny przebieg na konfigurację, odzyskiwanie przerwanego etapu. Przebiegi Latarni nie trafiają do
+  kolejki KSeF.
+- Rejestr **Komunikaty Latarni KSeF** (Faktury → Konfiguracja): planowana niedostępność, awaria, awaria
+  całkowita – jedno zdarzenie na `eventId` i środowisko (początek i koniec awarii łączone), trwała historia,
+  wpisy ręczne.
+- Zadania **Latarnia KSeF – inicjowanie przebiegów** (15 min) i **– przetwarzanie przebiegów** (1 min),
+  domyślnie wyłączone.
+- Rejestr nie zmienia jeszcze wystawiania ani terminów faktur offline – kolejne etapy #27.
+- Nowe testy: `tests/uzytkowe/test_latarnia_ksef.py`.
+
+**Po aktualizacji:** utwórz konfigurację Latarni dla używanego środowiska KSeF i włącz oba zadania; serwer
+Odoo musi mieć dostęp do `api-latarnia(-test).ksef.mf.gov.pl`.
+
 ## [2.35] – 2026-12-09
 
 Wersja modułu: `18.0.2.35`. Bez migracji (nowe pole dodaje aktualizacja modułu). Testy: 131/131 na 20/19/18.
