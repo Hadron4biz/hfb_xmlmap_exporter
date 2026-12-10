@@ -1,0 +1,295 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Defs_OFF01" targetNamespace="http://hadron.eu.com/bpmn/hfb_transfer_order_febelco" exporter="Camunda Modeler" exporterVersion="5.28.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.22.0">
+  <bpmn:collaboration id="Collab_OFF01" name="Tryb offline KSeF – przebieg">
+    <bpmn:participant id="Part_Klient" name="Klient (nabywca)">
+    </bpmn:participant>
+    <bpmn:participant id="Part_Odoo" name="Odoo – XET Base (hfb_xmlmap_exporter)" processRef="Process_Offline">
+    </bpmn:participant>
+    <bpmn:participant id="Part_Lat" name="Latarnia KSeF">
+    </bpmn:participant>
+    <bpmn:participant id="Part_KSeF" name="KSeF – API 2.0">
+    </bpmn:participant>
+    <bpmn:messageFlow id="Msg_Kl" name="wydruk / e-mail" sourceRef="T_Kl" targetRef="Part_Klient" />
+    <bpmn:messageFlow id="Msg_Lat" name="stan KSeF" sourceRef="S_Spr" targetRef="Part_Lat" />
+    <bpmn:messageFlow id="Msg_KSeF" name="faktura" sourceRef="S_Wys" targetRef="Part_KSeF" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Offline" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Process_Offline">
+      <bpmn:lane id="Lane_F" name="Fakturzystka">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Wer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Off</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_Calk</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>E_Calk</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Kl</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Kor</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_S" name="System – crony KSeF">
+        <bpmn:flowNodeRef>Timer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>S_Spr</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_Dost</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>S_Wys</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_Wyn</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>S_Num</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="Faktura zaksięgowana">
+      <bpmn:outgoing>Flow_Start_T_Wer</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="T_Wer" name="Wymaga Weryfikacji [valid]">
+      <bpmn:incoming>Flow_Start_T_Wer</bpmn:incoming>
+      <bpmn:outgoing>Flow_T_Wer_T_Off</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_Off" name="Wystaw fakturę OFFLINE – kreator [offline_pending]">
+      <bpmn:incoming>Flow_T_Wer_T_Off</bpmn:incoming>
+      <bpmn:outgoing>Flow_T_Off_Gw_Calk</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_Calk" name="Awaria całkowita?" default="Flow_Gw_Calk_T_Kl">
+      <bpmn:incoming>Flow_T_Off_Gw_Calk</bpmn:incoming>
+      <bpmn:outgoing>Flow_Gw_Calk_E_Calk</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Gw_Calk_T_Kl</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="E_Calk" name="Bez obowiązku przesłania, wydruk bez QR">
+      <bpmn:incoming>Flow_Gw_Calk_E_Calk</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="T_Kl" name="Przekaż fakturę klientowi (KOD I OFFLINE, KOD II CERTYFIKAT)">
+      <bpmn:incoming>Flow_Gw_Calk_T_Kl</bpmn:incoming>
+      <bpmn:outgoing>Flow_T_Kl_Timer</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:intermediateCatchEvent id="Timer" name="Monitor offline co 15 min">
+      <bpmn:incoming>Flow_T_Kl_Timer</bpmn:incoming>
+      <bpmn:incoming>Flow_Gw_Dost_Timer</bpmn:incoming>
+      <bpmn:incoming>Flow_Gw_Wyn_Timer</bpmn:incoming>
+      <bpmn:incoming>Flow_T_Kor_Timer</bpmn:incoming>
+      <bpmn:outgoing>Flow_Timer_S_Spr</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_Timer" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="S_Spr" name="Sprawdź KSeF – Latarnia, uwierzytelnienie">
+      <bpmn:incoming>Flow_Timer_S_Spr</bpmn:incoming>
+      <bpmn:outgoing>Flow_S_Spr_Gw_Dost</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_Dost" name="KSeF dostępny?" default="Flow_Gw_Dost_S_Wys">
+      <bpmn:incoming>Flow_S_Spr_Gw_Dost</bpmn:incoming>
+      <bpmn:outgoing>Flow_Gw_Dost_Timer</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Gw_Dost_S_Wys</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="S_Wys" name="Dosłanie – backend Python [queued]">
+      <bpmn:incoming>Flow_Gw_Dost_S_Wys</bpmn:incoming>
+      <bpmn:outgoing>Flow_S_Wys_Gw_Wyn</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_Wyn" name="Wynik?" default="Flow_Gw_Wyn_S_Num">
+      <bpmn:incoming>Flow_S_Wys_Gw_Wyn</bpmn:incoming>
+      <bpmn:outgoing>Flow_Gw_Wyn_S_Num</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Gw_Wyn_Timer</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Gw_Wyn_T_Kor</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="S_Num" name="Numer KSeF, UPO [received]">
+      <bpmn:incoming>Flow_Gw_Wyn_S_Num</bpmn:incoming>
+      <bpmn:outgoing>Flow_S_Num_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End" name="Faktura w KSeF">
+      <bpmn:incoming>Flow_S_Num_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="T_Kor" name="Korekta techniczna KSeF [nowy log offline_pending]">
+      <bpmn:incoming>Flow_Gw_Wyn_T_Kor</bpmn:incoming>
+      <bpmn:outgoing>Flow_T_Kor_Timer</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_Start_T_Wer" sourceRef="Start" targetRef="T_Wer" />
+    <bpmn:sequenceFlow id="Flow_T_Wer_T_Off" sourceRef="T_Wer" targetRef="T_Off" />
+    <bpmn:sequenceFlow id="Flow_T_Off_Gw_Calk" sourceRef="T_Off" targetRef="Gw_Calk" />
+    <bpmn:sequenceFlow id="Flow_Gw_Calk_E_Calk" name="tak" sourceRef="Gw_Calk" targetRef="E_Calk" />
+    <bpmn:sequenceFlow id="Flow_Gw_Calk_T_Kl" name="nie" sourceRef="Gw_Calk" targetRef="T_Kl" />
+    <bpmn:sequenceFlow id="Flow_T_Kl_Timer" sourceRef="T_Kl" targetRef="Timer" />
+    <bpmn:sequenceFlow id="Flow_Timer_S_Spr" sourceRef="Timer" targetRef="S_Spr" />
+    <bpmn:sequenceFlow id="Flow_S_Spr_Gw_Dost" sourceRef="S_Spr" targetRef="Gw_Dost" />
+    <bpmn:sequenceFlow id="Flow_Gw_Dost_Timer" name="nie" sourceRef="Gw_Dost" targetRef="Timer" />
+    <bpmn:sequenceFlow id="Flow_Gw_Dost_S_Wys" name="tak" sourceRef="Gw_Dost" targetRef="S_Wys" />
+    <bpmn:sequenceFlow id="Flow_S_Wys_Gw_Wyn" sourceRef="S_Wys" targetRef="Gw_Wyn" />
+    <bpmn:sequenceFlow id="Flow_Gw_Wyn_S_Num" name="przyjęta" sourceRef="Gw_Wyn" targetRef="S_Num" />
+    <bpmn:sequenceFlow id="Flow_S_Num_End" sourceRef="S_Num" targetRef="End" />
+    <bpmn:sequenceFlow id="Flow_Gw_Wyn_Timer" name="błąd techniczny" sourceRef="Gw_Wyn" targetRef="Timer" />
+    <bpmn:sequenceFlow id="Flow_Gw_Wyn_T_Kor" name="odrzucona" sourceRef="Gw_Wyn" targetRef="T_Kor" />
+    <bpmn:sequenceFlow id="Flow_T_Kor_Timer" sourceRef="T_Kor" targetRef="Timer" />
+    <bpmn:textAnnotation id="Ann_Off"><bpmn:text>XML zamrożony, skrót SHA-256 = KOD I, termin dosłania wg rodzaju trybu (2.50).</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Ann_Wys"><bpmn:text>Kolejka KSeF (cron co 1 min). offlineMode: true, przy korekcie hashOfCorrectedInvoice.</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Ann_Off" sourceRef="T_Off" targetRef="Ann_Off" />
+    <bpmn:association id="Assoc_Ann_Wys" sourceRef="S_Wys" targetRef="Ann_Wys" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Collab_OFF01">
+    <bpmndi:BPMNPlane id="BPMNPlane_Collab_OFF01" bpmnElement="Collab_OFF01">
+      <bpmndi:BPMNShape id="Part_Klient_di" bpmnElement="Part_Klient" isHorizontal="true">
+        <dc:Bounds x="160" y="20" width="1800" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Part_Odoo_di" bpmnElement="Part_Odoo" isHorizontal="true">
+        <dc:Bounds x="160" y="110" width="1800" height="460" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_F_di" bpmnElement="Lane_F" isHorizontal="true">
+        <dc:Bounds x="190" y="110" width="1770" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_S_di" bpmnElement="Lane_S" isHorizontal="true">
+        <dc:Bounds x="190" y="310" width="1770" height="260" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Part_Lat_di" bpmnElement="Part_Lat" isHorizontal="true">
+        <dc:Bounds x="160" y="600" width="1140" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Part_KSeF_di" bpmnElement="Part_KSeF" isHorizontal="true">
+        <dc:Bounds x="160" y="690" width="1800" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start">
+        <dc:Bounds x="222" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Wer_di" bpmnElement="T_Wer">
+        <dc:Bounds x="310" y="165" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Off_di" bpmnElement="T_Off">
+        <dc:Bounds x="470" y="165" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Calk_di" bpmnElement="Gw_Calk" isMarkerVisible="true">
+        <dc:Bounds x="645" y="185" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="600" y="240" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="E_Calk_di" bpmnElement="E_Calk">
+        <dc:Bounds x="742" y="122" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="782" y="122" width="70" height="40" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Kl_di" bpmnElement="T_Kl">
+        <dc:Bounds x="860" y="165" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Timer_di" bpmnElement="Timer">
+        <dc:Bounds x="982" y="422" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="830" y="462" width="85" height="28" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Spr_di" bpmnElement="S_Spr">
+        <dc:Bounds x="1080" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Dost_di" bpmnElement="Gw_Dost" isMarkerVisible="true">
+        <dc:Bounds x="1265" y="415" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1250" y="395" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Wys_di" bpmnElement="S_Wys">
+        <dc:Bounds x="1370" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Wyn_di" bpmnElement="Gw_Wyn" isMarkerVisible="true">
+        <dc:Bounds x="1545" y="415" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1580" y="470" width="40" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Num_di" bpmnElement="S_Num">
+        <dc:Bounds x="1650" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_di" bpmnElement="End">
+        <dc:Bounds x="1832" y="422" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Kor_di" bpmnElement="T_Kor">
+        <dc:Bounds x="1510" y="165" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ann_Off_di" bpmnElement="Ann_Off">
+        <dc:Bounds x="300" y="470" width="300" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ann_Wys_di" bpmnElement="Ann_Wys">
+        <dc:Bounds x="1300" y="325" width="250" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_T_Wer_di" bpmnElement="Flow_Start_T_Wer">
+        <di:waypoint x="258" y="210" />
+        <di:waypoint x="310" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T_Wer_T_Off_di" bpmnElement="Flow_T_Wer_T_Off">
+        <di:waypoint x="430" y="210" />
+        <di:waypoint x="470" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T_Off_Gw_Calk_di" bpmnElement="Flow_T_Off_Gw_Calk">
+        <di:waypoint x="590" y="210" />
+        <di:waypoint x="645" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Gw_Calk_E_Calk_di" bpmnElement="Flow_Gw_Calk_E_Calk">
+        <di:waypoint x="670" y="185" />
+        <di:waypoint x="670" y="140" />
+        <di:waypoint x="742" y="140" />
+        <bpmndi:BPMNLabel><dc:Bounds x="676" y="152" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Gw_Calk_T_Kl_di" bpmnElement="Flow_Gw_Calk_T_Kl">
+        <di:waypoint x="695" y="210" />
+        <di:waypoint x="860" y="210" />
+        <bpmndi:BPMNLabel><dc:Bounds x="702" y="192" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T_Kl_Timer_di" bpmnElement="Flow_T_Kl_Timer">
+        <di:waypoint x="920" y="255" />
+        <di:waypoint x="920" y="440" />
+        <di:waypoint x="982" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Timer_S_Spr_di" bpmnElement="Flow_Timer_S_Spr">
+        <di:waypoint x="1018" y="440" />
+        <di:waypoint x="1080" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S_Spr_Gw_Dost_di" bpmnElement="Flow_S_Spr_Gw_Dost">
+        <di:waypoint x="1200" y="440" />
+        <di:waypoint x="1265" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Gw_Dost_Timer_di" bpmnElement="Flow_Gw_Dost_Timer">
+        <di:waypoint x="1290" y="465" />
+        <di:waypoint x="1290" y="520" />
+        <di:waypoint x="1006" y="520" />
+        <di:waypoint x="1006" y="457" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1296" y="490" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Gw_Dost_S_Wys_di" bpmnElement="Flow_Gw_Dost_S_Wys">
+        <di:waypoint x="1315" y="440" />
+        <di:waypoint x="1370" y="440" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1322" y="420" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S_Wys_Gw_Wyn_di" bpmnElement="Flow_S_Wys_Gw_Wyn">
+        <di:waypoint x="1490" y="440" />
+        <di:waypoint x="1545" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Gw_Wyn_S_Num_di" bpmnElement="Flow_Gw_Wyn_S_Num">
+        <di:waypoint x="1595" y="440" />
+        <di:waypoint x="1650" y="440" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1597" y="445" width="50" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S_Num_End_di" bpmnElement="Flow_S_Num_End">
+        <di:waypoint x="1770" y="440" />
+        <di:waypoint x="1832" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Gw_Wyn_Timer_di" bpmnElement="Flow_Gw_Wyn_Timer">
+        <di:waypoint x="1570" y="465" />
+        <di:waypoint x="1570" y="545" />
+        <di:waypoint x="994" y="545" />
+        <di:waypoint x="994" y="457" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1578" y="500" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Gw_Wyn_T_Kor_di" bpmnElement="Flow_Gw_Wyn_T_Kor">
+        <di:waypoint x="1570" y="415" />
+        <di:waypoint x="1570" y="255" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1578" y="280" width="60" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T_Kor_Timer_di" bpmnElement="Flow_T_Kor_Timer">
+        <di:waypoint x="1510" y="210" />
+        <di:waypoint x="1000" y="210" />
+        <di:waypoint x="1000" y="422" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Msg_Kl_di" bpmnElement="Msg_Kl">
+        <di:waypoint x="920" y="165" />
+        <di:waypoint x="920" y="80" />
+        <bpmndi:BPMNLabel><dc:Bounds x="928" y="114" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Msg_Lat_di" bpmnElement="Msg_Lat">
+        <di:waypoint x="1140" y="485" />
+        <di:waypoint x="1140" y="600" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1148" y="570" width="60" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Msg_KSeF_di" bpmnElement="Msg_KSeF">
+        <di:waypoint x="1430" y="485" />
+        <di:waypoint x="1430" y="690" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1438" y="640" width="50" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Ann_Off_di" bpmnElement="Assoc_Ann_Off">
+        <di:waypoint x="530" y="255" />
+        <di:waypoint x="320" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Ann_Wys_di" bpmnElement="Assoc_Ann_Wys">
+        <di:waypoint x="1430" y="395" />
+        <di:waypoint x="1320" y="375" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

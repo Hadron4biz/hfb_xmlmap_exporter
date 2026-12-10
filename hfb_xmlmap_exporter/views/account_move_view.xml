@@ -166,10 +166,28 @@
 
 				<page id="xml_export_ksef_tab" name="xml_export_ksef_tab" string="KSeF">
 					<group string="Tryb wysyłki">
-						<field name="ksef_issue_mode" />
-						<field name="ksef_offline_mode"/>
-						<field name="ksef_offline_reason"/>
+						<field name="ksef_issue_mode" readonly="1"/>
+						<field name="ksef_offline_mode" readonly="1" invisible="ksef_issue_mode != 'offline'"/>
+						<field name="ksef_latarnia_kategoria" invisible="1"/>
+						<field name="ksef_latarnia_srodowisko" invisible="1"/>
+						<field name="ksef_latarnia_zdarzenie_id" readonly="1" invisible="not ksef_latarnia_kategoria or ksef_issue_mode != 'offline'"/>
+						<field name="ksef_latarnia_start" invisible="not ksef_latarnia_zdarzenie_id or ksef_issue_mode != 'offline'"/>
+						<field name="ksef_latarnia_end" invisible="not ksef_latarnia_zdarzenie_id or ksef_issue_mode != 'offline'"/>
+						<field name="ksef_offline_reason" readonly="1" invisible="ksef_issue_mode != 'offline'"/>
 						<field name="ksef_offline_state" readonly="1"/>
+						<field name="ksef_termin_doslania" readonly="1" invisible="ksef_issue_mode != 'offline' or not ksef_termin_doslania"/>
+						<field name="ksef_termin_doslania_opis" readonly="1" invisible="ksef_issue_mode != 'offline' or not ksef_termin_doslania_opis"/>
+						<field name="ksef_termin_przekroczony" invisible="1"/>
+						<field name="ksef_number" invisible="1"/>
+						<div class="alert alert-danger" role="alert" colspan="2" invisible="not ksef_termin_przekroczony or ksef_number">
+							Termin dosłania do KSeF minął. Faktura czeka w kolejce – zostanie przesłana, gdy KSeF będzie
+							dostępny (albo wyślij ręcznie).
+						</div>
+						<field name="ksef_monitor_offline_wylaczony" invisible="1"/>
+						<div class="alert alert-warning" role="alert" colspan="2" invisible="not ksef_monitor_offline_wylaczony">
+							Monitor offline KSeF jest wyłączony – faktura nie zostanie dosłana automatycznie. Włącz zadanie
+							„Provider KSeF – Offline Monitor” (Ustawienia → Techniczne → Zaplanowane akcje) albo wyślij ręcznie.
+						</div>
 					</group>
 
 					<group>
@@ -298,18 +316,25 @@
 						icon="check_circle" icon_class="oi-filled"
 						invisible="move_type in ['in_invoice', 'in_refund'] or xsd_validation_state in ['none','valid'] " />
 
-				<button name="action_export_xml"
+				<button name="action_zatwierdz_wyslanie"
 						type="object"
 						string="Zatwierdź wysłanie"
 						class="btn-success"
 						invisible="log_count or (move_type in ['in_invoice', 'in_refund'] or xsd_validation_state != 'valid')"/>
 				
-				<button name="action_issue_ksef_offline"
+				<button name="action_open_ksef_offline_wizard"
 						type="object"
 						string="Wystaw fakturę OFFLINE"
 						class="btn-primary"
-						invisible="move_type in ['in_invoice', 'in_refund'] or ksef_issue_mode != 'online' and xsd_validation_state in ['invalid'] "
-						confirm="🚨 Wystawienie faktury w trybie OFFLINE oznacza, że KSeF był niedostępny lub spełnione są przesłanki ustawowe. Decyzja jest nieodwracalna i wiąże się z obowiązkiem późniejszego dosłania faktury do KSeF. Czy chcesz kontynuować?"/>
+						invisible="move_type not in ['out_invoice', 'out_refund'] or state != 'posted' or ksef_issue_mode != 'online' or ksef_number or xsd_validation_state != 'valid'"/>
+
+				<!-- Korekta techniczna faktury offline odrzuconej przez KSeF (#27, 2.54) -->
+				<field name="ksef_korekta_techniczna_mozliwa" invisible="1"/>
+				<button name="action_open_ksef_korekta_techniczna_wizard"
+						type="object"
+						string="Korekta techniczna KSeF"
+						class="btn-warning"
+						invisible="not ksef_korekta_techniczna_mozliwa or xsd_validation_state != 'valid'"/>
 
 				<button name="action_create_ksef_correction"
 					   type="object"

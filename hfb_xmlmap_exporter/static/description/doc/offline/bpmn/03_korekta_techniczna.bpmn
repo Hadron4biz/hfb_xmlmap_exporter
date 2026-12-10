@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Defs_OFF03" targetNamespace="http://hadron.eu.com/bpmn/hfb_transfer_order_febelco" exporter="Camunda Modeler" exporterVersion="5.28.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.22.0">
+  <bpmn:collaboration id="Collab_OFF03" name="Korekta techniczna faktury offline">
+    <bpmn:participant id="Part_Odoo3" name="Odoo – XET Base (hfb_xmlmap_exporter)" processRef="Process_Korekta">
+    </bpmn:participant>
+    <bpmn:participant id="Part_KSeF3" name="KSeF – API 2.0">
+    </bpmn:participant>
+    <bpmn:messageFlow id="Msg_K" name="faktura – korekta techniczna" sourceRef="K_Wys" targetRef="Part_KSeF3" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Korekta" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Process_Korekta">
+      <bpmn:lane id="Lane_F3" name="Fakturzystka">
+        <bpmn:flowNodeRef>K_St</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>K_Fix</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>K_Ver</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>K_Wiz</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_S3" name="System">
+        <bpmn:flowNodeRef>K_Gen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>K_GwX</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>K_Stop</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>K_Log</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>K_Wys</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>K_GwR</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>K_Ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="K_St" name="Zadanie: faktura offline odrzucona przez KSeF">
+      <bpmn:outgoing>Flow_K_St_K_Fix</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:manualTask id="K_Fix" name="Usuń przyczynę (np. szablon XML) bez zmiany treści">
+      <bpmn:incoming>Flow_K_St_K_Fix</bpmn:incoming>
+      <bpmn:incoming>Flow_K_GwR_K_Fix</bpmn:incoming>
+      <bpmn:outgoing>Flow_K_Fix_K_Ver</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:userTask id="K_Ver" name="Wymaga Weryfikacji [valid]">
+      <bpmn:incoming>Flow_K_Fix_K_Ver</bpmn:incoming>
+      <bpmn:outgoing>Flow_K_Ver_K_Wiz</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="K_Wiz" name="Korekta techniczna KSeF – kreator, potwierdzenie">
+      <bpmn:incoming>Flow_K_Ver_K_Wiz</bpmn:incoming>
+      <bpmn:outgoing>Flow_K_Wiz_K_Gen</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="K_Gen" name="Nowy XML z szablonu, walidacja XSD">
+      <bpmn:incoming>Flow_K_Wiz_K_Gen</bpmn:incoming>
+      <bpmn:outgoing>Flow_K_Gen_K_GwX</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="K_GwX" name="XML zgodny i inny niż odrzucony?" default="Flow_K_GwX_K_Log">
+      <bpmn:incoming>Flow_K_Gen_K_GwX</bpmn:incoming>
+      <bpmn:outgoing>Flow_K_GwX_K_Stop</bpmn:outgoing>
+      <bpmn:outgoing>Flow_K_GwX_K_Log</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="K_Stop" name="Komunikat – korekta zatrzymana">
+      <bpmn:incoming>Flow_K_GwX_K_Stop</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="K_Log" name="Nowy log offline_pending, odrzucony superseded">
+      <bpmn:incoming>Flow_K_GwX_K_Log</bpmn:incoming>
+      <bpmn:outgoing>Flow_K_Log_K_Wys</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="K_Wys" name="Dosłanie – monitor i kolejka">
+      <bpmn:incoming>Flow_K_Log_K_Wys</bpmn:incoming>
+      <bpmn:outgoing>Flow_K_Wys_K_GwR</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="K_GwR" name="Wynik w KSeF?" default="Flow_K_GwR_K_Ok">
+      <bpmn:incoming>Flow_K_Wys_K_GwR</bpmn:incoming>
+      <bpmn:outgoing>Flow_K_GwR_K_Ok</bpmn:outgoing>
+      <bpmn:outgoing>Flow_K_GwR_K_Fix</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="K_Ok" name="Numer KSeF">
+      <bpmn:incoming>Flow_K_GwR_K_Ok</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_K_St_K_Fix" sourceRef="K_St" targetRef="K_Fix" />
+    <bpmn:sequenceFlow id="Flow_K_Fix_K_Ver" sourceRef="K_Fix" targetRef="K_Ver" />
+    <bpmn:sequenceFlow id="Flow_K_Ver_K_Wiz" sourceRef="K_Ver" targetRef="K_Wiz" />
+    <bpmn:sequenceFlow id="Flow_K_Wiz_K_Gen" sourceRef="K_Wiz" targetRef="K_Gen" />
+    <bpmn:sequenceFlow id="Flow_K_Gen_K_GwX" sourceRef="K_Gen" targetRef="K_GwX" />
+    <bpmn:sequenceFlow id="Flow_K_GwX_K_Stop" name="nie" sourceRef="K_GwX" targetRef="K_Stop" />
+    <bpmn:sequenceFlow id="Flow_K_GwX_K_Log" name="tak" sourceRef="K_GwX" targetRef="K_Log" />
+    <bpmn:sequenceFlow id="Flow_K_Log_K_Wys" sourceRef="K_Log" targetRef="K_Wys" />
+    <bpmn:sequenceFlow id="Flow_K_Wys_K_GwR" sourceRef="K_Wys" targetRef="K_GwR" />
+    <bpmn:sequenceFlow id="Flow_K_GwR_K_Ok" name="przyjęta" sourceRef="K_GwR" targetRef="K_Ok" />
+    <bpmn:sequenceFlow id="Flow_K_GwR_K_Fix" name="odrzucona" sourceRef="K_GwR" targetRef="K_Fix" />
+    <bpmn:textAnnotation id="Ann_K"><bpmn:text>Nie dotyczy braku uprawnień podmiotów; treść faktury bez zmian (korekta-techniczna.md).</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Ann_K2"><bpmn:text>hash_of_corrected_invoice = skrót faktury pierwotnej, także przy kolejnej korekcie.</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Ann_K" sourceRef="K_Wiz" targetRef="Ann_K" />
+    <bpmn:association id="Assoc_Ann_K2" sourceRef="K_Log" targetRef="Ann_K2" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Collab_OFF03">
+    <bpmndi:BPMNPlane id="BPMNPlane_Collab_OFF03" bpmnElement="Collab_OFF03">
+      <bpmndi:BPMNShape id="Part_Odoo3_di" bpmnElement="Part_Odoo3" isHorizontal="true">
+        <dc:Bounds x="160" y="20" width="1500" height="460" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_F3_di" bpmnElement="Lane_F3" isHorizontal="true">
+        <dc:Bounds x="190" y="20" width="1470" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_S3_di" bpmnElement="Lane_S3" isHorizontal="true">
+        <dc:Bounds x="190" y="220" width="1470" height="260" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Part_KSeF3_di" bpmnElement="Part_KSeF3" isHorizontal="true">
+        <dc:Bounds x="160" y="510" width="1500" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_St_di" bpmnElement="K_St">
+        <dc:Bounds x="212" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="205" y="142" width="100" height="40" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_Fix_di" bpmnElement="K_Fix">
+        <dc:Bounds x="310" y="75" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_Ver_di" bpmnElement="K_Ver">
+        <dc:Bounds x="470" y="75" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_Wiz_di" bpmnElement="K_Wiz">
+        <dc:Bounds x="630" y="75" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_Gen_di" bpmnElement="K_Gen">
+        <dc:Bounds x="630" y="285" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_GwX_di" bpmnElement="K_GwX" isMarkerVisible="true">
+        <dc:Bounds x="825" y="305" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="790" y="275" width="180" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_Stop_di" bpmnElement="K_Stop">
+        <dc:Bounds x="832" y="402" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_Log_di" bpmnElement="K_Log">
+        <dc:Bounds x="950" y="285" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_Wys_di" bpmnElement="K_Wys">
+        <dc:Bounds x="1110" y="285" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_GwR_di" bpmnElement="K_GwR" isMarkerVisible="true">
+        <dc:Bounds x="1305" y="305" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1355" y="300" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="K_Ok_di" bpmnElement="K_Ok">
+        <dc:Bounds x="1452" y="312" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ann_K_di" bpmnElement="Ann_K">
+        <dc:Bounds x="800" y="95" width="300" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ann_K2_di" bpmnElement="Ann_K2">
+        <dc:Bounds x="885" y="395" width="275" height="45" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_K_St_K_Fix_di" bpmnElement="Flow_K_St_K_Fix">
+        <di:waypoint x="248" y="120" />
+        <di:waypoint x="310" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_Fix_K_Ver_di" bpmnElement="Flow_K_Fix_K_Ver">
+        <di:waypoint x="430" y="120" />
+        <di:waypoint x="470" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_Ver_K_Wiz_di" bpmnElement="Flow_K_Ver_K_Wiz">
+        <di:waypoint x="590" y="120" />
+        <di:waypoint x="630" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_Wiz_K_Gen_di" bpmnElement="Flow_K_Wiz_K_Gen">
+        <di:waypoint x="690" y="165" />
+        <di:waypoint x="690" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_Gen_K_GwX_di" bpmnElement="Flow_K_Gen_K_GwX">
+        <di:waypoint x="750" y="330" />
+        <di:waypoint x="825" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_GwX_K_Stop_di" bpmnElement="Flow_K_GwX_K_Stop">
+        <di:waypoint x="850" y="355" />
+        <di:waypoint x="850" y="402" />
+        <bpmndi:BPMNLabel><dc:Bounds x="856" y="368" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_GwX_K_Log_di" bpmnElement="Flow_K_GwX_K_Log">
+        <di:waypoint x="875" y="330" />
+        <di:waypoint x="950" y="330" />
+        <bpmndi:BPMNLabel><dc:Bounds x="882" y="312" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_Log_K_Wys_di" bpmnElement="Flow_K_Log_K_Wys">
+        <di:waypoint x="1070" y="330" />
+        <di:waypoint x="1110" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_Wys_K_GwR_di" bpmnElement="Flow_K_Wys_K_GwR">
+        <di:waypoint x="1230" y="330" />
+        <di:waypoint x="1305" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_GwR_K_Ok_di" bpmnElement="Flow_K_GwR_K_Ok">
+        <di:waypoint x="1355" y="330" />
+        <di:waypoint x="1452" y="330" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1360" y="335" width="50" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_K_GwR_K_Fix_di" bpmnElement="Flow_K_GwR_K_Fix">
+        <di:waypoint x="1330" y="305" />
+        <di:waypoint x="1330" y="50" />
+        <di:waypoint x="370" y="50" />
+        <di:waypoint x="370" y="75" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1338" y="180" width="60" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Msg_K_di" bpmnElement="Msg_K">
+        <di:waypoint x="1170" y="375" />
+        <di:waypoint x="1170" y="510" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1180" y="486" width="170" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Ann_K_di" bpmnElement="Assoc_Ann_K">
+        <di:waypoint x="690" y="75" />
+        <di:waypoint x="820" y="145" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Ann_K2_di" bpmnElement="Assoc_Ann_K2">
+        <di:waypoint x="1010" y="375" />
+        <di:waypoint x="905" y="395" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

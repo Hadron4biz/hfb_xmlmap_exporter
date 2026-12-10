@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+	<!-- Dni ustawowo wolne (KSeF): kalendarz terminu dosłania faktur offline (2.50). Wspólny dla firm - termin jest
+		 ustawowy, wolne dni firmy go nie wydłużają. -->
+	<record id="view_ksef_dzien_wolny_list" model="ir.ui.view">
+		<field name="name">ksef.dzien.wolny.list</field>
+		<field name="model">ksef.dzien.wolny</field>
+		<field name="arch" type="xml">
+			<list editable="bottom" decoration-muted="not active">
+				<header>
+					<button name="action_uzupelnij_lata" type="object" string="Uzupełnij lata" display="always"
+							help="Dopisuje brakujące dni wyliczone dla roku bieżącego i 2 kolejnych; nie przywraca wyłączonych wpisów."/>
+				</header>
+				<field name="data"/>
+				<field name="name"/>
+				<field name="zrodlo"/>
+				<field name="active" widget="boolean_toggle"/>
+			</list>
+		</field>
+	</record>
+
+	<record id="view_ksef_dzien_wolny_search" model="ir.ui.view">
+		<field name="name">ksef.dzien.wolny.search</field>
+		<field name="model">ksef.dzien.wolny</field>
+		<field name="arch" type="xml">
+			<search>
+				<field name="name"/>
+				<field name="data"/>
+				<filter name="wylaczone" string="Wyłączone" domain="[('active', '=', False)]"/>
+				<filter name="reczne" string="Wpisy ręczne" domain="[('zrodlo', '=', 'reczny')]"/>
+				<group>
+					<filter name="rok" string="Rok" context="{'group_by': 'data:year'}"/>
+				</group>
+			</search>
+		</field>
+	</record>
+
+	<record id="action_ksef_dzien_wolny" model="ir.actions.act_window">
+		<field name="name">Dni ustawowo wolne (KSeF)</field>
+		<field name="res_model">ksef.dzien.wolny</field>
+		<field name="view_mode">list</field>
+		<field name="context">{'search_default_rok': 1}</field>
+		<field name="help">Dni wolne (poza sobotami i niedzielami) przy liczeniu terminu dosłania faktur offline do KSeF.
+			Lista wyliczana dla roku bieżącego i 2 kolejnych; wpis ręczny dodaje dzień, wyłączenie wpisu - dzień staje
+			się roboczy. Wolne dni firmy (kalendarz pracy) nie wydłużają terminu ustawowego.</field>
+	</record>
+
+	<menuitem id="menu_ksef_dzien_wolny"
+			  name="Dni ustawowo wolne (KSeF)"
+			  parent="account.menu_finance_configuration"
+			  sequence="62"
+			  action="action_ksef_dzien_wolny"
+			  groups="account.group_account_manager"/>
+
+	<record id="ir_cron_ksef_dni_wolne" model="ir.cron">
+		<field name="name">KSeF – dni ustawowo wolne (uzupełnienie lat)</field>
+		<field name="active">True</field>
+		<field name="user_id" ref="base.user_root"/>
+		<field name="interval_number">1</field>
+		<field name="interval_type">months</field>
+		<field name="model_id" ref="model_ksef_dzien_wolny"/>
+		<field name="state">code</field>
+		<field name="code">model._cron_uzupelnij_lata()</field>
+	</record>
+
+	<!-- przy instalacji i każdej aktualizacji: brakujące lata -->
+	<function model="ksef.dzien.wolny" name="_cron_uzupelnij_lata"/>
+</odoo>

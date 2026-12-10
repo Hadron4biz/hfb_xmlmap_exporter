@@ -52,6 +52,7 @@
 #################################################################################
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
+from markupsafe import Markup, escape
 import hashlib
 import base64
 from io import BytesIO
@@ -104,6 +105,15 @@ def base64url_to_base64(base64url_string):
 		base64_string += '=' * padding
 	
 	return base64_string
+
+
+# Tryb offline (#27) -> rodzaj zdarzenia Latarni KSeF, od którego zależy tryb i termin
+KSEF_TRYB_KATEGORIA = {
+	"offline": "MAINTENANCE",
+	"awaryjny": "FAILURE",
+	"calkowita": "TOTAL_FAILURE",
+}
+KSEF_TRYBY_OFFLINE = ("offline24", "offline", "awaryjny", "calkowita")
 
 
 class AccountMove(models.Model):
@@ -180,11 +190,16 @@ class AccountMove(models.Model):
 	# -------------------------------------------------------------------------------
 	ksef_offline_mode = fields.Selection(
 		[
-			("mf", "Awaria KSeF (MF)"),
-			("taxpayer", "Awaria po stronie podatnika"),
-			("business", "Tryb uzgodniony / organizacyjny"),
+			("offline24", "Offline24 – wystawienie offline (KSeF dostępny)"),
+			("offline", "Niedostępność KSeF – tryb offline"),
+			("awaryjny", "Awaria KSeF – tryb awaryjny"),
+			("calkowita", "Awaria całkowita KSeF"),
 		],
 		string="Rodzaj trybu OFFLINE (KSeF)",
+		help="Offline24 – dosłanie do następnego dnia roboczego po wystawieniu; niedostępność KSeF – do następnego "
+			 "dnia roboczego po jej zakończeniu; awaria – 7 dni roboczych od zakończenia awarii; awaria całkowita – "
+			 "bez obowiązku przesłania do KSeF. Niedostępność i awarie wymagają wskazania zdarzenia z rejestru "
+			 "Latarni KSeF.",
 		copy=False,
 		tracking=True,
 	)
@@ -195,6 +210,54 @@ class AccountMove(models.Model):
 		tracking=True,
 	)
 
+	ksef_latarnia_zdarzenie_id = fields.Many2one(
+		"ksef.latarnia.zdarzenie",
+		string="Zdarzenie KSeF (Latarnia)",
+		copy=False,
+		tracking=True,
+		domain="[('category', '=', ksef_latarnia_kategoria), ('environment', '=', ksef_latarnia_srodowisko)]",
+		help="Niedostępność lub awaria KSeF z rejestru Latarni KSeF (albo wpis ręczny), w czasie której wystawiono "
+			 "fakturę. Od jej zakończenia liczy się termin dosłania. Lista wg Latarni wskazanej w providerze KSeF.",
+	)
+	ksef_latarnia_kategoria = fields.Char(compute="_compute_ksef_latarnia_filtr")
+	ksef_latarnia_srodowisko = fields.Char(compute="_compute_ksef_latarnia_filtr")
+	ksef_latarnia_start = fields.Datetime(related="ksef_latarnia_zdarzenie_id.start", string="Początek zdarzenia")
+	ksef_latarnia_end = fields.Datetime(related="ksef_latarnia_zdarzenie_id.end", string="Koniec zdarzenia")
+
+	def _ksef_konfiguracja_ksef(self):
+		"""Konfiguracja KSeF faktury: providera z logu faktury, a bez niego - pierwszego providera KSeF firmy."""
+		self.ensure_one()
+		provider = self.ksef_log_id.provider_id
+		if provider.provider_type != "ksef":
+			provider = self.env["communication.provider"].sudo().search([
+				("company_id", "=", self.company_id.id), ("provider_type", "=", "ksef"),
+			], order="id", limit=1)
+		if provider and provider.provider_model and provider.provider_config_id:
+			return self.env[provider.provider_model].sudo().browse(provider.provider_config_id).exists()
+		return self.env["communication.provider.ksef"]
+
+	@api.depends("ksef_offline_mode", "company_id", "ksef_log_id")
+	def _compute_ksef_latarnia_filtr(self):
+		for move in self:
+			move.ksef_latarnia_kategoria = KSEF_TRYB_KATEGORIA.get(move.ksef_offline_mode) or False
+			konfiguracja = move._ksef_konfiguracja_ksef() if move.company_id else False
+			move.ksef_latarnia_srodowisko = (konfiguracja and konfiguracja.latarnia_config_id.environment) or "production"
+
+	@api.onchange("ksef_offline_mode")
+	def _onchange_ksef_offline_mode(self):
+		"""Podpowiada trwające zdarzenie Latarni pasujące do trybu (środowisko wg Latarni providera KSeF)."""
+		kategoria = KSEF_TRYB_KATEGORIA.get(self.ksef_offline_mode)
+		if not kategoria:
+			self.ksef_latarnia_zdarzenie_id = False
+			return
+		if self.ksef_latarnia_zdarzenie_id.category == kategoria:
+			return
+		teraz = fields.Datetime.now()
+		self.ksef_latarnia_zdarzenie_id = self.env["ksef.latarnia.zdarzenie"].search([
+			("category", "=", kategoria), ("environment", "=", self.ksef_latarnia_srodowisko),
+			("start", "<=", teraz), "|", ("end", "=", False), ("end", ">", teraz),
+		], order="start desc", limit=1)
+
 	ksef_offline_state = fields.Char(
 		string="Status OFFLINE (KSeF)",
 		compute="_compute_ksef_offline_state",
@@ -202,6 +265,16 @@ class AccountMove(models.Model):
 		tracking=True,
 		copy=False,
 	)
+
+	ksef_monitor_offline_wylaczony = fields.Boolean(compute="_compute_ksef_monitor_offline_wylaczony")
+
+	def _compute_ksef_monitor_offline_wylaczony(self):
+		"""Faktura czeka na dosłanie, a monitor offline jest wyłączony - nie zostanie dosłana automatycznie (2.45)."""
+		aktywny = self.env["communication.provider.ksef.offline"]._monitor_offline_aktywny()
+		for move in self:
+			log = move.ksef_log_id
+			move.ksef_monitor_offline_wylaczony = bool(not aktywny and log.state == "offline_pending"
+				and (log.context_json or {}).get("auto_resend", True))
 
 	def _compute_ksef_offline_state(self):
 		for move in self:
@@ -222,6 +295,10 @@ class AccountMove(models.Model):
 
 			if not logs:
 				move.ksef_offline_state = "Brak danych"
+				continue
+
+			if logs.state == "offline_pending" and not (logs.context_json or {}).get("auto_resend", True):
+				move.ksef_offline_state = "Awaria całkowita – bez obowiązku przesłania do KSeF"
 				continue
 
 			state_map = {
@@ -593,8 +670,79 @@ class AccountMove(models.Model):
 	# ===============================================================================
 	# TRYB OFFLINE
 	# ===============================================================================
+	def action_zatwierdz_wyslanie(self):
+		"""Przycisk „Zatwierdź wysłanie”: przy niedostępności lub awarii KSeF wg Latarni - wybór trybu offline
+		albo wysyłki mimo to (2.45); w innym razie eksport jak dotąd."""
+		self.ensure_one()
+		if self.ksef_stan_latarni in ("maintenance", "failure", "total_failure"):
+			return {
+				"type": "ir.actions.act_window",
+				"name": _("KSeF niedostępny"),
+				"res_model": "ksef.wysylka.wizard",
+				"view_mode": "form",
+				"target": "new",
+				"context": {"default_move_id": self.id},
+			}
+		return self.action_export_xml()
+
+	def action_open_ksef_offline_wizard(self):
+		"""Przycisk „Wystaw fakturę OFFLINE” - kreator z rodzajem trybu, zdarzeniem i uzasadnieniem (2.42)."""
+		self.ensure_one()
+		self._ksef_offline_wymagaj_weryfikacji()
+		return {
+			"type": "ir.actions.act_window",
+			"name": _("Wystaw fakturę OFFLINE"),
+			"res_model": "ksef.offline.wizard",
+			"view_mode": "form",
+			"target": "new",
+			"context": {"default_move_id": self.id},
+		}
+
+	def _ksef_offline_zapis_decyzji(self, offline_log, stan_latarni):
+		"""Wpis w chatterze przy wystawieniu offline - podstawa wystawienia w danym trybie (2.43):
+		rodzaj trybu, uzasadnienie, zdarzenie KSeF z Latarni, stan KSeF wg Latarni w chwili wystawienia, hash XML."""
+		self.ensure_one()
+		Zdarzenie = self.env["ksef.latarnia.zdarzenie"]
+		rodzaje = dict(self._fields["ksef_offline_mode"].selection)
+		stany = dict(self._fields["ksef_stan_latarni"].selection)
+		zdarzenie = self.ksef_latarnia_zdarzenie_id
+		wiersze = [
+			(_("Rodzaj trybu"), rodzaje.get(self.ksef_offline_mode, self.ksef_offline_mode)),
+			(_("Uzasadnienie"), self.ksef_offline_reason),
+		]
+		if zdarzenie:
+			zrodlo = (_("ID zdarzenia w Latarni: %s") % zdarzenie.event_id) if zdarzenie.event_id else _("wpis ręczny")
+			srodowisko = dict(zdarzenie._fields["environment"].selection).get(zdarzenie.environment)
+			wiersze.append((_("Zdarzenie KSeF (Latarnia)"), "%s (%s, %s)" % (
+				Zdarzenie._ksef_opis_zdarzenia(zdarzenie), zrodlo, srodowisko)))
+		stan, opis = stan_latarni
+		if stan:
+			wiersze.append((_("Stan KSeF wg Latarni w chwili wystawienia"),
+				"%s – %s" % (stany.get(stan, stan), opis) if opis else stany.get(stan, stan)))
+		wiersze.append((_("Hash XML (SHA-256)"), offline_log.ksef_invoice_hash))
+		return Markup("<p><strong>%s</strong></p><ul>%s</ul>") % (
+			_("Wystawienie faktury w trybie OFFLINE (KSeF) – zapis decyzji"),
+			Markup("").join(Markup("<li>%s: %s</li>") % (etykieta, escape(wartosc or "-")) for etykieta, wartosc in wiersze),
+		)
+
+	def _ksef_offline_wymagaj_weryfikacji(self):
+		"""Jak „Zatwierdź wysłanie”: wystawienie offline dopiero po poprawnej weryfikacji faktury (2.52)."""
+		if self.xsd_validation_state != "valid":
+			raise UserError(_(
+				"Faktura nie jest zweryfikowana. Najpierw użyj przycisku „Wymaga Weryfikacji” – fakturę w trybie "
+				"OFFLINE można wystawić dopiero po poprawnej weryfikacji."))
+
 	def action_issue_ksef_offline(self):
 		self.ensure_one()
+
+		# Warunki wystawienia (2.41)
+		if self.move_type not in ("out_invoice", "out_refund"):
+			raise UserError(_("Tryb OFFLINE dotyczy wyłącznie faktur sprzedaży."))
+		if self.state != "posted":
+			raise UserError(_("Fakturę w trybie OFFLINE można wystawić dopiero po zaksięgowaniu."))
+		if self.ksef_number:
+			raise UserError(_("Faktura ma już numer KSeF."))
+		self._ksef_offline_wymagaj_weryfikacji()
 
 		# ---------------------------------------------------------
 		# 1. Tryb wystawienia
@@ -615,7 +763,9 @@ class AccountMove(models.Model):
 				("provider_id.provider_type", "=", "ksef"),
 				("state", "in", ("offline_pending", "error" )),
 			],
-			limit=1,
+		).filtered(
+			# Błąd zwykłej wysyłki online nie jest procesem offline - tylko log offline (2.39)
+			lambda log: log.state == "offline_pending" or (log.context_json or {}).get("offline_mode")
 		)
 
 		if existing_offline:
@@ -642,7 +792,7 @@ class AccountMove(models.Model):
 		#		  "Tryb OFFLINE można zastosować wyłącznie po nieudanej próbie ONLINE.")
 		#	)
 
-		if last_online_log.state in ("sent", "confirmed", "completed"):
+		if last_online_log.state in ("sent", "received"):
 			raise UserError(
 				_("Faktura została już skutecznie wysłana do KSeF.")
 			)
@@ -656,6 +806,34 @@ class AccountMove(models.Model):
 		if not self.ksef_offline_reason:
 			raise UserError(_("Podaj uzasadnienie wystawienia w trybie OFFLINE."))
 
+		kategoria = KSEF_TRYB_KATEGORIA.get(self.ksef_offline_mode)
+		if kategoria and not self.ksef_latarnia_zdarzenie_id:
+			raise UserError(_(
+				"Wskaż zdarzenie KSeF (niedostępność lub awarię) z rejestru Latarni KSeF. Gdy go brak, dodaj wpis "
+				"ręczny w Faktury → Konfiguracja → Komunikaty Latarni KSeF."))
+		if kategoria and self.ksef_latarnia_zdarzenie_id.category != kategoria:
+			raise UserError(_("Wskazane zdarzenie KSeF nie pasuje do rodzaju trybu OFFLINE."))
+
+		# Bez wcześniejszej próby online (brak logu z XML): XML powstaje teraz i jest zamrażany w logu offline (2.41)
+		dane_xml = None
+		if not last_online_log.file_data:
+			dane_xml = self._ksef_przygotuj_xml()
+			last_online_log = self.env["communication.log"]
+
+		# Zamrażany XML musi być zgodny z XSD - stan weryfikacji mógł się zdezaktualizować, a KOD I liczony jest
+		# z tego XML; KSeF odrzuciłby fakturę dopiero przy dosłaniu, być może po terminie (2.52)
+		if dane_xml:
+			szablon, xml_zamrazany = dane_xml[0], dane_xml[2]
+		else:
+			szablon, xml_zamrazany = last_online_log.template_id, self._ksef_log_xml_bytes(last_online_log)
+		bledy = self._ksef_bledy_xsd(xml_zamrazany, szablon or None)
+		if bledy:
+			raise UserError(_("XML faktury nie jest zgodny ze schemą XSD – wystawienie w trybie OFFLINE zatrzymane. "
+				"Popraw fakturę i zweryfikuj ją ponownie.\n\n%s") % "\n".join("• %s" % b for b in bledy))
+
+		# Stan KSeF wg Latarni w chwili wystawienia - do zapisu decyzji w chatterze (2.43)
+		stan_latarni = (self.ksef_stan_latarni, self.ksef_stan_latarni_opis)
+
 		# ---------------------------------------------------------
 		# 5. Utrwalenie decyzji na fakturze
 		# ---------------------------------------------------------
@@ -666,21 +844,19 @@ class AccountMove(models.Model):
 		# ---------------------------------------------------------
 		# 6. Delegacja do procesu OFFLINE
 		# ---------------------------------------------------------
-		self.env["communication.provider.ksef.offline"].issue_offline(
+		offline_log = self.env["communication.provider.ksef.offline"].issue_offline(
 			invoice=self,
 			origin_log=last_online_log,
 			offline_mode=self.ksef_offline_mode,
 			reason=self.ksef_offline_reason,
+			zdarzenie=self.ksef_latarnia_zdarzenie_id,
+			dane_xml=dane_xml,
 		)
 
 		# ---------------------------------------------------------
 		# 7. Audyt (opcjonalny, ale polecany)
 		# ---------------------------------------------------------
-		self.message_post(
-			body=_(
-				"Użytkownik potwierdził wystawienie faktury w trybie OFFLINE (KSeF)."
-			)
-		)
+		self.message_post(body=self._ksef_offline_zapis_decyzji(offline_log, stan_latarni))
 
 		# ---------------------------------------------------------
 		# 8. UX – odśwież formularz
@@ -691,5 +867,97 @@ class AccountMove(models.Model):
 		}
 
 
+
+	# --- Korekta techniczna faktury offline (#27, etap 6, 2.54; ksef-docs offline/korekta-techniczna.md) ----------
+	# Faktura offline odrzucona przez KSeF z przyczyn technicznych - ponowna wysyłka poprawionego XML (ta sama treść)
+	# z offlineMode: true i hashOfCorrectedInvoice = skrót pierwotnej faktury offline, w sesji interaktywnej.
+
+	ksef_korekta_techniczna_mozliwa = fields.Boolean(
+		string="Korekta techniczna KSeF możliwa", compute="_compute_ksef_korekta_techniczna_mozliwa")
+
+	@api.depends("ksef_issue_mode", "ksef_number", "ksef_log_id.state", "ksef_log_id.context_json",
+		"ksef_log_id.provider_message")
+	def _compute_ksef_korekta_techniczna_mozliwa(self):
+		for move in self:
+			move.ksef_korekta_techniczna_mozliwa = bool(move._ksef_log_odrzucony_offline())
+
+	def _ksef_log_odrzucony_offline(self):
+		"""Log dosłania faktury offline odrzuconej przez KSeF (błąd merytoryczny, nie wyczerpanie prób) - albo pusty."""
+		self.ensure_one()
+		log = self.ksef_log_id.sudo()
+		if (self.ksef_issue_mode != "offline" or self.ksef_number or not log or log.state != "error"
+				or log.direction != "export"
+				or (log.context_json or {}).get("offline_mode") not in ("offline24", "offline", "awaryjny")
+				or (log.provider_message or "").startswith(("Max retries", "KSeF failed after"))):
+			return self.env["communication.log"]
+		return log
+
+	def _ksef_korekta_techniczna_warunki(self):
+		self.ensure_one()
+		log = self._ksef_log_odrzucony_offline()
+		if not log:
+			raise UserError(_("Korekta techniczna dotyczy wyłącznie faktury wystawionej w trybie OFFLINE, odrzuconej "
+				"przez KSeF i bez numeru KSeF."))
+		if self.xsd_validation_state != "valid":
+			raise UserError(_("Faktura nie jest zweryfikowana. Popraw przyczynę odrzucenia, użyj przycisku „Wymaga "
+				"Weryfikacji”, a po poprawnej weryfikacji wyślij korektę techniczną."))
+		return log
+
+	def action_open_ksef_korekta_techniczna_wizard(self):
+		self.ensure_one()
+		self._ksef_korekta_techniczna_warunki()
+		return {
+			"type": "ir.actions.act_window",
+			"name": _("Korekta techniczna KSeF"),
+			"res_model": "ksef.korekta.techniczna.wizard",
+			"view_mode": "form",
+			"target": "new",
+			"context": {"default_move_id": self.id},
+		}
+
+	def action_ksef_korekta_techniczna(self):
+		"""Nowy XML z szablonu (zgodny z XSD, inny niż odrzucony), nowy log offline ze skrótem pierwotnej faktury;
+		odrzucony log - zastąpiony. Wysyłka: monitor offline i kolejka (2.53)."""
+		self.ensure_one()
+		odrzucony = self._ksef_korekta_techniczna_warunki()
+		kontekst = odrzucony.context_json or {}
+		# skrót faktury pierwotnej (tej, którą otrzymał klient) - także przy kolejnej korekcie po odrzuceniu poprzedniej
+		pierwotny = kontekst.get("hash_of_corrected_invoice") or odrzucony.ksef_invoice_hash
+		if not pierwotny:
+			raise UserError(_("Brak skrótu pierwotnej faktury offline w logu – korekta techniczna niemożliwa."))
+
+		dane_xml = self._ksef_przygotuj_xml()
+		szablon, xml_bytes = dane_xml[0], dane_xml[2]
+		bledy = self._ksef_bledy_xsd(xml_bytes, szablon or None)
+		if bledy:
+			raise UserError(_("XML faktury nie jest zgodny ze schemą XSD – korekta techniczna zatrzymana.\n\n%s")
+				% "\n".join("• %s" % b for b in bledy))
+		nowy = base64.b64encode(hashlib.sha256(xml_bytes).digest()).decode()
+		if nowy in (odrzucony.ksef_invoice_hash, pierwotny):
+			raise UserError(_("XML faktury jest identyczny z odrzuconym – nic nie zostało poprawione. Usuń przyczynę "
+				"odrzucenia (np. w szablonie XML), zweryfikuj fakturę i ponów korektę techniczną."))
+
+		nowy_log = self.env["communication.provider.ksef.offline"].issue_offline(
+			invoice=self,
+			origin_log=self.env["communication.log"],
+			offline_mode=kontekst.get("offline_mode"),
+			reason=self.ksef_offline_reason or kontekst.get("offline_reason"),
+			zdarzenie=self.ksef_latarnia_zdarzenie_id,
+			dane_xml=dane_xml,
+		)
+		nowy_log.sudo().context_json = dict(nowy_log.context_json or {}, origin_log_id=odrzucony.id,
+			korekta_techniczna_log_id=odrzucony.id, hash_of_corrected_invoice=pierwotny)
+		odrzucony.write({"state": "superseded", "status": "warning",
+			"provider_status": "Zastąpiony korektą techniczną (log %s)" % nowy_log.id})
+
+		self.message_post(body=Markup("<p><strong>%s</strong></p><ul>%s</ul>") % (
+			_("Korekta techniczna faktury offline (KSeF)"),
+			Markup("").join(Markup("<li>%s: %s</li>") % (etykieta, escape(wartosc or "-")) for etykieta, wartosc in (
+				(_("Przyczyna odrzucenia"), odrzucony.provider_message),
+				(_("Skrót faktury pierwotnej (hashOfCorrectedInvoice)"), pierwotny),
+				(_("Skrót poprawionego XML (SHA-256)"), nowy),
+				(_("Wysyłka"), _("monitor offline, gdy KSeF dostępny")),
+			))))
+		return {"type": "ir.actions.client", "tag": "reload"}
 
 #EoF

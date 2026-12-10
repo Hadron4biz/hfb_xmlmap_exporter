@@ -1,3 +1,5 @@
+from lxml import etree
+
 from odoo.tests import tagged
 
 from ..common import KsefTestCommon
@@ -28,3 +30,21 @@ class TestWzorceXml(KsefTestCommon):
 		faktura = self.hfb_faktura(zatwierdz=False)
 		faktura.partner_id = self.env.company.partner_id
 		self.assertTrue(faktura._ksef_business_errors())
+
+	def test_p7_nazwa_produktu_gdy_brak_opisu(self):
+		'''Odoo 20 zostawia pusty opis pozycji, gdy produkt nie ma opisu sprzedaży - P_7 = nazwa produktu
+		z kodem (display_name), jak opis pozycji w Odoo 18.'''
+		self.produkt.default_code = "USL-1"
+		faktura = self.hfb_faktura(zatwierdz=False)
+		faktura.invoice_line_ids.name = False
+		faktura.action_post()
+		self.assertFalse(faktura._ksef_business_errors())
+		root = etree.fromstring(self.hfb_xml(faktura))
+		self.assertEqual(root.xpath("//*[local-name()='FaWiersz']/*[local-name()='P_7']/text()"), ["[USL-1] Usługa testowa"])
+
+	def test_pozycja_bez_nazwy_blokowana(self):
+		faktura = self.hfb_faktura(zatwierdz=False)
+		faktura.invoice_line_ids.write({"product_id": False, "name": False})
+		bledy = faktura._ksef_business_errors()
+		self.assertEqual(len(bledy), 1)
+		self.assertIn("P_7", bledy[0])

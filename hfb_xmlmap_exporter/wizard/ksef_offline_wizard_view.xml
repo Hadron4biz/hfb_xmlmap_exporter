@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+	<!-- Kreator „Wystaw fakturę OFFLINE” (#27, 2.42) -->
+	<record id="view_ksef_offline_wizard_form" model="ir.ui.view">
+		<field name="name">ksef.offline.wizard.form</field>
+		<field name="model">ksef.offline.wizard</field>
+		<field name="arch" type="xml">
+			<form string="Wystaw fakturę OFFLINE">
+				<field name="move_id" invisible="1"/>
+				<field name="ksef_stan" invisible="1"/>
+				<field name="latarnia_kategoria" invisible="1"/>
+				<field name="latarnia_srodowisko" invisible="1"/>
+				<field name="data_od" invisible="1"/>
+				<field name="data_do" invisible="1"/>
+				<div class="alert alert-success" role="alert" invisible="ksef_stan != 'available'">
+					<strong>Latarnia KSeF: KSeF dostępny</strong> – właściwy rodzaj to zwykle Offline24.
+					<div><field name="ksef_stan_opis" readonly="1"/></div>
+				</div>
+				<div class="alert alert-warning" role="alert" invisible="ksef_stan != 'maintenance'">
+					<strong>Latarnia KSeF: planowana niedostępność KSeF – tryb offline</strong>
+					<div><field name="ksef_stan_opis" readonly="1"/></div>
+				</div>
+				<div class="alert alert-danger" role="alert" invisible="ksef_stan not in ('failure', 'total_failure')">
+					<strong>Latarnia KSeF: awaria KSeF</strong>
+					<div><field name="ksef_stan_opis" readonly="1"/></div>
+				</div>
+				<div class="alert alert-secondary" role="alert" invisible="ksef_stan != 'unknown'">
+					<strong>Brak aktualnych danych z Latarni KSeF</strong> – sprawdź stan KSeF przed wyborem rodzaju.
+				</div>
+				<field name="certyfikat_ok" invisible="1"/>
+				<div class="alert alert-warning" role="alert" invisible="certyfikat_ok or ksef_offline_mode == 'calkowita'">
+					<strong>Brak ważnego certyfikatu KSeF do trybu offline (SIGN)</strong> – fakturę można wystawić, ale nie da
+					się jej wydrukować z KOD II do czasu wgrania certyfikatu w konfiguracji KSeF (karta „Tryb offline”).
+					<div><field name="certyfikat_opis" readonly="1"/></div>
+				</div>
+				<group>
+					<field name="ksef_offline_mode" required="1"/>
+					<field name="zdarzenie_id" invisible="not latarnia_kategoria" required="latarnia_kategoria"
+						   options="{'no_create': True}"/>
+					<field name="zdarzenie_start" invisible="not zdarzenie_id"/>
+					<field name="zdarzenie_end" invisible="not zdarzenie_id"/>
+					<field name="ksef_offline_reason" required="1"/>
+				</group>
+				<div class="text-muted">
+					Wystawienie w trybie OFFLINE jest nieodwracalne: XML faktury zostaje zamrożony, kod QR (KOD I) liczony
+					z tego pliku, a fakturę trzeba dosłać do KSeF w terminie właściwym dla rodzaju trybu.
+				</div>
+				<footer>
+					<button name="action_confirm" type="object" string="Wystaw fakturę OFFLINE" class="btn-primary"/>
+					<button string="Anuluj" special="cancel" class="btn-secondary"/>
+				</footer>
+			</form>
+		</field>
+	</record>
+
+	<!-- Kreator „Korekta techniczna KSeF” (#27, 2.54) -->
+	<record id="view_ksef_korekta_techniczna_wizard_form" model="ir.ui.view">
+		<field name="name">ksef.korekta.techniczna.wizard.form</field>
+		<field name="model">ksef.korekta.techniczna.wizard</field>
+		<field name="arch" type="xml">
+			<form string="Korekta techniczna KSeF">
+				<field name="move_id" invisible="1"/>
+				<div class="alert alert-danger" role="alert">
+					<strong>Faktura offline odrzucona przez KSeF</strong>
+					<div><field name="przyczyna" readonly="1"/></div>
+				</div>
+				<div>
+					Korekta techniczna to ponowne przesłanie faktury offline odrzuconej przez KSeF z powodu błędu
+					technicznego (np. niezgodność ze schemą, rozmiar pliku, duplikat). XML jest generowany na nowo
+					i wysyłany ze wskazaniem skrótu faktury pierwotnej – kod QR (KOD I) z pierwotnego wydruku prowadzi
+					potem do poprawionej faktury.
+				</div>
+				<ul class="text-muted">
+					<li>Nie wolno zmieniać treści faktury – tylko usunąć przyczynę techniczną.</li>
+					<li>Nie dotyczy odrzucenia z powodu braku uprawnień podmiotów na fakturze.</li>
+					<li>Fakturę można skorygować technicznie tylko do przyjęcia jednej korekty przez KSeF.</li>
+				</ul>
+				<group>
+					<field name="hash_pierwotny" readonly="1"/>
+					<field name="potwierdzenie"/>
+				</group>
+				<footer>
+					<button name="action_confirm" type="object" string="Wyślij korektę techniczną" class="btn-primary"/>
+					<button string="Anuluj" special="cancel" class="btn-secondary"/>
+				</footer>
+			</form>
+		</field>
+	</record>
+</odoo>

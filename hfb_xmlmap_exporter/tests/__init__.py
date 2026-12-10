@@ -8,5 +8,5 @@
 # Odoo wykrywa testy tylko jako moduły test_* bezpośrednio w pakiecie tests,
 # dlatego moduły z podkatalogów grup są tu importowane pod własnymi nazwami.
 from .konfiguracja import test_instalacja, test_szablony, test_provider, test_podatki_ksef
-from .uzytkowe import test_wzorce_xml, test_korekta, test_zaliczki, test_zakupy_import, test_upo_i_podglad, test_import_wiele_firm, test_komunikacja_ksef, test_import_listy_ksef, test_szablon_pola, test_latarnia_ksef
+from .uzytkowe import test_wzorce_xml, test_korekta, test_zaliczki, test_zakupy_import, test_upo_i_podglad, test_import_wiele_firm, test_komunikacja_ksef, test_import_listy_ksef, test_szablon_pola, test_latarnia_ksef, test_tryb_offline, test_kod_ii, test_termin_doslania, test_kolejka_offline, test_korekta_techniczna
 from .logika import test_terminy, test_rodzaj_korekty, test_formatowanie_xsd

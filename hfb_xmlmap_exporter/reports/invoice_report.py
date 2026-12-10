@@ -1645,7 +1645,11 @@ class AccountMove(models.Model):
 		print_datetime = print_dt.strftime('%Y-%m-%d %H:%M:%S')
 
 		# 1. Przygotowanie docelowej nazwy pliku
-		ksef_title = self.ksef_number
+		# 2.48: faktura wystawiona offline (bez numeru KSeF) - PDF z zamrożonego XML jako KSeF-OFFLINE-<numer faktury>;
+		# po nadaniu numeru powstaje osobny KSeF-<numer KSeF>, a wydruk offline zostaje bez zmian (tak został wystawiony)
+		ksef_title = self.ksef_number or ("OFFLINE-%s" % self.name)
+		if not self.ksef_number and self.ksef_issue_mode == "offline" and self.ksef_offline_mode != "calkowita":
+			self._ksef_kod_ii()  # bez ważnego certyfikatu Offline (SIGN) - komunikat zamiast PDF
 		report_file_name = f"KSeF-{ksef_title}.pdf".replace('/', '_')
 
 		# 2. Słownik dedykowany TYLKO dla wewnętrznego renderowania załącznika w pamięci RAM serwera

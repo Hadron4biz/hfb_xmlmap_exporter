@@ -36,3 +36,8 @@ access_communication_provider_ksef_latarnia_u,communication.provider.ksef.latarn
 access_ksef_latarnia_zdarzenie_user,ksef.latarnia.zdarzenie user,ksef.latarnia.zdarzenie,base.group_user,r,
 access_ksef_latarnia_zdarzenie_manager,ksef.latarnia.zdarzenie manager,ksef.latarnia.zdarzenie,account.group_account_manager,crud,
 access_ksef_latarnia_zdarzenie_system,ksef.latarnia.zdarzenie system,ksef.latarnia.zdarzenie,base.group_system,crud,
+access_ksef_dzien_wolny_user,ksef.dzien.wolny user,ksef.dzien.wolny,base.group_user,r,
+access_ksef_dzien_wolny_manager,ksef.dzien.wolny manager,ksef.dzien.wolny,account.group_account_manager,crud,
+access_ksef_offline_wizard_user,ksef.offline.wizard user,ksef.offline.wizard,account.group_account_invoice,cru,
+access_ksef_korekta_techniczna_wizard_user,ksef.korekta.techniczna.wizard user,ksef.korekta.techniczna.wizard,account.group_account_invoice,cru,
+access_ksef_wysylka_wizard_user,ksef.wysylka.wizard user,ksef.wysylka.wizard,account.group_account_invoice,cru,

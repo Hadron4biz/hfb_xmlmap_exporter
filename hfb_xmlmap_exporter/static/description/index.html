@@ -3,7 +3,7 @@
 
 <section class="oe_container">
     <div class="oe_row oe_spaced" style="text-align: center;">
-        <h2 style="margin-bottom: 6px;">XET Base &ndash; integracja KSeF, XML i EDI dla Odoo 20</h2>
+        <h2 style="margin-bottom: 6px;">XET Base &ndash; KSeF 2.0, XML i EDI dla Odoo 20</h2>
         <p style="font-size: 17px; margin-top: 0;">
             Konfigurowalne szablony zamiast jednorazowych integracji: KSeF, XML, EDI.
         </p>
@@ -69,6 +69,42 @@
             <a class="btn btn-primary" style="margin: 4px;" href="/hfb_xmlmap_exporter/static/description/doc/uzytkownik/index.html" target="_blank" rel="noopener">Instrukcja użytkownika</a>
             <a class="btn btn-secondary" style="margin: 4px;" href="/hfb_xmlmap_exporter/static/description/doc/index.html" target="_blank" rel="noopener">Spis dokumentacji</a>
         </p>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h3>KSeF 2.0 w Odoo 20 &ndash; funkcje</h3>
+            <ul>
+                <li><strong>wysyłka faktur FA(3) do KSeF 2.0</strong> i <strong>import faktur z KSeF</strong> (faktury zakupu),</li>
+                <li><strong>UPO KSeF</strong> &ndash; pobieranie urzędowego poświadczenia odbioru i UPO PDF,</li>
+                <li><strong>kody QR KSeF</strong> na wydruku PDF faktury i w e-mailu:
+                    <strong>KOD I</strong> &ndash; weryfikacja faktury na stronie Ministerstwa Finansów (na fakturze offline
+                    napis &bdquo;OFFLINE&rdquo;, po nadaniu numeru &ndash; numer KSeF) oraz
+                    <strong>KOD II &bdquo;CERTYFIKAT&rdquo;</strong> &ndash; potwierdzenie wystawcy podpisem certyfikatu KSeF typu Offline,</li>
+                <li><strong>tryby offline KSeF</strong> zgodne z ustawą o VAT &ndash; kreator &bdquo;Wystaw fakturę OFFLINE&rdquo;
+                    z zapisem decyzji (podstawy prawnej) w historii faktury:</li>
+            </ul>
+            <table style="border-collapse: collapse; margin: 8px 0 14px 24px;">
+                <tr><th style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">Tryb</th><th style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">Kiedy</th><th style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">Termin dosłania do KSeF</th></tr>
+                <tr><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">offline24</td><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">decyzja wystawcy (KSeF dostępny)</td><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">następny dzień roboczy po dacie wystawienia</td></tr>
+                <tr><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">offline</td><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">planowana niedostępność KSeF</td><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">następny dzień roboczy po zakończeniu niedostępności</td></tr>
+                <tr><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">awaryjny</td><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">awaria KSeF</td><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">7 dni roboczych od zakończenia awarii</td></tr>
+                <tr><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">awaria całkowita</td><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">awaria całkowita KSeF</td><td style="border: 1px solid #ccc; padding: 6px 10px; text-align: left;">bez obowiązku przesłania do KSeF, bez kodów QR</td></tr>
+            </table>
+            <ul>
+                <li><strong>Latarnia KSeF</strong> &ndash; komunikaty Ministerstwa Finansów o planowanej niedostępności i awariach KSeF,
+                    rejestr zdarzeń powiązany z trybem offline, stan KSeF widoczny na fakturze przed wysyłką,</li>
+                <li><strong>termin dosłania faktury offline</strong> liczony w dniach roboczych (lista dni ustawowo wolnych),
+                    przesuwany przy awarii ogłoszonej w okresie dosyłania; po terminie &ndash; ostrzeżenie i zadanie,</li>
+                <li><strong>automatyczne dosłanie faktur offline</strong> do KSeF, gdy KSeF jest dostępny,</li>
+                <li><strong>faktury korygujące (KOR)</strong> i oznaczenia <strong>GTU</strong>,</li>
+                <li><strong>oś czasu statusów</strong> faktury KSeF (wysyłka, przyjęcie, UPO),</li>
+                <li><strong>uwierzytelnianie certyfikatem KSeF (XAdES)</strong>,</li>
+                <li><strong>szablony XML z walidacją XSD</strong> i provider <strong>LocalDir</strong>; Odoo.sh i on-premise.</li>
+            </ul>
+        </div>
     </div>
 </section>
 

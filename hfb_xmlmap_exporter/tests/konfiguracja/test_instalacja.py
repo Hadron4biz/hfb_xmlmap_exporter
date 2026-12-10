@@ -18,7 +18,6 @@ class TestInstalacja(TransactionCase):
 		wylaczone = (
 			"cron_process_ksef_queue",
 			"ir_cron_ksef_schedule_import_list",
-			"ir_cron_ksef_offline_monitor",
 			"ir_cron_ksef_environment_check",
 			"ir_cron_ksef_daily_report",
 			"ir_cron_ksef_monitor_failures",
@@ -30,3 +29,5 @@ class TestInstalacja(TransactionCase):
 				cron = self.env.ref(f"hfb_xmlmap_exporter.{xmlid}")
 				self.assertFalse(cron.active)
 		self.assertTrue(self.env.ref("hfb_xmlmap_exporter.ir_cron_localdir_import").active)
+		# 2.45: monitor offline domyślnie włączony - bez niego faktury offline nie są dosyłane
+		self.assertTrue(self.env.ref("hfb_xmlmap_exporter.ir_cron_ksef_offline_monitor").active)

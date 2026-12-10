@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tryb offline – przegląd – hfb_xmlmap_exporter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f6f5; --surface:#ffffff; --ink:#1d2a2f; --muted:#56676d; --line:#d3ddd9;
+  --accent:#1e6b52; --accent-soft:#e3f0ea; --link:#245b8f; --warn:#8a5a12; --warn-soft:#fbf1df;
+  --code:#eef2f1; --diagram:#ffffff; color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11191c; --surface:#172126; --ink:#e2ebe8; --muted:#9db0aa; --line:#2b3a3f;
+    --accent:#62c49c; --accent-soft:#1c3129; --link:#8fbbe8; --warn:#e2b25e; --warn-soft:#2e2717;
+    --code:#1f2b30; --diagram:#f7f9f8; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11191c; --surface:#172126; --ink:#e2ebe8; --muted:#9db0aa; --line:#2b3a3f;
+  --accent:#62c49c; --accent-soft:#1c3129; --link:#8fbbe8; --warn:#e2b25e; --warn-soft:#2e2717;
+  --code:#1f2b30; --diagram:#f7f9f8; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.6 "IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:var(--link)}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+nav.side{position:sticky;top:0;height:100vh;overflow:auto;padding:28px 20px;border-right:1px solid var(--line);background:var(--surface)}
+nav.side .mod{font:600 13px/1.3 "IBM Plex Mono",ui-monospace,monospace;color:var(--accent);word-break:break-all}
+nav.side .sub{font-size:13px;color:var(--muted);margin:4px 0 22px}
+nav.side ol{list-style:none;margin:0;padding:0;counter-reset:p}
+nav.side li{counter-increment:p}
+nav.side li a{display:flex;gap:10px;padding:7px 10px;border-radius:6px;text-decoration:none;color:var(--ink);font-size:14px}
+nav.side li a::before{content:counter(p);color:var(--muted);font:12px/1.9 "IBM Plex Mono",monospace;min-width:14px}
+nav.side li a:hover{background:var(--accent-soft)}
+nav.side li a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+nav.side .toc{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);font-size:13px}
+nav.side .toc a{display:block;padding:3px 0;color:var(--muted);text-decoration:none}
+nav.side .toc a:hover{color:var(--ink)}
+main{padding:40px 48px 80px;max-width:1280px}
+header.page h1{font-size:30px;line-height:1.2;margin:0 0 8px;font-weight:600;letter-spacing:-.01em}
+header.page p.lead{margin:0 0 28px;color:var(--muted);max-width:75ch}
+h2{font-size:21px;margin:44px 0 10px;padding-top:12px;border-top:1px solid var(--line);font-weight:600}
+h3{font-size:16px;margin:28px 0 8px;font-weight:600}
+p,ul,ol{max-width:80ch}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
+code{background:var(--code);padding:1px 5px;border-radius:4px}
+.tablewrap{overflow-x:auto;margin:12px 0 18px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--accent-soft);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+figure.dia{margin:14px 0 26px;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+figure.dia .canvas{background:var(--diagram);overflow:auto;padding:18px;line-height:normal;font-size:16px;color:#1d2a2f}
+figure.dia .canvas svg{display:block;margin:0 auto;height:auto;max-width:100%}
+figure.dia.zoom .canvas svg{max-width:none}
+figure.dia figcaption{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+figure.dia button{font:inherit;font-size:12.5px;padding:4px 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}
+figure.dia button:focus-visible,nav a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details.src{margin:0;border-top:1px solid var(--line)}
+details.src summary{cursor:pointer;padding:8px 14px;font-size:12.5px;color:var(--muted)}
+details.src pre{margin:0;padding:12px 14px;background:var(--code);overflow:auto;font-size:12px;line-height:1.45}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 6px 6px 0;margin:14px 0;max-width:80ch}
+.note.warn{border-color:var(--warn);background:var(--warn-soft)}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px;font-size:14px;max-width:80ch}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+footer{margin-top:60px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  nav.side{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}
+  main{padding:28px 18px 60px}
+}
+@media print{nav.side{display:none}.layout{display:block}figure.dia{break-inside:avoid}}
+</style></head>
+<body><div class="layout">
+<nav class="side" aria-label="Dokumentacja">
+<div class="mod">hfb_xmlmap_exporter</div><div class="sub">XET Base – tryb offline KSeF – dokumentacja UML i BPMN</div>
+<ol><li><a href="index.html" aria-current="page">Tryb offline – przegląd</a></li><li><a href="stany.html">Stany</a></li><li><a href="sekwencje.html">Sekwencje</a></li><li><a href="procesy_bpmn.html">Procesy BPMN</a></li></ol><div class="toc"><a href="#zakres">Zakres</a><a href="#tryby">Rodzaje trybu</a><a href="#crony">Zadania automatyczne</a><a href="#przyciski">Przyciski</a></div>
+</nav>
+<main>
+<header class="page"><h1>Tryb offline – przegląd</h1><p class="lead">Tryb offline KSeF w XET Base: rodzaje trybu, terminy, zadania automatyczne i przyciski.</p></header>
+<h2 id="zakres">Zakres</h2><p>Tryb offline KSeF w module: wystawienie faktury bez numeru KSeF, przekazanie jej klientowi z kodami QR, termin dosłania, dosłanie przez monitor offline i kolejkę KSeF, odrzucenie i korekta techniczna. Dotyczy wersji 2.54 i nowszych modułu dla Odoo 18, 19 i 20.</p><h2 id="tryby">Rodzaje trybu</h2><div class="tablewrap"><table><thead><tr><th>Wartość</th><th>Etykieta</th><th>Termin dosłania</th><th>Wydruk</th><th>Dosłanie</th></tr></thead><tbody><tr><td><code>offline24</code></td><td>Offline24 – wystawienie offline (KSeF dostępny)</td><td>następny dzień roboczy po dacie wystawienia</td><td>KOD I „OFFLINE”, KOD II „CERTYFIKAT”</td><td>monitor offline</td></tr><tr><td><code>offline</code></td><td>Niedostępność KSeF – tryb offline</td><td>następny dzień roboczy po zakończeniu niedostępności (zdarzenie Latarni)</td><td>jak wyżej</td><td>monitor offline</td></tr><tr><td><code>awaryjny</code></td><td>Awaria KSeF – tryb awaryjny</td><td>7 dni roboczych od zakończenia awarii (zdarzenie Latarni)</td><td>jak wyżej</td><td>monitor offline</td></tr><tr><td><code>calkowita</code></td><td>Awaria całkowita KSeF</td><td>brak obowiązku przesłania</td><td>bez kodów QR</td><td>brak (auto_resend = False)</td></tr></tbody></table></div><p>Wartości: <code>account.move.ksef_offline_mode</code> (<code>models/account_move_ksef_qr.py</code>). Terminy: <code>_ksef_wylicz_termin_doslania</code> (<code>models/ksef_termin_doslania.py</code>); awaria ogłoszona w okresie dosyłania przesuwa termin na 7 dni roboczych od jej zakończenia, awaria całkowita w tym okresie znosi obowiązek przesłania (<code>tryby-offline.md</code>). Diagram: <a href="stany.html#termin">Stany → termin dosłania</a>.</p><h2 id="crony">Zadania automatyczne</h2><div class="tablewrap"><table><thead><tr><th>Zadanie (ir.cron)</th><th>Metoda</th><th>Interwał</th><th>Po instalacji</th><th>Rola w trybie offline</th></tr></thead><tbody><tr><td>🔌 Provider KSeF – Offline Monitor</td><td><code>cron_ksef_offline_monitor</code></td><td>15 min</td><td>aktywne (od 2.45, także migracją)</td><td>termin dosłania, zwolnienie logu do kolejki</td></tr><tr><td>🚩 Provider KSeF: Communication Queue</td><td><code>_cron_process_ksef_queue</code></td><td>1 min</td><td>wyłączone</td><td>wysyłka do KSeF (także zwykła) – <strong>musi być aktywne</strong>, inaczej faktury offline zwolnione przez monitor nie zostaną wysłane</td></tr><tr><td>🔦 Latarnia KSeF – inicjowanie przebiegów</td><td><code>_cron_lat_init</code></td><td>15 min</td><td>wyłączone</td><td>pobieranie komunikatów Latarni – bez nich o dostępności KSeF decyduje samo uwierzytelnienie, a terminy trybów offline i awaryjnego wymagają zdarzeń wpisanych ręcznie</td></tr><tr><td>🔦 Latarnia KSeF – przetwarzanie przebiegów</td><td><code>_cron_lat_process</code></td><td>1 min</td><td>wyłączone</td><td>jak wyżej</td></tr><tr><td>KSeF – dni ustawowo wolne (uzupełnienie lat)</td><td><code>_cron_uzupelnij_lata</code></td><td>1 miesiąc</td><td>aktywne</td><td>tabela dni wolnych na rok bieżący i 2 kolejne</td></tr></tbody></table></div><p>Źródło: <code>views/cron.xml</code>, <code>views/ksef_dzien_wolny_views.xml</code> (rekordy <code>noupdate</code>).</p><h2 id="przyciski">Przyciski na fakturze</h2><div class="tablewrap"><table><thead><tr><th>Przycisk</th><th>Metoda</th><th>Widoczny, gdy</th></tr></thead><tbody><tr><td>Wystaw fakturę OFFLINE</td><td><code>action_open_ksef_offline_wizard</code> → kreator <code>ksef.offline.wizard</code></td><td>faktura sprzedaży, zaksięgowana, tryb online, bez numeru KSeF, <code>xsd_validation_state = valid</code></td></tr><tr><td>Korekta techniczna KSeF</td><td><code>action_open_ksef_korekta_techniczna_wizard</code> → kreator <code>ksef.korekta.techniczna.wizard</code></td><td><code>ksef_korekta_techniczna_mozliwa</code> (faktura offline odrzucona przez KSeF, bez numeru) i weryfikacja poprawna</td></tr><tr><td>Faktura KSeF (PDF)</td><td>raport faktury KSeF</td><td>numer KSeF albo faktura offline ze skrótem XML, poza awarią całkowitą</td></tr><tr><td>Wyślij Teraz 🚀</td><td><code>action_send_manual</code></td><td>stan procesu inny niż error, completed, imported, offline, none</td></tr></tbody></table></div><p>Źródło: <code>views/account_move_view.xml</code>, <code>reports/ksef_invoice_report.xml</code>.</p>
+<footer>Stan na 10.12.2026 (wersja 2.54). Dokumentacja KSeF: tryby-offline.md, offline/korekta-techniczna.md, kody-qr.md, open-api.json.</footer>
+</main></div>
+<script>
+document.querySelectorAll('figure.dia button.zoom').forEach(b=>{
+  b.addEventListener('click',()=>{const f=b.closest('figure');const z=f.classList.toggle('zoom');
+    b.textContent=z?'Dopasuj do szerokości':'Rozmiar rzeczywisty';b.setAttribute('aria-pressed',z)});
+});
+</script>
+</body></html>

@@ -34,4 +34,6 @@ from . import wizard_template_name
 from . import wizard_xsd_upload
 from . import wizard_template_import_json
 from . import ksef_certificate_import_wizard
+from . import ksef_offline_wizard
+from . import ksef_wysylka_wizard
 #EoF

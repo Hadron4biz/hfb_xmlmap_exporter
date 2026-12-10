@@ -17188,7 +17188,7 @@
                   "value_source": "expression",
                   "value_constant": false,
                   "value_literal": false,
-                  "value_expr": "record.name or record.product_id.name",
+                  "value_expr": "record.name or record.product_id.display_name",
                   "value_fixed": false,
                   "src_model": null,
                   "src_field": null,

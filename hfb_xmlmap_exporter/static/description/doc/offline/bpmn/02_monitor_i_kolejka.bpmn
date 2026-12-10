@@ -1,0 +1,338 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Defs_OFF02" targetNamespace="http://hadron.eu.com/bpmn/hfb_transfer_order_febelco" exporter="Camunda Modeler" exporterVersion="5.28.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.22.0">
+  <bpmn:collaboration id="Collab_OFF02" name="Monitor offline i kolejka KSeF">
+    <bpmn:participant id="Part_Mon" name="Monitor offline – ir.cron co 15 min" processRef="Process_Monitor">
+    </bpmn:participant>
+    <bpmn:participant id="Part_Kol" name="Kolejka KSeF – ir.cron co 1 min (domyślnie wyłączony)" processRef="Process_Kolejka">
+    </bpmn:participant>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Monitor" isExecutable="false">
+    <bpmn:startEvent id="St_M" name="co 15 min">
+      <bpmn:outgoing>Flow_St_M_Sub_M</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_St_M" />
+    </bpmn:startEvent>
+    <bpmn:subProcess id="Sub_M" name="Dla każdego logu offline_pending">
+      <bpmn:incoming>Flow_St_M_Sub_M</bpmn:incoming>
+      <bpmn:outgoing>Flow_Sub_M_End_M</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" />
+      <bpmn:startEvent id="M0" name="">
+        <bpmn:outgoing>Flow_M0_M_Ter</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="M_Ter" name="Przelicz termin dosłania – wpis, zadanie">
+        <bpmn:incoming>Flow_M0_M_Ter</bpmn:incoming>
+        <bpmn:outgoing>Flow_M_Ter_M_GwA</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:exclusiveGateway id="M_GwA" name="auto_resend?" default="Flow_M_GwA_M_Av">
+        <bpmn:incoming>Flow_M_Ter_M_GwA</bpmn:incoming>
+        <bpmn:outgoing>Flow_M_GwA_M_EA</bpmn:outgoing>
+        <bpmn:outgoing>Flow_M_GwA_M_Av</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:endEvent id="M_EA" name="awaria całkowita – pomija">
+        <bpmn:incoming>Flow_M_GwA_M_EA</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:serviceTask id="M_Av" name="_is_ksef_available – Latarnia, uwierzytelnienie">
+        <bpmn:incoming>Flow_M_GwA_M_Av</bpmn:incoming>
+        <bpmn:outgoing>Flow_M_Av_M_GwD</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:exclusiveGateway id="M_GwD" name="KSeF dostępny?" default="Flow_M_GwD_M_Q">
+        <bpmn:incoming>Flow_M_Av_M_GwD</bpmn:incoming>
+        <bpmn:outgoing>Flow_M_GwD_M_Q</bpmn:outgoing>
+        <bpmn:outgoing>Flow_M_GwD_M_EW</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:serviceTask id="M_Q" name="Do kolejki – queue_for_sending [queued]">
+        <bpmn:incoming>Flow_M_GwD_M_Q</bpmn:incoming>
+        <bpmn:outgoing>Flow_M_Q_M_E</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="M_EW" name="czeka do następnego przebiegu">
+        <bpmn:incoming>Flow_M_GwD_M_EW</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:endEvent id="M_E" name="">
+        <bpmn:incoming>Flow_M_Q_M_E</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_M0_M_Ter" sourceRef="M0" targetRef="M_Ter" />
+      <bpmn:sequenceFlow id="Flow_M_Ter_M_GwA" sourceRef="M_Ter" targetRef="M_GwA" />
+      <bpmn:sequenceFlow id="Flow_M_GwA_M_EA" name="nie" sourceRef="M_GwA" targetRef="M_EA" />
+      <bpmn:sequenceFlow id="Flow_M_GwA_M_Av" name="tak" sourceRef="M_GwA" targetRef="M_Av" />
+      <bpmn:sequenceFlow id="Flow_M_Av_M_GwD" sourceRef="M_Av" targetRef="M_GwD" />
+      <bpmn:sequenceFlow id="Flow_M_GwD_M_Q" name="tak" sourceRef="M_GwD" targetRef="M_Q" />
+      <bpmn:sequenceFlow id="Flow_M_GwD_M_EW" name="nie" sourceRef="M_GwD" targetRef="M_EW" />
+      <bpmn:sequenceFlow id="Flow_M_Q_M_E" sourceRef="M_Q" targetRef="M_E" />
+    </bpmn:subProcess>
+    <bpmn:endEvent id="End_M" name="Koniec">
+      <bpmn:incoming>Flow_Sub_M_End_M</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_St_M_Sub_M" sourceRef="St_M" targetRef="Sub_M" />
+    <bpmn:sequenceFlow id="Flow_Sub_M_End_M" sourceRef="Sub_M" targetRef="End_M" />
+  </bpmn:process>
+  <bpmn:process id="Process_Kolejka" isExecutable="false">
+    <bpmn:startEvent id="St_Q" name="co 1 min">
+      <bpmn:outgoing>Flow_St_Q_Sub_Q</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_St_Q" />
+    </bpmn:startEvent>
+    <bpmn:subProcess id="Sub_Q" name="Dla każdego gotowego logu">
+      <bpmn:incoming>Flow_St_Q_Sub_Q</bpmn:incoming>
+      <bpmn:outgoing>Flow_Sub_Q_End_Q</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" />
+      <bpmn:startEvent id="Q0" name="">
+        <bpmn:outgoing>Flow_Q0_Q_GwO</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:exclusiveGateway id="Q_GwO" name="Log offline, backend Java?" default="Flow_Q_GwO_Q_Cfg">
+        <bpmn:incoming>Flow_Q0_Q_GwO</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q_GwO_Q_Py</bpmn:outgoing>
+        <bpmn:outgoing>Flow_Q_GwO_Q_Cfg</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:serviceTask id="Q_Py" name="Krok backendu Python (_process_python_flow)">
+        <bpmn:incoming>Flow_Q_GwO_Q_Py</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q_Py_Q_GwJ</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:serviceTask id="Q_Cfg" name="Krok backendu wg konfiguracji">
+        <bpmn:incoming>Flow_Q_GwO_Q_Cfg</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q_Cfg_Q_GwJ</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:exclusiveGateway id="Q_GwJ" name="">
+        <bpmn:incoming>Flow_Q_Py_Q_GwJ</bpmn:incoming>
+        <bpmn:incoming>Flow_Q_Cfg_Q_GwJ</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q_GwJ_Q_GwW</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:exclusiveGateway id="Q_GwW" name="Wynik kroku?" default="Flow_Q_GwW_Q_EOk">
+        <bpmn:incoming>Flow_Q_GwJ_Q_GwW</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q_GwW_Q_Wst</bpmn:outgoing>
+        <bpmn:outgoing>Flow_Q_GwW_Q_EOk</bpmn:outgoing>
+        <bpmn:outgoing>Flow_Q_GwW_Q_Odr</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:serviceTask id="Q_Wst" name="_ksef_offline_wstrzymaj [offline_pending]">
+        <bpmn:incoming>Flow_Q_GwW_Q_Wst</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q_Wst_Q_EWst</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="Q_EOk" name="kolejny krok albo numer KSeF">
+        <bpmn:incoming>Flow_Q_GwW_Q_EOk</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:serviceTask id="Q_Odr" name="mark_error [error], wpis i zadanie">
+        <bpmn:incoming>Flow_Q_GwW_Q_Odr</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q_Odr_Q_EOdr</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="Q_EWst" name="">
+        <bpmn:incoming>Flow_Q_Wst_Q_EWst</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:endEvent id="Q_EOdr" name="">
+        <bpmn:incoming>Flow_Q_Odr_Q_EOdr</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_Q0_Q_GwO" sourceRef="Q0" targetRef="Q_GwO" />
+      <bpmn:sequenceFlow id="Flow_Q_GwO_Q_Py" name="tak" sourceRef="Q_GwO" targetRef="Q_Py" />
+      <bpmn:sequenceFlow id="Flow_Q_GwO_Q_Cfg" name="nie" sourceRef="Q_GwO" targetRef="Q_Cfg" />
+      <bpmn:sequenceFlow id="Flow_Q_Py_Q_GwJ" sourceRef="Q_Py" targetRef="Q_GwJ" />
+      <bpmn:sequenceFlow id="Flow_Q_Cfg_Q_GwJ" sourceRef="Q_Cfg" targetRef="Q_GwJ" />
+      <bpmn:sequenceFlow id="Flow_Q_GwJ_Q_GwW" sourceRef="Q_GwJ" targetRef="Q_GwW" />
+      <bpmn:sequenceFlow id="Flow_Q_GwW_Q_Wst" name="błąd techniczny przed przyjęciem, log offline" sourceRef="Q_GwW" targetRef="Q_Wst" />
+      <bpmn:sequenceFlow id="Flow_Q_GwW_Q_EOk" name="sukces" sourceRef="Q_GwW" targetRef="Q_EOk" />
+      <bpmn:sequenceFlow id="Flow_Q_GwW_Q_Odr" name="odrzucenie przez KSeF" sourceRef="Q_GwW" targetRef="Q_Odr" />
+      <bpmn:sequenceFlow id="Flow_Q_Wst_Q_EWst" sourceRef="Q_Wst" targetRef="Q_EWst" />
+      <bpmn:sequenceFlow id="Flow_Q_Odr_Q_EOdr" sourceRef="Q_Odr" targetRef="Q_EOdr" />
+    </bpmn:subProcess>
+    <bpmn:endEvent id="End_Q" name="Koniec">
+      <bpmn:incoming>Flow_Sub_Q_End_Q</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_St_Q_Sub_Q" sourceRef="St_Q" targetRef="Sub_Q" />
+    <bpmn:sequenceFlow id="Flow_Sub_Q_End_Q" sourceRef="Sub_Q" targetRef="End_Q" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Collab_OFF02">
+    <bpmndi:BPMNPlane id="BPMNPlane_Collab_OFF02" bpmnElement="Collab_OFF02">
+      <bpmndi:BPMNShape id="Part_Mon_di" bpmnElement="Part_Mon" isHorizontal="true">
+        <dc:Bounds x="160" y="20" width="1500" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Part_Kol_di" bpmnElement="Part_Kol" isHorizontal="true">
+        <dc:Bounds x="160" y="350" width="1500" height="330" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_M_di" bpmnElement="Sub_M" isExpanded="true">
+        <dc:Bounds x="300" y="40" width="1160" height="260" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Q_di" bpmnElement="Sub_Q" isExpanded="true">
+        <dc:Bounds x="300" y="380" width="1160" height="270" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="St_M_di" bpmnElement="St_M">
+        <dc:Bounds x="212" y="152" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="M0_di" bpmnElement="M0">
+        <dc:Bounds x="322" y="152" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="M_Ter_di" bpmnElement="M_Ter">
+        <dc:Bounds x="400" y="125" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="M_GwA_di" bpmnElement="M_GwA" isMarkerVisible="true">
+        <dc:Bounds x="575" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="560" y="125" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="M_EA_di" bpmnElement="M_EA">
+        <dc:Bounds x="582" y="217" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="M_Av_di" bpmnElement="M_Av">
+        <dc:Bounds x="680" y="125" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="M_GwD_di" bpmnElement="M_GwD" isMarkerVisible="true">
+        <dc:Bounds x="875" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="860" y="125" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="M_Q_di" bpmnElement="M_Q">
+        <dc:Bounds x="1000" y="125" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="M_EW_di" bpmnElement="M_EW">
+        <dc:Bounds x="1042" y="217" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="M_E_di" bpmnElement="M_E">
+        <dc:Bounds x="1202" y="152" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_M_di" bpmnElement="End_M">
+        <dc:Bounds x="1532" y="152" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="St_Q_di" bpmnElement="St_Q">
+        <dc:Bounds x="212" y="497" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q0_di" bpmnElement="Q0">
+        <dc:Bounds x="322" y="497" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_GwO_di" bpmnElement="Q_GwO" isMarkerVisible="true">
+        <dc:Bounds x="415" y="490" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="325" y="445" width="100" height="28" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_Py_di" bpmnElement="Q_Py">
+        <dc:Bounds x="520" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_Cfg_di" bpmnElement="Q_Cfg">
+        <dc:Bounds x="520" y="545" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_GwJ_di" bpmnElement="Q_GwJ" isMarkerVisible="true">
+        <dc:Bounds x="695" y="490" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_GwW_di" bpmnElement="Q_GwW" isMarkerVisible="true">
+        <dc:Bounds x="815" y="490" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="800" y="465" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_Wst_di" bpmnElement="Q_Wst">
+        <dc:Bounds x="1020" y="385" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_EOk_di" bpmnElement="Q_EOk">
+        <dc:Bounds x="1282" y="497" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_Odr_di" bpmnElement="Q_Odr">
+        <dc:Bounds x="1020" y="555" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_EWst_di" bpmnElement="Q_EWst">
+        <dc:Bounds x="1212" y="412" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Q_EOdr_di" bpmnElement="Q_EOdr">
+        <dc:Bounds x="1212" y="582" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Q_di" bpmnElement="End_Q">
+        <dc:Bounds x="1532" y="497" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_St_M_Sub_M_di" bpmnElement="Flow_St_M_Sub_M">
+        <di:waypoint x="248" y="170" />
+        <di:waypoint x="300" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Sub_M_End_M_di" bpmnElement="Flow_Sub_M_End_M">
+        <di:waypoint x="1460" y="170" />
+        <di:waypoint x="1532" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_M0_M_Ter_di" bpmnElement="Flow_M0_M_Ter">
+        <di:waypoint x="358" y="170" />
+        <di:waypoint x="400" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_M_Ter_M_GwA_di" bpmnElement="Flow_M_Ter_M_GwA">
+        <di:waypoint x="520" y="170" />
+        <di:waypoint x="575" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_M_GwA_M_EA_di" bpmnElement="Flow_M_GwA_M_EA">
+        <di:waypoint x="600" y="195" />
+        <di:waypoint x="600" y="217" />
+        <bpmndi:BPMNLabel><dc:Bounds x="606" y="205" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_M_GwA_M_Av_di" bpmnElement="Flow_M_GwA_M_Av">
+        <di:waypoint x="625" y="170" />
+        <di:waypoint x="680" y="170" />
+        <bpmndi:BPMNLabel><dc:Bounds x="632" y="150" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_M_Av_M_GwD_di" bpmnElement="Flow_M_Av_M_GwD">
+        <di:waypoint x="800" y="170" />
+        <di:waypoint x="875" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_M_GwD_M_Q_di" bpmnElement="Flow_M_GwD_M_Q">
+        <di:waypoint x="925" y="170" />
+        <di:waypoint x="1000" y="170" />
+        <bpmndi:BPMNLabel><dc:Bounds x="932" y="150" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_M_GwD_M_EW_di" bpmnElement="Flow_M_GwD_M_EW">
+        <di:waypoint x="900" y="195" />
+        <di:waypoint x="900" y="235" />
+        <di:waypoint x="1042" y="235" />
+        <bpmndi:BPMNLabel><dc:Bounds x="906" y="225" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_M_Q_M_E_di" bpmnElement="Flow_M_Q_M_E">
+        <di:waypoint x="1120" y="170" />
+        <di:waypoint x="1202" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_St_Q_Sub_Q_di" bpmnElement="Flow_St_Q_Sub_Q">
+        <di:waypoint x="248" y="515" />
+        <di:waypoint x="300" y="515" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Sub_Q_End_Q_di" bpmnElement="Flow_Sub_Q_End_Q">
+        <di:waypoint x="1460" y="515" />
+        <di:waypoint x="1532" y="515" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q0_Q_GwO_di" bpmnElement="Flow_Q0_Q_GwO">
+        <di:waypoint x="358" y="515" />
+        <di:waypoint x="415" y="515" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_GwO_Q_Py_di" bpmnElement="Flow_Q_GwO_Q_Py">
+        <di:waypoint x="440" y="490" />
+        <di:waypoint x="440" y="440" />
+        <di:waypoint x="520" y="440" />
+        <bpmndi:BPMNLabel><dc:Bounds x="446" y="455" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_GwO_Q_Cfg_di" bpmnElement="Flow_Q_GwO_Q_Cfg">
+        <di:waypoint x="440" y="540" />
+        <di:waypoint x="440" y="590" />
+        <di:waypoint x="520" y="590" />
+        <bpmndi:BPMNLabel><dc:Bounds x="446" y="560" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_Py_Q_GwJ_di" bpmnElement="Flow_Q_Py_Q_GwJ">
+        <di:waypoint x="640" y="440" />
+        <di:waypoint x="720" y="440" />
+        <di:waypoint x="720" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_Cfg_Q_GwJ_di" bpmnElement="Flow_Q_Cfg_Q_GwJ">
+        <di:waypoint x="640" y="590" />
+        <di:waypoint x="720" y="590" />
+        <di:waypoint x="720" y="540" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_GwJ_Q_GwW_di" bpmnElement="Flow_Q_GwJ_Q_GwW">
+        <di:waypoint x="745" y="515" />
+        <di:waypoint x="815" y="515" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_GwW_Q_Wst_di" bpmnElement="Flow_Q_GwW_Q_Wst">
+        <di:waypoint x="840" y="490" />
+        <di:waypoint x="840" y="430" />
+        <di:waypoint x="1020" y="430" />
+        <bpmndi:BPMNLabel><dc:Bounds x="848" y="440" width="170" height="28" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_GwW_Q_EOk_di" bpmnElement="Flow_Q_GwW_Q_EOk">
+        <di:waypoint x="865" y="515" />
+        <di:waypoint x="1282" y="515" />
+        <bpmndi:BPMNLabel><dc:Bounds x="880" y="497" width="50" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_GwW_Q_Odr_di" bpmnElement="Flow_Q_GwW_Q_Odr">
+        <di:waypoint x="840" y="540" />
+        <di:waypoint x="840" y="600" />
+        <di:waypoint x="1020" y="600" />
+        <bpmndi:BPMNLabel><dc:Bounds x="848" y="605" width="150" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_Wst_Q_EWst_di" bpmnElement="Flow_Q_Wst_Q_EWst">
+        <di:waypoint x="1140" y="430" />
+        <di:waypoint x="1212" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Q_Odr_Q_EOdr_di" bpmnElement="Flow_Q_Odr_Q_EOdr">
+        <di:waypoint x="1140" y="600" />
+        <di:waypoint x="1212" y="600" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,5 +1,240 @@
 # Historia zmian
 
+## [2.56] – 2026-12-10
+
+Wersja modułu: `20.0.2.56`. Dokumentacja trybu offline KSeF – porządki (#27, etap 7).
+
+- Strony `doc/offline/`: usunięte notatki robocze i numery linii w kodzie;
+  przy zadaniach automatycznych – zalecenia: kolejka KSeF musi być aktywna, rola Latarni KSeF.
+
+## [2.55] – 2026-12-10
+
+Wersja modułu: `20.0.2.55`. Dokumentacja trybu offline KSeF – UML i BPMN (#27, etap 7).
+
+- Nowe strony `static/description/doc/offline/` (podlinkowane ze spisu dokumentacji): przegląd (rodzaje trybu, terminy,
+  zadania automatyczne, przyciski), stany logu i faktury z regułą terminu dosłania,
+  sekwencje (wystawienie, monitor, kolejka, korekta techniczna, dni wolne), procesy BPMN.
+- Pliki BPMN 2.0 dla Camunda Modeler w `static/description/doc/offline/bpmn/`.
+- Bez zmian w kodzie.
+
+## [2.54] – 2026-12-10
+
+Wersja modułu: `20.0.2.54`. Tryb offline KSeF – korekta techniczna (#27, etap 6; ksef-docs `offline/korekta-techniczna.md`).
+
+- Przycisk „Korekta techniczna KSeF” na fakturze offline odrzuconej przez KSeF (bez numeru KSeF, po poprawnej
+  weryfikacji). Kreator pokazuje przyczynę odrzucenia, zasady z dokumentacji (bez zmiany treści faktury, nie dla braku
+  uprawnień) i wymaga potwierdzenia.
+- Korekta: nowy XML z szablonu (zgodny z XSD; identyczny z odrzuconym – zatrzymana), nowy log „oczekuje na dosłanie”
+  ze skrótem faktury pierwotnej; odrzucony log – zastąpiony; wysyłka przez monitor offline i kolejkę (2.53); wpis
+  w chatterze z oboma skrótami. Kolejna korekta (po odrzuceniu poprzedniej) wskazuje nadal fakturę pierwotną.
+- Żądanie wysyłki korekty: `offlineMode: true` i `hashOfCorrectedInvoice` (sesja interaktywna).
+- Logi offline (dosłanie i korekta) wysyłane zawsze przez backend Python – backend Java nie przekazywał
+  `offlineMode`, więc faktura offline trafiała do KSeF jak zwykła faktura online. Oba backendy uwierzytelniają się
+  tym samym certyfikatem AUTH. Zwykła wysyłka – według ustawienia backendu, bez zmian.
+- `invoicingMode` – usunięte już w 2.39.
+
+## [2.53] – 2026-12-10
+
+Wersja modułu: `20.0.2.53`. Tryb offline KSeF – kolejka i dosłanie (#27, etap 5).
+
+- Faktura offline czeka na monitor offline: kolejka KSeF nie bierze logu offline, dopóki monitor go nie zwolni
+  (Latarnia nie zgłasza niedostępności/awarii i udaje się uwierzytelnienie). Wcześniej log offline był wysyłany przez
+  kolejkę od razu, z pominięciem monitora i Latarni.
+- Błąd techniczny dosłania (połączenie, uwierzytelnienie, sesja) – faktura wraca do „Offline – oczekuje na dosłanie”
+  (historia prób w logu) i jest ponawiana przez monitor bez limitu prób, także po terminie (oznaczenie i zadanie
+  z 2.50). Wcześniej backend Java po 3 próbach kończył w błędzie, a monitor takich faktur nie obsługiwał.
+- Odrzucenie faktury offline przez KSeF (błąd merytoryczny) – stan błędu bez ponawiania, wpis w chatterze i zadanie
+  „Faktura offline odrzucona przez KSeF” (dalej: korekta techniczna – etap 6).
+- W dniu terminu dosłania, gdy faktury nie ma jeszcze w KSeF – wpis w chatterze i zadanie „Termin dosłania do KSeF
+  mija dziś” (raz na termin).
+- Migracja: logi offline czekające na dosłanie przechodzą pod monitor; logi, które utknęły w błędzie po wyczerpaniu
+  prób (backend Java), wracają do oczekiwania. Wysyłka online bez zmian.
+
+## [2.52] – 2026-12-10
+
+Wersja modułu: `20.0.2.52`. Tryb offline KSeF – weryfikacja przed wystawieniem (#27).
+
+- „Wystaw fakturę OFFLINE” tylko dla faktury po poprawnej weryfikacji („Weryfikacja Poprawna”), jak „Zatwierdź
+  wysłanie”: przycisk ukryty, a kreator i wystawienie blokowane z komunikatem. Warunek wypadł w 2.41 przy zmianie
+  warunków widoczności przycisku.
+- XML zamrażany przy wystawieniu offline (z próby online albo wygenerowany) walidowany XSD – przy błędach wystawienie
+  zatrzymane z listą błędów (KOD I liczony jest z tego XML, a KSeF odrzuciłby fakturę dopiero przy dosłaniu).
+- Cofnięcie faktury do szkicu kasuje wynik weryfikacji – po zmianach trzeba zweryfikować fakturę ponownie (dotyczy
+  też wysyłki online; wcześniej „Weryfikacja Poprawna” zostawała po edycji).
+
+## [2.51] – 2026-12-10
+
+Wersja modułu: `20.0.2.51`.
+
+- Manifest: nazwa „XET Base – KSeF 2.0, XML i EDI dla Odoo 20”, opis (summary): KSeF 2.0, wysyłka i import FA(3),
+  UPO, kody QR OFFLINE i CERTYFIKAT, tryby offline24, offline, awaryjny i awaria całkowita z Latarnią KSeF.
+- Opis modułu w Aplikacjach (`static/description/index.html`): nagłówek zgodny z nową nazwą, nowa sekcja
+  „KSeF 2.0 w Odoo – funkcje” (wysyłka i import FA(3), UPO, KOD I i KOD II, tabela trybów offline z terminami
+  dosłania, Latarnia KSeF, termin dosłania i dni ustawowo wolne, KOR, GTU, XAdES, XSD, LocalDir).
+
+## [2.50] – 2026-12-10
+
+Wersja modułu: `20.0.2.50`. Tryb offline KSeF – terminy dosłania (#27, etap 4).
+
+- Termin dosłania wg `tryby-offline.md`: offline24 – następny dzień roboczy po dacie wystawienia; offline – następny
+  dzień roboczy po zakończeniu niedostępności; awaryjny – 7 dni roboczych od zakończenia awarii (kolejna awaria
+  w tym okresie liczy termin od nowa); awaria ogłoszona w okresie dosyłania – 7 dni roboczych od jej zakończenia;
+  awaria całkowita – bez terminu. Zdarzenie trwające – termin nieznany do czasu ogłoszenia końca.
+- Dni robocze bez sobót, niedziel i dni z nowej tabeli **Dni ustawowo wolne (KSeF)** (Księgowość → Konfiguracja):
+  wspólna dla firm (termin jest ustawowy – wolne dni firmy go nie wydłużają), wypełniana wyliczeniem dla roku
+  bieżącego i 2 kolejnych (święta stałe, Wielkanoc i święta od niej, Wigilia od 2025) przy instalacji, aktualizacji,
+  co miesiąc i przyciskiem „Uzupełnij lata”; administrator dodaje wpisy ręczne albo wyłącza wpis (dzień roboczy) –
+  wyliczenie nie przywraca wyłączonych. Koniec dnia w czasie polskim (wcześniej: tylko weekendy, czas UTC, termin
+  liczony raz przy wystawieniu).
+- Pola „Termin dosłania do KSeF” i „Podstawa terminu dosłania” w zakładce KSeF; liczone na nowo przy każdym
+  przebiegu monitora offline; zmiana terminu – wpis w chatterze.
+- Po upływie terminu monitor nie wysyła na siłę (wcześniej: wysyłka mimo niedostępnego KSeF): faktura oznaczona
+  „termin przekroczony”, wpis w chatterze, zadanie dla osoby odpowiedzialnej, ostrzeżenie w zakładce KSeF.
+- Filtry listy faktur: „KSeF: do dosłania”, „KSeF: termin dosłania mija dziś”, „KSeF: termin dosłania przekroczony”.
+
+## [2.49] – 2026-12-10
+
+Wersja modułu: `20.0.2.49`. Poprawka aktualizacji.
+
+- Aktualizacja z wersji sprzed Latarni KSeF (< 2.36) przerywała się błędem `relation
+  "communication_provider_ksef_latarnia" does not exist`: wartość domyślna pola `latarnia_config_id` (2.39) była
+  liczona dla istniejących konfiguracji KSeF, zanim powstała tabela Latarni. Teraz w tej sytuacji pole zostaje puste
+  (= Latarnia produkcyjna). Sprawdzone testem aktualizacji 2.35 → 2.49 w Dockerze.
+
+## [2.48] – 2026-12-10
+
+Wersja modułu: `20.0.2.48`. Tryb offline KSeF – wydruki (#27).
+
+- Kody QR: KOD I z lewej (pod nim „OFFLINE” albo numer KSeF), opis i link pośrodku, KOD II z prawej (pod nim
+  „CERTYFIKAT”); bez obramowań tabeli z CSS raportu. Jeden wspólny blok dla wydruku faktury Odoo (Drukuj/Wyślij)
+  i wydruku **Faktura KSeF** z XML (wcześniej osobny blok z `display: flex` i bez KOD II).
+- **Faktura KSeF** (z XML) dla faktury wystawionej offline: przycisk widoczny po wystawieniu offline (poza awarią
+  całkowitą), PDF z zamrożonego XML zapisany jako załącznik `KSeF-OFFLINE-<numer faktury>.pdf`; w nagłówku „Numer
+  KSeF: OFFLINE”, rodzaj trybu offline i data wystawienia. Bez ważnego certyfikatu Offline – komunikat zamiast PDF.
+  Po nadaniu numeru KSeF załącznik offline zostaje bez zmian; przycisk tworzy osobny `KSeF-<numer KSeF>.pdf`.
+
+## [2.47] – 2026-12-10
+
+Wersja modułu: `20.0.2.47`.
+
+- Wydruk faktury z kodami QR KSeF: układ tabelą – KOD I i KOD II obok siebie, napisy „OFFLINE”/numer KSeF
+  i „CERTYFIKAT” pod kodami, link i opis z prawej. W 2.46 układ oparty na `display: flex` (nieobsługiwany przez
+  wkhtmltopdf) dawał kody jeden pod drugim i napisy na środku strony.
+- Instrukcja: fakturę offline przekazujemy klientowi przez **Wyślij** (oficjalny PDF); **Drukuj** przed **Wyślij**
+  daje w Odoo proformę. Zapisany oficjalny PDF nie zmienia się po dosłaniu do KSeF (pozostaje „OFFLINE” – tak
+  faktura została wystawiona).
+
+## [2.46] – 2026-12-10
+
+Wersja modułu: `20.0.2.46`. Tryb offline KSeF – KOD II i wydruk faktury offline (#25, #27).
+
+- Certyfikat KSeF typu Offline (pole „SIGN keystore”) na nowej karcie **Tryb offline** konfiguracji KSeF – widoczny
+  także przy logowaniu tokenem. Kontrola przy zapisie: plik i hasło, klucz prywatny, keyUsage Non-Repudiation
+  (certyfikat uwierzytelniający odrzucany), RSA min. 2048 albo EC P-256, ważność. Stan: nr seryjny, ważność, klucz.
+- KOD II (`kody-qr.md`): link `…/certificate/Nip/{NIP}/{NIP sprzedawcy}/{nr seryjny}/{skrót}/{podpis}`, podpis
+  RSASSA-PSS (SHA-256, MGF1, sól 32) albo ECDSA P-256 (IEEE P1363), Base64URL; skrót ten sam co w KOD I.
+- Wydruk i e-mail faktury offline od chwili wystawienia: KOD I z napisem „OFFLINE” (po nadaniu numeru – numer
+  KSeF) i KOD II z napisem „CERTYFIKAT”. Bez ważnego certyfikatu Offline wydruk zatrzymany z komunikatem.
+  Awaria całkowita – wydruk bez kodów QR.
+- Kreator „Wystaw fakturę OFFLINE”: ostrzeżenie o braku ważnego certyfikatu Offline.
+
+## [2.45] – 2026-12-10
+
+Wersja modułu: `20.0.2.45`. Migracja: `migrations/20.0.2.45/post-migrate.py` (włączenie monitora offline).
+Tryb offline KSeF – dosłanie (#27).
+
+- Monitor offline KSeF domyślnie włączony, także po aktualizacji z wcześniejszej wersji.
+- Warunek dosłania: Latarnia KSeF (wskazana w providerze KSeF) nie zgłasza trwającej niedostępności ani awarii
+  **i** udaje się uwierzytelnienie. Bez aktualnych danych z Latarni decyduje uwierzytelnienie.
+- Przebieg Latarni bez trwającej niedostępności/awarii uruchamia monitor offline od razu (bez czekania na jego cykl).
+- Awaria całkowita: bez dosłania (brak obowiązku przesłania do KSeF); status „Awaria całkowita – bez obowiązku
+  przesłania do KSeF”.
+- „Zatwierdź wysłanie” przy niedostępności lub awarii wg Latarni: wybór „Wystaw fakturę OFFLINE” / „Wyślij mimo to”.
+- Zakładka KSeF faktury offline: ostrzeżenie, gdy monitor offline jest wyłączony.
+- Poprawka: monitor offline przerywał pracę przy odczycie terminu dosłania (zapis `isoformat()` nieczytany
+  przez `Datetime.from_string`), gdy KSeF był niedostępny – terminowe „bezpiecznikowe” dosłanie nie działało.
+
+## [2.44] – 2026-12-10
+
+Wersja modułu: `20.0.2.44`.
+
+- Okienko z opisem stanu KSeF (po najechaniu myszką na znacznik nad „Historią komunikacji”): nieprzezroczyste tło
+  i kolor tekstu motywu (`static/src/scss/ksef_latarnia.scss`, zmienne Odoo – jasny i ciemny motyw). W 2.43 tło
+  było przezroczyste i treść nieczytelna.
+
+## [2.43] – 2026-12-10
+
+Wersja modułu: `20.0.2.43`. Tryb offline KSeF (#27).
+
+- Wystawienie offline – wpis w chatterze jako zapis decyzji (podstawa wystawienia w danym trybie): rodzaj trybu,
+  uzasadnienie, zdarzenie KSeF z Latarni (okres, rodzaj, ID zdarzenia w Latarni albo wpis ręczny, środowisko),
+  stan KSeF wg Latarni w chwili wystawienia, hash XML. Zastępuje wpis „Użytkownik potwierdził…”.
+- Stan KSeF z Latarni na fakturze: kompaktowy znacznik nad „Historią komunikacji” (ta sama szerokość) zamiast
+  banera na całą szerokość – „KSeF dostępny” / „KSeF – planowana niedostępność” / „KSeF niedostępny” / „Stan KSeF
+  nieznany”; powód i podpowiedź trybu offline po najechaniu myszką.
+
+## [2.42] – 2026-12-10
+
+Wersja modułu: `20.0.2.42`. Tryb offline KSeF – obsługa przez użytkownika (#27).
+
+- „Wystaw fakturę OFFLINE” otwiera kreator: stan KSeF z Latarni, rodzaj trybu, zdarzenie KSeF (lista i podpowiedź –
+  zdarzenia rodzaju trybu obejmujące datę wystawienia faktury), uzasadnienie. Zastępuje okienko potwierdzenia
+  i komunikat „Wybierz rodzaj trybu OFFLINE” zgłaszany po kliknięciu.
+- „Tryb wystawienia KSeF” tylko do odczytu – zmienia go wyłącznie wystawienie offline. Wcześniej ręczna zmiana
+  ukrywała przycisk i wymagała powrotu do „online”.
+- Zakładka KSeF: rodzaj trybu, zdarzenie i uzasadnienie widoczne (tylko do odczytu) po wystawieniu offline.
+- Faktura sprzedaży przed wysyłką: baner ze stanem KSeF z Latarni providera KSeF (dostępny / niedostępność /
+  awaria / brak danych), przy niedostępności i awarii z podpowiedzią trybu offline. Wysyłki nie blokuje.
+- Nowy model `ksef.offline.wizard` (uprawnienia: Fakturowanie).
+
+## [2.41] – 2026-12-10
+
+Wersja modułu: `20.0.2.41`. Tryb offline KSeF – etap 2 (#27).
+
+- „Wystaw fakturę OFFLINE” bez wcześniejszej próby online: XML jest generowany przy wystawieniu (te same kontrole
+  co „Zatwierdź wysłanie”, w tym reguły biznesowe) i zamrażany w logu offline – kolejka wysyła dokładnie ten plik.
+  Po nieudanej próbie online – jak dotąd kopia XML z tej próby.
+- Hash KOD I liczony z zamrożonego XML logu offline; nadpisuje wartość zapamiętaną wcześniej na fakturze.
+- Warunki: faktura sprzedaży zaksięgowana, bez numeru KSeF, niewysłana; przycisk widoczny tylko wtedy.
+- Poprawka: wystawienie offline po prawdziwej próbie online przerywał zapis operacji `send_invoice`
+  (wartość spoza pola „Operacja”; log eksportu nie ma operacji).
+- `account.move._ksef_przygotuj_xml()` – wspólne przygotowanie XML dla eksportu i trybu offline.
+
+## [2.40] – 2026-12-10
+
+Wersja modułu: `20.0.2.40`.
+
+- Szablon źródłowy FA(3): `FaWiersz/P_7` = opis pozycji, a gdy pusty – `product_id.display_name` (nazwa z kodem
+  produktu) zamiast `product_id.name`. Odoo 20 nie wpisuje nazwy produktu do opisu pozycji, gdy produkt nie ma
+  opisu sprzedaży. Szablony już zaimportowane na instancjach nie zmieniają się – wymagają aktualizacji osobno.
+- Weryfikacja i wysyłka: pozycja bez opisu i bez produktu blokuje dokument komunikatem „brak nazwy towaru lub
+  usługi (P_7)” zamiast błędu XSD.
+- Nowe testy w `tests/uzytkowe/test_wzorce_xml.py`.
+
+## [2.39] – 2026-12-10
+
+Wersja modułu: `20.0.2.39`. Migracja: `migrations/20.0.2.39/pre-migrate.py` (rodzaje trybu offline).
+
+### Tryb offline KSeF – etap 1: rodzaje trybu wg ustawy (#27)
+
+- **Rodzaj trybu OFFLINE** wg ustawy i `tryby-offline.md`: **Offline24**, **Niedostępność KSeF – tryb offline**,
+  **Awaria KSeF – tryb awaryjny**, **Awaria całkowita KSeF** (zamiast „Awaria KSeF (MF)”, „Awaria po stronie
+  podatnika”, „Tryb uzgodniony / organizacyjny”). Migracja: „Awaria KSeF (MF)” → niedostępność KSeF, pozostałe →
+  Offline24 (na fakturach i w logach offline).
+- **Zdarzenie KSeF (Latarnia) na fakturze:** niedostępność i awarie wymagają wskazania zdarzenia z rejestru Latarni
+  (lub wpisu ręcznego) pasującego do trybu; trwające zdarzenie podpowiada się przy wyborze trybu. Na fakturze
+  widać początek i koniec zdarzenia (podstawa terminów – kolejny etap).
+- **Latarnia KSeF w providerze KSeF:** nowe pole wskazujące konfigurację Latarni (domyślnie produkcyjną, także dla
+  KSeF test); z niej pochodzą baner stanu i zdarzenia dla faktur. Do testu trybów offline wystarczy przełączyć
+  Latarnię na środowisko testowe; provider produkcyjny KSeF z Latarnią testową – czerwone ostrzeżenie.
+- **Poprawki wystawienia offline:** log źródłowy zamykany ze statusem „Ostrzeżenie” (wcześniej nieistniejący status
+  `superseded` – zapis kończył się błędem); nieudana wysyłka online (stan „Błąd”) nie blokuje już „Wystaw offline”
+  jako „aktywny proces OFFLINE”. Oba błędy wykrył test utrwalający przed zmianą; nie były zgłaszane z instancji.
+- **Zapytanie do KSeF bez `invoicingMode`** (pola nie ma w `SendInvoiceRequest`); tryb offline zgłasza `offlineMode`.
+- Termin dosłania bez zmian (następny dzień roboczy) – kolejne etapy #27.
+- Lista logów komunikacji: kolumna **Status** (wynik operacji: sukces / ostrzeżenie / błąd) zamiast statusu KSeF.
+- Nowe testy: `tests/uzytkowe/test_tryb_offline.py`.
+
 ## [2.38] – 2026-12-10
 
 Wersja modułu: `20.0.2.38`. Migracja: `migrations/20.0.2.38/post-migrate.py` (środowisko przebiegów Latarni).

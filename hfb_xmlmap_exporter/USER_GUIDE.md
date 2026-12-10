@@ -296,6 +296,75 @@ Przycisk **Wystaw fakturę OFFLINE** wystawia fakturę w trybie offline KSeF
 (z kodem QR offline). Zadanie CRON **Offline Monitor** (co 15 minut) sprawdza
 dostępność KSeF i dosyła faktury po przywróceniu połączenia.
 
+Przycisk jest dostępny dla zaksięgowanej faktury sprzedaży bez numeru KSeF, której jeszcze nie wysłano.
+Otwiera kreator: stan KSeF z Latarni, **Rodzaj trybu OFFLINE**, **Zdarzenie KSeF (Latarnia)** i uzasadnienie.
+Pola **Tryb wystawienia KSeF** nie zmienia się ręcznie – ustawia go kreator. Stan KSeF widać też nad blokiem
+**Historia komunikacji** faktury sprzedaży przed wysyłką (z Latarni wskazanej w providerze KSeF); powód – po
+najechaniu myszką. Wystawienie offline zapisuje w chatterze decyzję: rodzaj trybu, uzasadnienie, zdarzenie KSeF,
+stan KSeF wg Latarni w chwili wystawienia i hash XML.
+Wcześniejsza próba wysyłki online nie jest potrzebna: XML powstaje przy wystawieniu (te same kontrole co
+**Zatwierdź wysłanie**) i od tej chwili się nie zmienia – do KSeF trafia dokładnie ten plik, a kod QR (KOD I)
+jest liczony z niego. Po nieudanej próbie online wykorzystywany jest XML z tej próby.
+
+Rodzaje trybu (wybór w kreatorze):
+
+| Rodzaj | Kiedy | Termin dosłania (ustawa) |
+|---|---|---|
+| **Offline24** | KSeF działa, faktura wystawiona offline | następny dzień roboczy po wystawieniu |
+| **Niedostępność KSeF – tryb offline** | planowana niedostępność ogłoszona w Latarni KSeF | następny dzień roboczy po jej zakończeniu |
+| **Awaria KSeF – tryb awaryjny** | awaria ogłoszona w Latarni KSeF | 7 dni roboczych od zakończenia awarii |
+| **Awaria całkowita KSeF** | awaria całkowita | bez obowiązku przesłania do KSeF |
+
+Dla niedostępności i awarii wskaż **Zdarzenie KSeF (Latarnia)** – podpowiada się zdarzenie obejmujące datę wystawienia faktury, lista
+pochodzi z Latarni wskazanej w providerze KSeF (pole **Latarnia KSeF**, domyślnie produkcyjna). Brak zdarzenia
+w rejestrze – dodaj wpis ręczny (Faktury → Konfiguracja → Komunikaty Latarni KSeF). Termin dosłania wg trybu
+i zdarzenia – kolejny etap; do tego czasu termin liczony jak dotąd (następny dzień roboczy).
+
+**Weryfikacja przed wystawieniem offline:** przycisk **Wystaw fakturę OFFLINE** pojawia się dopiero po poprawnej
+weryfikacji faktury (**Wymaga Weryfikacji** → **Weryfikacja Poprawna**), a XML faktury jest przy wystawieniu ponownie
+sprawdzany ze schemą XSD. Cofnięcie faktury do szkicu kasuje wynik weryfikacji.
+
+**Wydruk dla klienta:** od chwili wystawienia offline **Drukuj** i **Wyślij** dają fakturę z dwoma kodami QR:
+KOD I (napis „OFFLINE”, po nadaniu numeru – numer KSeF) i KOD II (napis „CERTYFIKAT”). KOD II wymaga certyfikatu
+KSeF typu Offline (Aplikacja Podatnika KSeF – osobny od certyfikatu do uwierzytelnienia), wgranego w konfiguracji KSeF
+na karcie **Tryb offline** (plik .p12 i hasło). Bez ważnego certyfikatu wydruk faktury offline jest zatrzymany.
+Faktura z awarii całkowitej drukuje się bez kodów QR.
+Przycisk **Faktura KSeF** (wydruk z XML) działa także dla faktury offline: tworzy załącznik
+`KSeF-OFFLINE-<numer faktury>.pdf` z obydwoma kodami; po nadaniu numeru KSeF powstaje osobny `KSeF-<numer KSeF>.pdf`.
+Fakturę dla klienta przekazuj przez **Wyślij** – Odoo zapisuje wtedy oficjalny PDF; **Drukuj** przed **Wyślij** daje
+proformę. Zapisany PDF nie zmienia się po dosłaniu faktury do KSeF (zostaje napis „OFFLINE” – tak faktura została
+wystawiona).
+
+**Termin dosłania:** zakładka KSeF pokazuje termin i jego podstawę – offline24: następny dzień roboczy po dacie
+wystawienia; offline: następny dzień roboczy po zakończeniu niedostępności; awaryjny: 7 dni roboczych od zakończenia
+awarii (kolejna awaria liczy termin od nowa); awaria ogłoszona w czasie dosyłania przesuwa termin na 7 dni roboczych
+od jej zakończenia. Dni robocze bez weekendów i dni z listy **Księgowość → Konfiguracja → Dni ustawowo wolne
+(KSeF)** – wyliczanej automatycznie, z możliwością dopisania dnia albo wyłączenia wpisu (wspólnej dla firm: wolne
+dni firmy nie wydłużają terminu ustawowego). Termin jest przeliczany przy każdym przebiegu
+monitora (zmiana – wpis w chatterze). Po terminie faktura nie jest wysyłana na siłę: dostaje oznaczenie i zadanie
+dla osoby odpowiedzialnej; zostanie przesłana, gdy KSeF będzie dostępny. Filtry listy faktur: „KSeF: do dosłania”,
+„… mija dziś”, „… przekroczony”.
+
+**Dosłanie – przebieg:** faktura offline czeka na monitor offline (co 15 minut). Gdy Latarnia nie zgłasza
+niedostępności ani awarii i udaje się uwierzytelnienie, faktura trafia do kolejki wysyłki. Błąd techniczny (brak
+połączenia, sesji) – faktura wraca do oczekiwania i monitor ponowi wysyłkę. Odrzucenie przez KSeF (błąd danych) –
+faktura nie jest ponawiana; w historii pojawia się wpis i zadanie „Faktura offline odrzucona przez KSeF”. W dniu
+terminu dosłania – zadanie „Termin dosłania do KSeF mija dziś”.
+
+**Korekta techniczna:** gdy KSeF odrzuci fakturę offline z powodu błędu technicznego (np. niezgodność ze
+schemą, duplikat), usuń przyczynę (np. w szablonie XML) bez zmiany treści faktury, zweryfikuj fakturę i użyj
+przycisku **Korekta techniczna KSeF**. Faktura zostanie wysłana ponownie ze wskazaniem faktury pierwotnej; kod QR
+z pierwotnego wydruku poprowadzi klienta do poprawionej faktury. Nie dotyczy odrzucenia z powodu braku uprawnień.
+
+**Dosłanie:** zadanie **Provider KSeF – Offline Monitor** (domyślnie włączone, co 15 minut) dosyła faktury,
+gdy Latarnia KSeF nie zgłasza niedostępności ani awarii i KSeF przyjmuje uwierzytelnienie; po pobraniu komunikatów
+Latarni bez trwającej awarii rusza od razu. Faktur z awarii całkowitej nie dosyła (brak obowiązku przesłania).
+**Zatwierdź wysłanie** w czasie niedostępności lub awarii pyta, czy wystawić fakturę OFFLINE, czy wysłać mimo to.
+
+**Test trybów offline:** w konfiguracji Latarni wskazanej w providerze KSeF przełącz środowisko na testowe
+i pobierz komunikaty – Latarnia testowa zgłasza awarie testowe. Na providerze produkcyjnym KSeF baner ostrzega,
+że korzysta z Latarni testowej. Po teście przełącz środowisko z powrotem na produkcyjne.
+
 ### 6.5. Korekta
 
 Dla faktury z numerem KSeF dostępny jest przycisk **Korekta KSeF**, który tworzy

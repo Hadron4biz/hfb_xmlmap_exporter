@@ -69,6 +69,25 @@
 							</div>
 						</page>
 						
+						<!-- KARTA: Tryb offline - certyfikat KSeF typu Offline (SIGN) do KOD II (2.46) -->
+						<page string="Tryb offline" name="ksef_tryb_offline">
+							<group string="Certyfikat KSeF do trybu offline (SIGN)">
+								<field name="sign_keystore_p12"/>
+								<field name="sign_keystore_password" placeholder="Hasło do certyfikatu" password="1"/>
+								<field name="sign_certyfikat_ok" invisible="1"/>
+							</group>
+							<div class="alert alert-success" role="status" invisible="not sign_certyfikat_ok">
+								<strong>Certyfikat Offline gotowy do KOD II.</strong>
+								<div><field name="sign_certyfikat_opis" readonly="1"/></div>
+							</div>
+							<div class="alert alert-warning" role="alert" invisible="sign_certyfikat_ok">
+								<strong>Brak ważnego certyfikatu Offline – faktury offline nie da się wydrukować (KOD II).</strong>
+								<div><field name="sign_certyfikat_opis" readonly="1"/></div>
+								<div>Certyfikat typu Offline wygeneruj w Aplikacji Podatnika KSeF (osobny od certyfikatu
+									do uwierzytelnienia) i wgraj plik .p12 z hasłem.</div>
+							</div>
+						</page>
+
 						<!-- KARTA 2: Certyfikat -->
 						<page string="Certyfikat" invisible="auth_type != 'certificate'">
 							<group name="nip" string="Konfiguracja sesji NIP">
@@ -79,9 +98,6 @@
 
 								<field name="auth_keystore_p12"/>
 								<field name="auth_keystore_password" placeholder="Hasło do certyfikatu" password="1"/>
-
-								<field name="sign_keystore_p12"/>
-								<field name="sign_keystore_password" placeholder="Hasło do certyfikatu" password="1"/>
 
 							</group>
 							<group name="keys_group" string="Klucze Publiczne MF">
