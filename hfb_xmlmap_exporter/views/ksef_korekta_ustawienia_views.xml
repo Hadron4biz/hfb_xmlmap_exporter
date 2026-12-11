@@ -49,6 +49,14 @@
 				<separator/>
 				<filter name="ksef_nota_techniczna" string="Noty techniczne KSeF"
 						domain="[('ksef_nota_techniczna', '=', True)]"/>
+				<separator/>
+				<!-- Tryb offline: termin dosłania (2.50) -->
+				<filter name="ksef_do_doslania" string="KSeF: do dosłania"
+						domain="[('ksef_issue_mode', '=', 'offline'), ('ksef_number', '=', False), ('ksef_offline_mode', '!=', 'calkowita'), ('ksef_invoice_hash', '!=', False)]"/>
+				<filter name="ksef_termin_dzis" string="KSeF: termin dosłania mija dziś"
+						domain="[('ksef_number', '=', False), ('ksef_termin_doslania', '&gt;=', context_today().strftime('%Y-%m-%d 00:00:00')), ('ksef_termin_doslania', '&lt;=', context_today().strftime('%Y-%m-%d 23:59:59'))]"/>
+				<filter name="ksef_termin_przekroczony" string="KSeF: termin dosłania przekroczony"
+						domain="[('ksef_number', '=', False), ('ksef_termin_przekroczony', '=', True)]"/>
 			</xpath>
 		</field>
 	</record>

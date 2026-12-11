@@ -263,6 +263,22 @@ class CommunicationLog(models.Model):
 		})
 		if zmiany:
 			self._lat_post(message)
+		self._lat_uruchom_monitor_offline()
+
+	def _lat_uruchom_monitor_offline(self):
+		"""Po przebiegu: gdy Latarnia nie zgłasza trwającej niedostępności ani awarii w tym środowisku, monitor offline
+		rusza od razu - faktury offline nie czekają na jego cykl (2.45). Błąd monitora nie przerywa przebiegu."""
+		stan, _opis = self.env['ksef.latarnia.zdarzenie']._ksef_stan_srodowiska(self.lat_environment or 'production')
+		if stan in ('maintenance', 'failure', 'total_failure'):
+			return
+		Monitor = self.env['communication.provider.ksef.offline']
+		if not Monitor._monitor_offline_aktywny():
+			return
+		try:
+			with self.env.cr.savepoint():
+				Monitor.cron_ksef_offline_monitor()
+		except Exception as e:
+			_logger.warning("[KSeF Latarnia] Monitor offline po przebiegu %s: %s", self.id, e)
 
 	# -------------------------------------------------------------------------------------------------
 	# Odzyskiwanie przerwanych etapów i dyspozytor

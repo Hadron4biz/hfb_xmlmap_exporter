@@ -31,9 +31,9 @@
 # property of the author.
 #################################################################################
 {
-    "name": "XET Base – integracja KSeF, XML i EDI",
-    "summary": "Szablony XML z walidacją XSD; w zestawie providery KSeF i LocalDir.",
-    "version": "18.0.2.38",
+    "name": "XET Base – KSeF 2.0, XML i EDI dla Odoo 18",
+    "summary": "KSeF 2.0 dla Odoo 18: wysyłka i import FA(3), UPO, kody QR OFFLINE i CERTYFIKAT, tryby offline24, offline, awaryjny i awaria całkowita z Latarnią KSeF.",
+    "version": "18.0.2.64",
     "license": "AGPL-3",
     "author": "Hadron for Business, Andrzej Wiśniewski",
     'category': 'Accounting/Invoicing',
@@ -81,6 +81,7 @@
         "views/communication_provider_localdir_menu.xml",
         "views/communication_provider_ksef_menu.xml",
 		"views/communication_provider_ksef_latarnia_views.xml",
+		"views/ksef_dzien_wolny_views.xml",
 		"wizard/wizard_template_import_json_menu.xml",
 
 		# --- addons
@@ -88,6 +89,11 @@
 		"views/report_invoice_ksef_qr.xml",
 		"views/cron.xml",
 		"wizard/ksef_certificate_import_wizard_view.xml",
+		"wizard/ksef_offline_wizard_view.xml",
+		"wizard/ksef_wysylka_wizard_view.xml",
+		"wizard/ksef_korekta_wizard_view.xml",
+		"views/ksef_faktury_views.xml",
+		"views/ksef_biala_lista_views.xml",
 		"views/ksef_gtu_views.xml",
 
 		# --- Wygląd faktury na podstawie XML z KSeF
@@ -101,6 +107,8 @@
 	'assets': {
         'web.assets_backend': [
             'hfb_xmlmap_exporter/static/src/css/ksef_timeline.css',
+            'hfb_xmlmap_exporter/static/src/scss/ksef_latarnia.scss',
+            'hfb_xmlmap_exporter/static/src/scss/hfb_pomoc.scss',
         ],
 	},
 	'images': [

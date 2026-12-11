@@ -61,6 +61,9 @@ from . import communication_provider_ksef_offline	# Obsługa Trybu Offline i QR 
 from . import communication_provider_ksef_mfcert    # Dodatek do pobierania klucza publicznego MF
 from . import communication_provider_ksef_latarnia	# Latarnia KSeF: komunikaty o niedostępności i awariach (#27)
 from . import communication_log_latarnia			# Latarnia KSeF: przebiegi w communication.log (#27)
+from . import communication_provider_ksef_sign		# Certyfikat Offline (SIGN) i KOD II faktury offline (#25)
+from . import communication_provider_ksef_token		# Uprawnienia tokenu KSeF - zaślepka (2.57)
+from . import communication_provider_ksef_certinfo	# Dane wgranych certyfikatów - informacyjnie (2.58)
 from . import communication_provider_ksef_line_import# hardkodowany xpath, bez żadnego fallbacku do szablonu
 #from . import communication_provider_ksef_workflow # Rozszerzenie CommunicationProviderKsef o pełny workflow sesji kwalifikowanej
 #from . import communication_provider_peppol		# Rozszerzenie dla obsługo PEPPOL
@@ -68,8 +71,10 @@ from . import communication_provider_ksef_line_import# hardkodowany xpath, bez �
 # 5. MODELE BIZNESOWE (używają providerów)
 from . import invoice								# Używa providerów do wysyłki faktur
 from . import account_move_ksef_qr					# Rozszezenia obsługi QR Type I
+from . import ksef_termin_doslania					# Termin dosłania faktury offline (#27, etap 4)
 from . import upo_pdf								# Wizualizacja UPO
 from . import ksef_timeline_helpers					# Wizualizacja Timeline
 from . import ksef_podatki							# Podatki o nazwach z TStawkaPodatku (#9)
 from . import ksef_korekta_ustawienia				# Korekta KSeF: nota techniczna, dzienniki (#24)
+from . import ksef_biala_lista						# Biała lista VAT (API MF) i ostrzeżenia MPP (2.62)
 #EoF

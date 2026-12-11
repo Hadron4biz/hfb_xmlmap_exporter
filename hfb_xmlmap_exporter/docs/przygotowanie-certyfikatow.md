@@ -6,16 +6,16 @@ z KSeF po pobraniu plików certyfikatu i klucza z aplikacji Ministerstwa Finans�
 Dotyczy certyfikatów:
 
 - **AUTH** – uwierzytelnienie w KSeF podpisem XAdES (wymagany dla obu backendów),
-- **SIGN** – **obecnie nieużywany** w komunikacji z KSeF i opcjonalny w kreatorze **Importuj
-  certyfikaty** w obu wariantach (zob. `JAVA-CLIENT.md`, „Certyfikaty AUTH i SIGN”).
+- **SIGN** – certyfikat KSeF typu Offline do KOD II na fakturach offline; opcjonalny w kreatorze
+  **Importuj certyfikaty** (sekcja „Certyfikat OFFLINE”).
 
 KSeF wydaje certyfikaty dwóch typów: `Authentication` (uwierzytelnienie w API – to jest AUTH)
-i `Offline` (wyłącznie kod QR II na fakturach wystawianych w trybie offline, którego moduł nie
-obsługuje). Jeden certyfikat ma tylko jeden typ.
+i `Offline` (wyłącznie kod QR II na fakturach wystawianych w trybie offline – to jest SIGN).
+Jeden certyfikat ma tylko jeden typ.
 
 Zamiast ręcznej konwersji można użyć kreatora **Importuj certyfikaty** w konfiguracji
-providera KSeF – przyjmuje plik certyfikatu i klucz prywatny, tworzy plik `.p12`
-i zapisuje go w konfiguracji (punkt 5).
+KSeF (zakładka **Certyfikat Podstawowy**) – przyjmuje klucz prywatny, certyfikat i hasło klucza
+dla AUTH i opcjonalnie OFFLINE, tworzy pliki `.p12` z jednym hasłem i zapisuje je w konfiguracji (punkt 5).
 
 ## 1. Algorytm klucza
 
@@ -78,14 +78,14 @@ Weryfikacja analogiczna jak dla AUTH (alias `ksef-sign`).
 ## 5. Wgrywanie certyfikatów do konfiguracji
 
 **XET Base → Konfiguracja → Konfiguracja Dostawców → Provider KSeF**,
-zakładka **Certyfikat** (przy **Typie autoryzacji** `Certyfikat .p12/.pfx`):
+zakładki **Certyfikat Podstawowy** i **Tryb Offline** (przy **Typie autoryzacji** `Certyfikat .p12/.pfx`):
 
 | Pole | Wartość |
 |---|---|
 | NIP Firmy | NIP podmiotu (10 cyfr) |
 | AUTH keystore (.p12) | `certyfikat-api-auth.p12` |
 | hasło AUTH | hasło z `openssl pkcs12 -export` |
-| SIGN keystore (.p12) | `certyfikat-api-sign.p12` (opcjonalnie, obecnie nieużywany) |
+| SIGN keystore (.p12) – zakładka **Tryb Offline** | `certyfikat-api-sign.p12` (certyfikat typu Offline, KOD II; opcjonalnie) |
 | hasło SIGN | hasło z `openssl pkcs12 -export` |
 | Klucz publiczny MF (PEM) | przycisk **Pobierz klucze publiczne MF** |
 

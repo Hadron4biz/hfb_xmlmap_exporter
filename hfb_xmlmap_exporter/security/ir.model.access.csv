@@ -36,3 +36,11 @@ access_communication_provider_ksef_latarnia_u,communication.provider.ksef.latarn
 access_ksef_latarnia_zdarzenie_user,ksef.latarnia.zdarzenie user,model_ksef_latarnia_zdarzenie,base.group_user,1,0,0,0
 access_ksef_latarnia_zdarzenie_manager,ksef.latarnia.zdarzenie manager,model_ksef_latarnia_zdarzenie,account.group_account_manager,1,1,1,1
 access_ksef_latarnia_zdarzenie_system,ksef.latarnia.zdarzenie system,model_ksef_latarnia_zdarzenie,base.group_system,1,1,1,1
+access_ksef_dzien_wolny_user,ksef.dzien.wolny user,model_ksef_dzien_wolny,base.group_user,1,0,0,0
+access_ksef_dzien_wolny_manager,ksef.dzien.wolny manager,model_ksef_dzien_wolny,account.group_account_manager,1,1,1,1
+access_ksef_offline_wizard_user,ksef.offline.wizard user,model_ksef_offline_wizard,account.group_account_invoice,1,1,1,0
+access_ksef_korekta_techniczna_wizard_user,ksef.korekta.techniczna.wizard user,model_ksef_korekta_techniczna_wizard,account.group_account_invoice,1,1,1,0
+access_ksef_korekta_wizard_user,ksef.korekta.wizard user,model_ksef_korekta_wizard,account.group_account_invoice,1,1,1,0
+access_ksef_wysylka_wizard_user,ksef.wysylka.wizard user,model_ksef_wysylka_wizard,account.group_account_invoice,1,1,1,0
+access_ksef_biala_lista_user,ksef.biala.lista user,model_ksef_biala_lista,account.group_account_invoice,1,0,0,0
+access_ksef_biala_lista_system,ksef.biala.lista system,model_ksef_biala_lista,base.group_system,1,1,1,1

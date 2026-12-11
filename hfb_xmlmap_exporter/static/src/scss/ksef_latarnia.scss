@@ -1,0 +1,8 @@
+// Okienko z opisem stanu KSeF (Latarnia) nad Historią komunikacji (2.44).
+// Nieprzezroczyste tło i kolor tekstu ze zmiennych Odoo - jasny i ciemny motyw (pakiet ciemny kompiluje
+// ten plik z własnymi wartościami zmiennych).
+.o_ksef_latarnia-opis {
+    background-color: $o-view-background-color;
+    color: $o-main-text-color;
+    opacity: 1;
+}

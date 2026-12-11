@@ -195,6 +195,23 @@ class XmlTemplateImportJsonWizard(models.TransientModel):
 			template.xsd_attachment_id = att.id
 			chatter.append(f"Załączono schemę XSD: {tpl['schema_filename']}")
 
+		# Zależne pliki XSD (include/import) zapisane w eksporcie szablonu (2.62) - bez nich walidacja
+		# pobierała je z sieci (crd.gov.pl), a przy braku połączenia nie wczytywała schemy
+		zalezne = [plik for plik in (tpl.get("xsd_type_attachments") or []) if plik.get("filename") and plik.get("data")]
+		for plik in zalezne:
+			att = self.env["ir.attachment"].with_company(template.company_id).create({
+				"company_id": template.company_id.id,
+				"name": plik["filename"],
+				"type": "binary",
+				"datas": plik["data"],
+				"mimetype": plik.get("mimetype") or "application/xml",
+				"res_model": "xml.export.template",
+				"res_id": template.id,
+			})
+			template.xsd_type_attachment_ids = [(4, att.id)]
+		if zalezne:
+			chatter.append(f"Załączono zależne pliki XSD: {len(zalezne)}")
+
 		# ============================================================
 		# 4. Import namespace'ów
 		# ============================================================

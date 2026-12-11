@@ -666,10 +666,8 @@ class ProviderKsefApiService:
 		Rozszerza payload send_invoice o pola sterujące trybem fakturowania.
 
 		Obsługiwane przypadki:
-			- ONLINE
-			- OFFLINE_MF
-			- OFFLINE_TAXPAYER
-			- OFFLINE_BUSINESS
+			- ONLINE (bez dodatkowych pól)
+			- OFFLINE (offlineMode: true) - każdy rodzaj trybu offline
 			- korekta techniczna
 		"""
 		log = self.log
@@ -681,30 +679,19 @@ class ProviderKsefApiService:
 		# 1. OFFLINE MODE
 		# ---------------------------
 
-		offline_mode = move.ksef_offline_mode
-
-		OFFLINE_MAP = {
-			"mf": "OFFLINE_MF",
-			"taxpayer": "OFFLINE_TAXPAYER",
-			"business": "OFFLINE_BUSINESS",
-		}
-
-		if offline_mode and offline_mode not in OFFLINE_MAP:
-			raise UserError(f"Invalid KSeF offline mode: {offline_mode}")
-
-		invoicing_mode = OFFLINE_MAP.get(offline_mode, "ONLINE")
-
-		payload["invoicingMode"] = invoicing_mode
-
-		if offline_mode:
+		# invoicingMode usunięte w 2.39 - pola nie ma w SendInvoiceRequest (open-api.json); tryb offline
+		# zgłasza wyłącznie offlineMode.
+		if move.ksef_offline_mode:
 			payload["offlineMode"] = True
 
 		# ---------------------------
-		# TECHNICAL CORRECTION			ToDo:
+		# 2. KOREKTA TECHNICZNA (2.54) - skrót pierwotnej, odrzuconej faktury offline
 		# ---------------------------
-		#
-		#if move.ksef_is_technical_correction:
-		#	payload["isTechnicalCorrection"] = True
+		# offline/korekta-techniczna.md: offlineMode: true + hashOfCorrectedInvoice, tylko sesja interaktywna
+		hash_pierwotny = (log.context_json or {}).get("hash_of_corrected_invoice")
+		if hash_pierwotny:
+			payload["offlineMode"] = True
+			payload["hashOfCorrectedInvoice"] = hash_pierwotny
 
 		return payload
 

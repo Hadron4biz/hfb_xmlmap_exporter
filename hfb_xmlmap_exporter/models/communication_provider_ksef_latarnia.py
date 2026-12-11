@@ -28,6 +28,7 @@ from datetime import timedelta
 import requests
 
 from odoo import _, api, fields, models
+from odoo.tools import sql
 from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
@@ -472,13 +473,53 @@ class CommunicationProvider(models.Model):
 class CommunicationProviderKsef(models.Model):
 	_inherit = 'communication.provider.ksef'
 
+	def _default_latarnia_config(self):
+		# 2.49: przy aktualizacji z wersji sprzed Latarni (< 2.36) Odoo wypełnia nową kolumnę istniejących konfiguracji
+		# KSeF wartością domyślną, zanim powstanie tabela Latarni - wtedy pusto (= Latarnia produkcyjna, jak w opisie pola)
+		Latarnia = self.env['communication.provider.ksef.latarnia']
+		if not sql.table_exists(self.env.cr, Latarnia._table):
+			return Latarnia
+		return Latarnia.search([
+			('environment', '=', 'production'), ('company_id', '=', self.env.company.id),
+		], limit=1)
+
+	latarnia_config_id = fields.Many2one('communication.provider.ksef.latarnia', string='Latarnia KSeF',
+		default=_default_latarnia_config, ondelete='set null', tracking=True,
+		help='Konfiguracja Latarni KSeF, z której pochodzi stan KSeF i zdarzenia dla faktur offline. Domyślnie '
+			 'Latarnia produkcyjna - także dla środowiska testowego KSeF. Do testu trybów offline wskaż (albo '
+			 'przełącz) Latarnię testową, która zgłasza awarie testowe. Puste - Latarnia produkcyjna.')
+	latarnia_testowa_na_produkcji = fields.Boolean(compute='_compute_ksef_stan')
 	ksef_stan = fields.Selection(KSEF_STAN, string='Stan KSeF (Latarnia)', compute='_compute_ksef_stan',
-		help='Stan KSeF w chwili otwarcia formularza wg komunikatów Latarni KSeF dla środowiska tej konfiguracji.')
+		help='Stan KSeF w chwili otwarcia formularza wg komunikatów wskazanej Latarni KSeF.')
 	ksef_stan_opis = fields.Text(string='Opis stanu KSeF', compute='_compute_ksef_stan')
 
+	@api.depends('environment', 'latarnia_config_id', 'latarnia_config_id.environment')
 	def _compute_ksef_stan(self):
 		Zdarzenie = self.env['ksef.latarnia.zdarzenie']
 		for config in self:
-			config.ksef_stan, config.ksef_stan_opis = Zdarzenie._ksef_stan(config.environment)
+			srodowisko = config.latarnia_config_id.environment or 'production'
+			stan, opis = Zdarzenie._ksef_stan(srodowisko)
+			config.latarnia_testowa_na_produkcji = config.environment == 'production' and srodowisko == 'test'
+			if config.latarnia_testowa_na_produkcji:
+				opis = '\n'.join([_('UWAGA: provider produkcyjny KSeF korzysta z Latarni testowej – stan KSeF i '
+					'zdarzenia dla faktur offline pochodzą z danych testowych.'), opis])
+			config.ksef_stan, config.ksef_stan_opis = stan, opis
+
+
+class AccountMoveLatarnia(models.Model):
+	"""Stan KSeF z Latarni providera KSeF faktury - baner na fakturze sprzedaży przed wysyłką (2.42)."""
+	_inherit = 'account.move'
+
+	ksef_stan_latarni = fields.Selection(KSEF_STAN, string='Stan KSeF (Latarnia)', compute='_compute_ksef_stan_latarni')
+	ksef_stan_latarni_opis = fields.Text(string='Opis stanu KSeF', compute='_compute_ksef_stan_latarni')
+
+	def _compute_ksef_stan_latarni(self):
+		for move in self:
+			config = move._ksef_konfiguracja_ksef() if move.move_type in ('out_invoice', 'out_refund') else None
+			if config and 'ksef_stan' in config._fields:
+				config.invalidate_recordset(['ksef_stan', 'ksef_stan_opis'])
+				move.ksef_stan_latarni, move.ksef_stan_latarni_opis = config.ksef_stan, config.ksef_stan_opis
+			else:
+				move.ksef_stan_latarni = move.ksef_stan_latarni_opis = False
 
 #EoF
