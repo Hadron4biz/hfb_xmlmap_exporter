@@ -103,7 +103,8 @@ class CommunicationProviderKsefSign(models.Model):
 		config = self.sudo()
 		if not config.sign_keystore_p12:
 			raise UserError(_("Brak certyfikatu KSeF do trybu offline (SIGN keystore) w konfiguracji KSeF."))
-		surowe = config.sign_keystore_p12.raw
+		# bin_size=False: klient WWW Odoo 18/19 czyta formularz z bin_size=True - raw byłby rozmiarem pliku (2.59)
+		surowe = config.sign_keystore_p12.with_context(bin_size=False).raw
 		surowe = getattr(surowe, "content", surowe)		# Odoo 20: obiekt binarny
 		haslo = (config.sign_keystore_password or "").encode("utf-8") or None
 		try:

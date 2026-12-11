@@ -27,7 +27,7 @@ dla Odoo 20 i schematu faktury **FA(3)**.
 - biblioteki Python z pliku `requirements.txt`: `cryptography`, `lxml`, `markupsafe`,
   `psycopg2`, `qrcode`, `requests`,
 - dostęp z serwera do API KSeF (HTTPS, port 443),
-- certyfikat KSeF AUTH w formacie `.p12` (SIGN jest obecnie nieużywany – zob. [JAVA-CLIENT.md](JAVA-CLIENT.md)),
+- certyfikat KSeF AUTH (uwierzytelnienie) w formacie `.p12`; do faktur offline także certyfikat KSeF typu Offline (SIGN, KOD II),
 - opcjonalnie Java 17 – tylko przy wyborze backendu **Java Client**
   (patrz [JAVA-CLIENT.md](JAVA-CLIENT.md)).
 
@@ -159,18 +159,33 @@ Menu: **XET Base → Konfiguracja → Konfiguracja Dostawców → Provider KSeF*
 | **Typ autoryzacji** | `Certyfikat .p12/.pfx` lub `Token JET API` |
 | **Ścieżka do plików JAR** | tylko dla backendu Java (domyślnie `/opt/ksef/client/`) |
 
-### 5.3. Certyfikaty
+### 5.3. Zakładki zależne od typu autoryzacji
 
-Na zakładce **Certyfikat**:
+Kolejność zakładek: przy typie `Certyfikat .p12/.pfx` – **Certyfikat Podstawowy**, **Tryb Offline**,
+**Konfiguracja importu**; przy typie `Token JET API` – **Token**, **Tryb Offline**, **Konfiguracja importu**.
+Dalej **Opcje**.
+
+Zakładka **Certyfikat Podstawowy**:
 
 - **NIP Firmy** – 10 cyfr, wymagany do uwierzytelnienia,
 - **AUTH keystore (.p12)** i hasło – certyfikat uwierzytelniający,
-- **SIGN keystore (.p12)** i hasło – opcjonalny, obecnie nieużywany (zob. [JAVA-CLIENT.md](JAVA-CLIENT.md),
-  „Certyfikaty AUTH i SIGN”),
+- **Dane certyfikatu AUTH** – informacyjnie: typ, właściciel, wystawca, numer seryjny, ważność, klucz; ramka zielona
+  (ważny), żółta (wygasa w ciągu 30 dni) albo czerwona (wygasł, zły typ, nie da się otworzyć pliku lub hasła);
+  **Identyfikator właściciela** (PESEL albo NIP z certyfikatu) widzi tylko administrator,
 - **Klucz publiczny MF (PEM)** – uzupełniany przyciskiem **Pobierz klucze publiczne MF**.
 
-Zamiast ręcznego wgrywania plików można użyć kreatora **Importuj certyfikaty**,
-który przyjmuje pliki z aplikacji MF, tworzy pliki `.p12` i zapisuje je w konfiguracji.
+Zakładka **Tryb Offline**: **SIGN keystore (.p12)** i hasło – certyfikat KSeF typu Offline do KOD II
+na fakturach offline (pkt 6.4), pod nim **Dane certyfikatu OFFLINE** – jak dla AUTH.
+
+Zakładka **Token**: klucz i token oraz **Wybierz uprawnienia powiązane z tokenem** (wystawianie faktur,
+przeglądanie faktur, przeglądanie uprawnień, zarządzanie uprawnieniami, zarządzanie jednostkami podrzędnymi,
+przeglądanie historii sesji – generowanie UPO). Uprawnienia są na razie tylko zapisywane – moduł ich nie sprawdza.
+
+Zamiast ręcznego wgrywania plików można użyć kreatora **Importuj certyfikaty** (zakładka **Certyfikat Podstawowy**):
+certyfikat AUTH (klucz, certyfikat, hasło klucza – wymagany), certyfikat OFFLINE/SIGN (opcjonalny) i hasło dla
+wygenerowanego `.p12`; przyciski **Import** i **Odrzuć**. Kreator sprawdza typ certyfikatów (AUTH – uwierzytelniający,
+OFFLINE – typu Offline) i ich ważność, tworzy pliki `.p12` i zapisuje je w konfiguracji; bez plików OFFLINE
+dotychczasowy certyfikat offline zostaje, backend komunikacji się nie zmienia.
 Przygotowanie certyfikatów: [docs/przygotowanie-certyfikatow.md](docs/przygotowanie-certyfikatow.md).
 
 ### 5.4. Opcje
@@ -182,7 +197,7 @@ Przygotowanie certyfikatów: [docs/przygotowanie-certyfikatow.md](docs/przygotow
 
 ### 5.5. Import faktur
 
-Zakładka **Import Configuration**:
+Zakładka **Konfiguracja importu**:
 
 - **Szablon importu faktur**, **Import faktur włączony**,
 - **Częstotliwość importu (godziny)** – co ile godzin import listy faktur (zadanie cron sprawdza to co godzinę),
@@ -327,7 +342,7 @@ sprawdzany ze schemą XSD. Cofnięcie faktury do szkicu kasuje wynik weryfikacji
 **Wydruk dla klienta:** od chwili wystawienia offline **Drukuj** i **Wyślij** dają fakturę z dwoma kodami QR:
 KOD I (napis „OFFLINE”, po nadaniu numeru – numer KSeF) i KOD II (napis „CERTYFIKAT”). KOD II wymaga certyfikatu
 KSeF typu Offline (Aplikacja Podatnika KSeF – osobny od certyfikatu do uwierzytelnienia), wgranego w konfiguracji KSeF
-na karcie **Tryb offline** (plik .p12 i hasło). Bez ważnego certyfikatu wydruk faktury offline jest zatrzymany.
+na karcie **Tryb Offline** (plik .p12 i hasło; także kreatorem **Importuj certyfikaty**). Bez ważnego certyfikatu wydruk faktury offline jest zatrzymany.
 Faktura z awarii całkowitej drukuje się bez kodów QR.
 Przycisk **Faktura KSeF** (wydruk z XML) działa także dla faktury offline: tworzy załącznik
 `KSeF-OFFLINE-<numer faktury>.pdf` z obydwoma kodami; po nadaniu numeru KSeF powstaje osobny `KSeF-<numer KSeF>.pdf`.
@@ -367,8 +382,11 @@ i pobierz komunikaty – Latarnia testowa zgłasza awarie testowe. Na providerze
 
 ### 6.5. Korekta
 
-Dla faktury z numerem KSeF dostępny jest przycisk **Korekta KSeF**, który tworzy
-fakturę korygującą powiązaną z oryginałem.
+Dla faktury z numerem KSeF dostępny jest przycisk **Korekta KSeF**, który otwiera kreator
+z ustawieniami korekty: **Przyczyna korekty** (`PrzyczynaKorekty`, wymagana), **Typ skutku korekty**
+(`TypKorekty` 1/2/3, wymagany, bez wartości domyślnej), **Data faktury korygującej**, **Dziennik korekt KSeF**
+i **Dziennik not technicznych** (domyślnie z ustawień poniżej). Dokumenty powstają dopiero po kliknięciu
+**Utwórz korektę**; **Odrzuć** zamyka kreator bez zmian.
 
 Odoo tworzy przy tym dwa dokumenty:
 
@@ -520,6 +538,44 @@ przechodzi się przyciskiem w nagłówku formularza.
 
 Dane techniczne logu (tokeny sesji, treść żądań i odpowiedzi, zakładki **Payload**,
 **Zaawansowane**, **Historia**) widzi wyłącznie **Administrator szablonów XET**.
+
+**Faktury KSeF** – pierwsza pozycja w menu **Klienci** (faktury sprzedaży wszystkich rodzajów KSeF, bez not
+technicznych) i **Dostawcy** (faktury zakupowe z numerem KSeF – pobrane z KSeF).
+
+Na listach faktur (także standardowych) filtry **KSeF: VAT**, **KOR**, **ZAL**, **ROZ**, **KOR_ZAL**, **KOR_ROZ**,
+**UPR**, **KSeF: korekty**, **Z numerem KSeF**, **Bez numeru KSeF** i grupowanie **Rodzaj faktury KSeF**.
+
+Kreatory KSeF (certyfikaty, korekta, wystawienie offline, korekta techniczna, KSeF niedostępny) mają u góry
+ramkę pomocy ze znakiem „?” i odnośnikiem **Dokumentacja →**.
+
+### Biała lista VAT i MPP
+
+Przycisk **Sprawdź na białej liście** na fakturze (widoczny zawsze; bez wybranego rachunku pokazuje komunikat) sprawdza w Wykazie podatników VAT (API Ministerstwa Finansów)
+rachunek z faktury na dzień faktury: przy sprzedaży – NIP firmy i jej rachunek, przy zakupie – NIP i rachunek
+dostawcy. Wynik z identyfikatorem zapytania MF (dowód sprawdzenia) trafia na zakładkę **Biała lista VAT**
+faktury, do historii faktury i do rejestru **Dostawcy → Biała lista VAT** (tylko do odczytu).
+
+**Ustawienia → Księgowość → Biała lista VAT i MPP** (per firma):
+
+| Ustawienie | Działanie |
+|---|---|
+| Automatycznie – faktury sprzedaży | sprawdzenie przy zatwierdzeniu faktury sprzedaży |
+| Automatycznie – faktury zakupowe | sprawdzenie przy imporcie z KSeF i przy zatwierdzeniu faktury zakupowej |
+| Próg ostrzeżenia – biała lista | kwota brutto, od której faktura bez pozytywnego sprawdzenia dostaje ostrzeżenie (domyślnie 15 000) |
+| Próg ostrzeżenia – MPP | kwota brutto, od której faktura z pozycjami z zał. 15 bez P_18A dostaje ostrzeżenie (domyślnie 15 000) |
+
+Ostrzeżenia są na formularzu faktury i w oknie **Zarejestruj płatność** (faktury zakupowe) – nie blokują
+zatwierdzenia ani płatności. Brak połączenia z MF zapisuje wynik „Błąd sprawdzenia” i nie przerywa importu
+ani zatwierdzenia. Import z KSeF przypisuje fakturze rachunek dostawcy z XML (pierwszy
+`Platnosc/RachunekBankowy/NrRB`; brakujący rachunek zakłada u dostawcy). Filtry na listach faktur:
+**Biała lista: brak pozytywnego sprawdzenia**, **MPP: zał. 15 bez P_18A**.
+
+Faktura bez rachunku: przycisk sprawdza sam NIP (status VAT podmiotu: czynny / zwolniony / niezarejestrowany,
+z identyfikatorem zapytania MF). Ostrzeżenie progu zostaje – bez rachunku nie da się potwierdzić rachunku.
+
+**MPP:** znacznik **Zał. 15 (MPP)** na produkcie (zakładka księgowa, obok podatków) albo na pozycji faktury.
+Ostrzeżenie MPP podpowiada czynność: sprzedaż – ustawić „Mechanizm podzielonej płatności (MPP)” = 1 na zakładce
+KSeF; zakup – zapłacić w MPP; pozycje z produktem z zał. 15 bez znacznika – zaznaczyć „Zał. 15 (MPP)”.
 
 ---
 

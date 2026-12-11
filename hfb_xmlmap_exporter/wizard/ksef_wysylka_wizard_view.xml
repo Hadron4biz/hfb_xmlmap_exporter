@@ -8,6 +8,11 @@
 			<form string="KSeF niedostępny">
 				<field name="move_id" invisible="1"/>
 				<field name="ksef_stan" invisible="1"/>
+				<!-- Pomoc kontekstowa (2.61) -->
+				<div class="o_hfb_pomoc" role="note">
+					<div>Latarnia KSeF zgłasza niedostępność KSeF. Fakturę można wystawić w trybie offline i dosłać później.
+						<a class="o_hfb_pomoc_link" href="/hfb_xmlmap_exporter/static/description/doc/uzytkownik/06-offline.html" target="_blank">Dokumentacja →</a></div>
+				</div>
 				<div class="alert alert-warning" role="alert" invisible="ksef_stan != 'maintenance'">
 					<strong>Latarnia KSeF: planowana niedostępność KSeF</strong>
 				</div>

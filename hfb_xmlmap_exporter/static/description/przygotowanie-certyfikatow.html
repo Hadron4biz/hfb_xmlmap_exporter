@@ -34,142 +34,96 @@
 </head>
 <body>
 
-<h1>Import certyfikatów KSeF (.p12)</h1>
+<h1 id="top">Import certyfikatów KSeF (.p12)</h1>
 
-<p>Instrukcja opisuje przygotowanie certyfikatów do integracji z KSeF oraz ich wgranie w systemie.</p>
+<p>Instrukcja opisuje pobranie certyfikatów z Aplikacji Podatnika KSeF i ich wgranie kreatorem
+<strong>Importuj certyfikaty</strong> w konfiguracji KSeF.</p>
 
 <div style="background:#f8f8f8; padding:15px; border:1px solid #ddd; margin-bottom:20px;">
     <strong>📑 Spis treści</strong>
     <ul>
-        <li><a href="#sekcja1">1. Wybór wariantu w wizardzie</a></li>
+        <li><a href="#sekcja1">1. Jakie certyfikaty</a></li>
         <li><a href="#sekcja2">2. Aplikacja Podatnika KSeF</a></li>
-        <li><a href="#sekcja3">3. Import w wizardzie</a></li>
+        <li><a href="#sekcja3">3. Import w kreatorze</a></li>
         <li><a href="#sekcja4">4. Wynik operacji</a></li>
         <li><a href="#sekcja5">5. A gdy pojawią się problemy</a></li>
     </ul>
 </div>
 
 ---
-<h2 id="sekcja1">1. Wybór wariantu w wizardzie</h2>
+<h2 id="sekcja1">1. Jakie certyfikaty</h2>
 
-<div class="step">
-    <strong>Krok 1:</strong> Otwórz wizard importu certyfikatów.
-</div>
-
-<div class="step">
-    <strong>Krok 2:</strong> Wybierz wariant:
-    <ul>
-        <li>Python HTTP Client – wbudowany w moduł</li>
-        <li>Java Client – zewnętrzny JAR (wymaga Javy 17)</li>
-    </ul>
-</div>
-
-<div class="img">
-    <img src="wizard_step_1.png" alt="Wybór wariantu">
-</div>
+<p>KSeF wydaje certyfikaty dwóch typów; jeden certyfikat ma tylko jeden typ:</p>
+<ul>
+    <li><strong>AUTH</strong> – typ <em>Authentication</em>, uwierzytelnienie w KSeF. Wymagany.</li>
+    <li><strong>OFFLINE (SIGN)</strong> – typ <em>Offline</em>, podpis kodu QR II (KOD II) na fakturach
+        wystawianych w trybie offline. Opcjonalny – potrzebny, gdy firma wystawia faktury offline.</li>
+</ul>
 
 <div style="text-align:right; margin-top:10px;">
-    <a href="#top" style="text-decoration:none; font-size:14px;">
-        ⬆️  Wróć na początek
-    </a>
+    <a href="#top" style="text-decoration:none; font-size:14px;">⬆️  Wróć na początek</a>
 </div>
 ---
 
-<h2 id="sekcja2">2. Aplikacja Podatnika KSeF 2.0</h2>
+<h2 id="sekcja2">2. Aplikacja Podatnika KSeF</h2>
 
-<div class="step">
-    <strong>Krok 1:</strong> Zaloguj się do aplikacji MF KSeF.
-</div>
-
-<div class="step">
-    <strong>Krok 2:</strong> Przejdź do sekcji certyfikatów.
-</div>
-
-<div class="step">
-    <strong>Krok 3:</strong> Pobierz pliki:
+<div class="step"><strong>Krok 1:</strong> Zaloguj się do Aplikacji Podatnika KSeF i przejdź do sekcji certyfikatów.</div>
+<div class="step"><strong>Krok 2:</strong> Wygeneruj i pobierz pliki (certyfikat i klucz prywatny):
     <ul>
-        <li>certyfikat-api-auth.crt</li>
-        <li>certyfikat-api-auth.key</li>
-        <li>certyfikat-api-sign.crt (opcjonalnie)</li>
-        <li>certyfikat-api-sign.key (opcjonalnie)</li>
+        <li>certyfikat uwierzytelniający: <code>.crt</code> i <code>.key</code>,</li>
+        <li>certyfikat typu Offline (opcjonalnie): <code>.crt</code> i <code>.key</code>.</li>
     </ul>
 </div>
-
-<div class="note">
-    Certyfikat SIGN jest obecnie nieużywany w komunikacji z KSeF – oba backendy uwierzytelniają się
-    podpisem XAdES certyfikatem AUTH. Kreator wymaga tylko AUTH w obu wariantach (Python i Java Client);
-    pola SIGN są opcjonalne.
-</div>
-
-<div class="img">
-    <img src="ksef_download.png" alt="Pobieranie certyfikatów">
-</div>
-
-<div class="note">
-    Upewnij się, że pliki zostały zapisane lokalnie – będą potrzebne w kolejnym kroku.
-</div>
+<div class="note">Zapisz pliki i hasła kluczy – będą potrzebne w kolejnym kroku.</div>
 
 <div style="text-align:right; margin-top:10px;">
-    <a href="#top" style="text-decoration:none; font-size:14px;">
-        ⬆️  Wróć na początek
-    </a>
+    <a href="#top" style="text-decoration:none; font-size:14px;">⬆️  Wróć na początek</a>
 </div>
 ---
 
-<h2 id="sekcja3">3. Import w wizardzie (Odoo)</h2>
+<h2 id="sekcja3">3. Import w kreatorze (Odoo)</h2>
 
-<div class="step">
-    <strong>Krok 1:</strong> Wgraj pliki .crt i .key.
-</div>
-
-<div class="step">
-    <strong>Krok 2:</strong> Podaj hasło do keystore.
-</div>
-
-<div class="step">
-    <strong>Krok 3:</strong> Kliknij "Przetwórz".
-</div>
-
-<div class="img">
-    <img src="wizard_upload.png" alt="Upload plików">
-</div>
+<div class="step"><strong>Krok 1:</strong> Otwórz konfigurację KSeF (typ autoryzacji <em>Certyfikat .p12/.pfx</em>),
+    zakładkę <strong>Certyfikat Podstawowy</strong>, i kliknij <strong>Importuj certyfikaty</strong>.</div>
+<div class="step"><strong>Krok 2:</strong> W sekcji <strong>Certyfikat AUTH</strong> wgraj klucz prywatny i certyfikat,
+    podaj hasło klucza (puste, jeśli klucz nie ma hasła).</div>
+<div class="step"><strong>Krok 3:</strong> Opcjonalnie w sekcji <strong>Certyfikat OFFLINE (SIGN)</strong> wgraj klucz
+    i certyfikat typu Offline z hasłem klucza.</div>
+<div class="step"><strong>Krok 4:</strong> Podaj <strong>Hasło dla wygenerowanego certyfikatu .p12</strong>
+    (min. 4 znaki) i kliknij <strong>Import</strong>. <strong>Odrzuć</strong> zamyka kreator bez zmian.</div>
 
 <div style="text-align:right; margin-top:10px;">
-    <a href="#top" style="text-decoration:none; font-size:14px;">
-        ⬆️  Wróć na początek
-    </a>
+    <a href="#top" style="text-decoration:none; font-size:14px;">⬆️  Wróć na początek</a>
 </div>
 ---
 
 <h2 id="sekcja4">4. Wynik operacji</h2>
 
-<div class="step">
-    System wygeneruje pliki .p12 i zapisze je w konfiguracji integracji.
-</div>
-
-<div class="img">
-    <img src="wizard_success.png" alt="Sukces">
-</div>
+<ul>
+    <li>Pliki .p12 trafiają do konfiguracji KSeF: AUTH – zakładka <strong>Certyfikat Podstawowy</strong>,
+        OFFLINE – zakładka <strong>Tryb Offline</strong>. Hasło .p12 zapisuje się w konfiguracji.</li>
+    <li>Wgrane certyfikaty zastępują dotychczasowe. Bez plików OFFLINE dotychczasowy certyfikat offline zostaje.</li>
+    <li>W historii konfiguracji (chatter) pojawia się wpis z numerem seryjnym i datą ważności certyfikatów.</li>
+</ul>
 
 <div style="text-align:right; margin-top:10px;">
-    <a href="#top" style="text-decoration:none; font-size:14px;">
-        ⬆️  Wróć na początek
-    </a>
+    <a href="#top" style="text-decoration:none; font-size:14px;">⬆️  Wróć na początek</a>
 </div>
 ---
 
 <h2 id="sekcja5">5. A gdy pojawią się problemy</h2>
 
 <ul>
-    <li>Niepoprawne hasło do keystore</li>
-    <li>Niekompletne pliki (.crt bez .key)</li>
-    <li>Błędny format pliku</li>
+    <li><strong>Niepoprawne hasło klucza prywatnego</strong> – sprawdź hasło z Aplikacji Podatnika.</li>
+    <li><strong>Niekompletne pliki</strong> – certyfikat bez klucza (albo odwrotnie); OFFLINE podany musi być kompletny.</li>
+    <li><strong>„nie jest certyfikatem uwierzytelniającym” / „nie jest certyfikatem KSeF typu Offline”</strong> –
+        pliki trafiły do niewłaściwej sekcji; zamień je miejscami.</li>
+    <li><strong>Certyfikat wygasł albo jest ważny dopiero od…</strong> – wygeneruj nowy certyfikat.</li>
+    <li><strong>Nieobsługiwany algorytm</strong> – KSeF przyjmuje klucze RSA albo EC (krzywa P-256).</li>
 </ul>
 
 <div style="text-align:right; margin-top:10px;">
-    <a href="#top" style="text-decoration:none; font-size:14px;">
-        ⬆️  Wróć na początek
-    </a>
+    <a href="#top" style="text-decoration:none; font-size:14px;">⬆️  Wróć na początek</a>
 </div>
 ---
 

@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+	<!-- Biała lista VAT (API MF) i ostrzeżenia MPP (2.62) -->
+
+	<!-- Rejestr sprawdzeń -->
+	<record id="view_ksef_biala_lista_list" model="ir.ui.view">
+		<field name="name">ksef.biala.lista.list</field>
+		<field name="model">ksef.biala.lista</field>
+		<field name="arch" type="xml">
+			<list string="Sprawdzenia na białej liście VAT" create="false" edit="false" delete="false"
+				  decoration-success="status == 'correct'" decoration-danger="status == 'incorrect'"
+				  decoration-warning="status == 'error'">
+				<field name="create_date" string="Sprawdzono"/>
+				<field name="create_uid" string="Użytkownik"/>
+				<field name="move_id"/>
+				<field name="data_sprawdzenia"/>
+				<field name="nip"/>
+				<field name="rachunek"/>
+				<field name="status"/>
+				<field name="status_vat" optional="show"/>
+				<field name="request_id"/>
+				<field name="komunikat" optional="hide"/>
+				<field name="company_id" groups="base.group_multi_company" optional="hide"/>
+			</list>
+		</field>
+	</record>
+
+	<record id="view_ksef_biala_lista_form" model="ir.ui.view">
+		<field name="name">ksef.biala.lista.form</field>
+		<field name="model">ksef.biala.lista</field>
+		<field name="arch" type="xml">
+			<form string="Sprawdzenie na białej liście VAT" create="false" edit="false" delete="false">
+				<sheet>
+					<group>
+						<group>
+							<field name="move_id"/>
+							<field name="create_date" string="Sprawdzono"/>
+							<field name="create_uid" string="Użytkownik"/>
+							<field name="data_sprawdzenia"/>
+							<field name="company_id" groups="base.group_multi_company"/>
+						</group>
+						<group>
+							<field name="nip"/>
+							<field name="rachunek"/>
+							<field name="status"/>
+							<field name="konto_przypisane"/>
+							<field name="status_vat"/>
+							<field name="request_id"/>
+							<field name="czas_odpowiedzi"/>
+						</group>
+					</group>
+					<field name="komunikat"/>
+					<field name="odpowiedz" groups="base.group_system"/>
+				</sheet>
+			</form>
+		</field>
+	</record>
+
+	<record id="view_ksef_biala_lista_search" model="ir.ui.view">
+		<field name="name">ksef.biala.lista.search</field>
+		<field name="model">ksef.biala.lista</field>
+		<field name="arch" type="xml">
+			<search>
+				<field name="move_id"/>
+				<field name="nip"/>
+				<field name="rachunek"/>
+				<field name="request_id"/>
+				<filter name="status_correct" string="Na białej liście" domain="[('status', '=', 'correct')]"/>
+				<filter name="status_incorrect" string="Spoza białej listy" domain="[('status', '=', 'incorrect')]"/>
+				<filter name="status_error" string="Błąd sprawdzenia" domain="[('status', '=', 'error')]"/>
+				<filter name="group_status" string="Wynik" context="{'group_by': 'status'}"/>
+			</search>
+		</field>
+	</record>
+
+	<record id="action_ksef_biala_lista" model="ir.actions.act_window">
+		<field name="name">Biała lista VAT</field>
+		<field name="res_model">ksef.biala.lista</field>
+		<field name="view_mode">list,form</field>
+	</record>
+
+	<!-- Dostawcy → Biała lista VAT (pod „Faktury KSeF”) -->
+	<menuitem id="menu_ksef_biala_lista"
+			  name="Biała lista VAT"
+			  parent="account.menu_finance_payables"
+			  action="action_ksef_biala_lista"
+			  sequence="0"/>
+
+	<!-- Faktura: przycisk, ostrzeżenia, zakładka ze sprawdzeniami -->
+	<record id="view_move_form_ksef_biala_lista" model="ir.ui.view">
+		<field name="name">account.move.form.ksef.biala.lista</field>
+		<field name="model">account.move</field>
+		<field name="inherit_id" ref="account.view_move_form"/>
+		<field name="arch" type="xml">
+			<xpath expr="//header" position="inside">
+				<button name="action_ksef_bl_sprawdz" type="object" string="Sprawdź na białej liście"
+						invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund') or state == 'cancel'"/>
+			</xpath>
+			<xpath expr="//div[@name='button_box']" position="after">
+				<div class="alert alert-warning" role="alert" invisible="not ksef_bl_ostrzezenie">
+					<strong>Biała lista VAT: </strong><field name="ksef_bl_ostrzezenie" readonly="1" class="d-inline"/>
+				</div>
+				<div class="alert alert-warning" role="alert" invisible="not ksef_mpp_ostrzezenie">
+					<strong>MPP: </strong><field name="ksef_mpp_ostrzezenie" readonly="1" class="d-inline"/>
+				</div>
+			</xpath>
+			<xpath expr="//notebook" position="inside">
+				<page name="ksef_biala_lista" string="Biała lista VAT"
+					  invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')">
+					<group>
+						<field name="ksef_bl_stan"/>
+					</group>
+					<field name="ksef_bl_ids" readonly="1">
+						<list decoration-success="status == 'correct'" decoration-danger="status == 'incorrect'"
+							  decoration-warning="status == 'error'">
+							<field name="create_date" string="Sprawdzono"/>
+							<field name="create_uid" string="Użytkownik"/>
+							<field name="data_sprawdzenia"/>
+							<field name="nip"/>
+							<field name="rachunek"/>
+							<field name="status"/>
+							<field name="request_id"/>
+							<field name="komunikat"/>
+						</list>
+					</field>
+				</page>
+			</xpath>
+		</field>
+	</record>
+
+	<!-- Produkt: znacznik zał. 15 (MPP) - podstawa ostrzeżenia MPP (2.64) -->
+	<record id="product_template_form_ksef_zal_15" model="ir.ui.view">
+		<field name="name">product.template.form.ksef.zal.15</field>
+		<field name="model">product.template</field>
+		<field name="inherit_id" ref="product.product_template_form_view"/>
+		<field name="arch" type="xml">
+			<xpath expr="//field[@name='supplier_taxes_id']" position="after">
+				<field name="ksef_zal_15"/>
+			</xpath>
+		</field>
+	</record>
+
+	<!-- Filtry na listach faktur -->
+	<record id="view_account_invoice_filter_ksef_biala_lista" model="ir.ui.view">
+		<field name="name">account.move.filter.ksef.biala.lista</field>
+		<field name="model">account.move</field>
+		<field name="inherit_id" ref="account.view_account_invoice_filter"/>
+		<field name="arch" type="xml">
+			<xpath expr="//search" position="inside">
+				<separator/>
+				<filter name="ksef_bl_niepotwierdzone" string="Biała lista: brak pozytywnego sprawdzenia"
+						domain="[('ksef_bl_stan', '!=', 'correct'), ('partner_bank_id', '!=', False)]"/>
+				<filter name="ksef_mpp_bez_p18a" string="MPP: zał. 15 bez P_18A"
+						domain="[('ksef_mpp_zal15', '=', True), ('ksef_p18a', '!=', '1')]"/>
+			</xpath>
+		</field>
+	</record>
+
+	<!-- Rejestracja płatności: ostrzeżenia dla faktur zakupowych -->
+	<record id="view_account_payment_register_form_ksef" model="ir.ui.view">
+		<field name="name">account.payment.register.form.ksef</field>
+		<field name="model">account.payment.register</field>
+		<field name="inherit_id" ref="account.view_account_payment_register_form"/>
+		<field name="arch" type="xml">
+			<xpath expr="//div[hasclass('alert-info')]" position="before">
+				<div class="alert alert-warning" role="alert" invisible="not ksef_ostrzezenia">
+					<strong>KSeF – sprawdź przed płatnością</strong>
+					<field name="ksef_ostrzezenia" readonly="1" nolabel="1"/>
+				</div>
+			</xpath>
+		</field>
+	</record>
+
+	<!-- Ustawienia → Księgowość → XET Base: biała lista i MPP -->
+	<record id="res_config_settings_view_form_ksef_biala_lista" model="ir.ui.view">
+		<field name="name">res.config.settings.view.form.ksef.biala.lista</field>
+		<field name="model">res.config.settings</field>
+		<field name="inherit_id" ref="res_config_settings_view_form_xet_base"/>
+		<field name="arch" type="xml">
+			<xpath expr="//block[@id='xet_base_settings']" position="after">
+				<block title="Biała lista VAT i MPP" id="ksef_biala_lista_settings">
+					<div class="o_hfb_pomoc" role="note">
+						<div>Weryfikacja rachunków w Wykazie podatników VAT (API Ministerstwa Finansów) i ostrzeżenia
+							przy dużych kwotach. Ostrzeżenia nie blokują zatwierdzenia ani płatności.
+							<a class="o_hfb_pomoc_link" href="/hfb_xmlmap_exporter/static/description/doc/index.html" target="_blank">Dokumentacja →</a></div>
+					</div>
+					<setting id="ksef_bl_auto_sprzedaz" string="Automatycznie – faktury sprzedaży" company_dependent="1"
+							 help="Przy zatwierdzeniu faktury sprzedaży sprawdzany jest NIP firmy i rachunek z faktury. Wyłączone: tylko przyciskiem „Sprawdź na białej liście”.">
+						<field name="ksef_bl_auto_sprzedaz"/>
+					</setting>
+					<setting id="ksef_bl_auto_zakup" string="Automatycznie – faktury zakupowe" company_dependent="1"
+							 help="Przy imporcie faktury z KSeF (rachunek z XML) i przy zatwierdzeniu faktury zakupowej sprawdzany jest NIP i rachunek dostawcy. Wyłączone: tylko przyciskiem.">
+						<field name="ksef_bl_auto_zakup"/>
+					</setting>
+					<setting id="ksef_bl_prog" string="Próg ostrzeżenia – biała lista" company_dependent="1"
+							 help="Faktura o kwocie brutto od tej wartości bez pozytywnego sprawdzenia rachunku dostaje ostrzeżenie (faktura, rejestracja płatności). 0 – bez ostrzeżeń.">
+						<field name="ksef_bl_prog"/>
+					</setting>
+					<setting id="ksef_mpp_prog" string="Próg ostrzeżenia – MPP" company_dependent="1"
+							 help="Faktura z pozycjami z zał. 15 o kwocie brutto od tej wartości bez oznaczenia MPP (P_18A) dostaje ostrzeżenie. 0 – bez ostrzeżeń.">
+						<field name="ksef_mpp_prog"/>
+					</setting>
+				</block>
+			</xpath>
+		</field>
+	</record>
+
+</odoo>

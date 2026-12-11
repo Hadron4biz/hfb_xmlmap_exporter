@@ -1466,6 +1466,12 @@ class CommunicationLog(models.Model):
 				# VAT zgodny z dokumentem (P_14_x) - różnice z zaokrągleń
 				chatter += log._ksef_align_imported_taxes(invoice, xml_root, rodzaj)
 				chatter += log._ksef_check_imported_total(invoice, xml_root, rodzaj)
+				# Rachunek dostawcy z XML (NrRB) i biała lista VAT (2.62) - błąd nie przerywa importu
+				try:
+					chatter += invoice._ksef_bl_po_imporcie(xml_root)
+				except Exception as e:
+					_logger.warning("Biała lista VAT / rachunek z importu: %s", e)
+					chatter.append("⚠️ Nie przypisano rachunku dostawcy z faktury KSeF: %s" % escape(str(e)))
 
 				if chatter != []:
 					invoice.message_post(

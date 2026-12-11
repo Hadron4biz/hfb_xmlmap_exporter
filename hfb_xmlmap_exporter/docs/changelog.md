@@ -1,5 +1,137 @@
 # Historia zmian
 
+## [2.64] – 2026-12-11
+
+Wersja modułu: `20.0.2.64`.
+
+- Biała lista VAT: faktura bez rachunku – przycisk (i tryb automatyczny) sprawdza sam NIP:
+  `GET /api/search/nip/{nip}?date=`, status VAT podmiotu (Czynny / Zwolniony / Niezarejestrowany, brak w wykazie)
+  z `requestId`; nowe pole **Status VAT (MF)** w rejestrze. Ostrzeżenie progu dla faktury bez rachunku
+  zostaje (rachunku nie da się potwierdzić) – z podpowiedzią, co zrobić.
+- MPP: znacznik **Zał. 15 (MPP)** na produkcie (obok podatków); faktura z takim produktem liczy się jak
+  faktura z pozycjami z zał. 15. Ostrzeżenie MPP z sugestią czynności: sprzedaż – ustawić P_18A = 1 na zakładce
+  KSeF, zakup – zapłacić w MPP, nieoznaczone pozycje – zaznaczyć „Zał. 15 (MPP)”. Bez automatycznych zmian.
+- Testy: sam NIP (czynny, zwolniony, brak w wykazie), ostrzeżenie bez rachunku, MPP ze znacznika produktu.
+
+## [2.63] – 2026-12-11
+
+Wersja modułu: `20.0.2.63`.
+
+- Biała lista VAT: przycisk **Sprawdź na białej liście** widoczny na fakturach sprzedaży i zakupu (także
+  korektach) zawsze, oprócz anulowanych – wcześniej znikał bez wybranego rachunku. Bez rachunku: komunikat
+  „wybierz rachunek (sprzedaż: rachunek firmy, zakup: rachunek dostawcy) i sprawdź ponownie”.
+- Testy: widoczność przycisku i komunikat bez rachunku (bez zapytania do MF).
+
+## [2.62] – 2026-12-11
+
+Wersja modułu: `20.0.2.62`. Biała lista VAT (API MF) i ostrzeżenia MPP – stały element providera KSeF
+(zamiast osobnego modułu hfb_mf_white_list, napisane od nowa).
+
+- Przycisk **Sprawdź na białej liście** na fakturze: NIP i rachunek (sprzedaż – firma, zakup – dostawca) na dzień
+  faktury; zapytanie `GET /api/check/nip/{nip}/bank-account/{rachunek}?date=` z limitem czasu; wynik z `requestId`
+  w rejestrze **Dostawcy → Biała lista VAT** (tylko do odczytu), na zakładce faktury i w historii.
+- Ustawienia per firma: automatyczne sprawdzanie osobno dla sprzedaży (przy zatwierdzeniu) i zakupów (przy
+  imporcie z KSeF i zatwierdzeniu); progi ostrzeżeń – biała lista i MPP (domyślnie 15 000).
+- Ostrzeżenia bez blokad: formularz faktury i okno **Zarejestruj płatność** (zakupy). Błąd sieci / MF nie
+  blokuje importu ani zatwierdzenia.
+- Import z KSeF: rachunek dostawcy z `Platnosc/RachunekBankowy/NrRB` przypisany do faktury (brakujący
+  zakładany u dostawcy).
+- Filtry: **Biała lista: brak pozytywnego sprawdzenia**, **MPP: zał. 15 bez P_18A**.
+- Poprawka: import szablonu z JSON odtwarza zależne pliki XSD (`KodyKrajow`, `ElementarneTypyDanych`,
+  `StrukturyDanych`) zapisane w eksporcie. Wcześniej walidacja pobierała je z sieci (crd.gov.pl) - przy braku
+  połączenia schema się nie wczytywała (także losowe błędy testów XSD).
+- Testy: 11 testów białej listy i MPP na podstawionych odpowiedziach MF; import szablonu odtwarza zależne XSD
+  (schema wczytana bez sieci).
+
+## [2.61] – 2026-12-11
+
+Wersja modułu: `20.0.2.61`. Pomoc kontekstowa, listy faktur KSeF.
+
+- **Pomoc kontekstowa** – stały element: ramka `.o_hfb_pomoc` (znak „?” rysowany w CSS – ten sam wygląd w Odoo
+  18, 19 i 20), krótki tekst i odnośnik **Dokumentacja →**. W kreatorach: certyfikaty, Korekta KSeF, wystawienie
+  OFFLINE, korekta techniczna, KSeF niedostępny.
+  Odnośniki prowadzą do stron dokumentacji użytkownika (`doc/uzytkownik/`) i „przygotowanie certyfikatów”.
+- Kreator **Korekta KSeF**: pole **Dziennik not technicznych** niewidoczne (wartość z ustawień #24).
+- Listy faktur: filtry **KSeF: VAT / KOR / ZAL / ROZ / KOR_ZAL / KOR_ROZ / UPR**, **KSeF: korekty**,
+  **Z numerem KSeF**, **Bez numeru KSeF** i grupowanie **Rodzaj faktury KSeF** (sprzedaż i zakupy).
+- Menu: **Klienci → Faktury KSeF** (faktury sprzedaży wszystkich rodzajów KSeF, bez not technicznych) i
+  **Dostawcy → Faktury KSeF** (zakupy z numerem KSeF) – pierwsze pozycje, nad standardowymi.
+- Testy: pomoc w kreatorach (odnośnik do istniejącego pliku), dziennik not niewidoczny, filtry i grupowanie,
+  menu, lista sprzedaży bez not technicznych.
+
+## [2.60] – 2026-12-11
+
+Wersja modułu: `20.0.2.60`. Kreator „Korekta KSeF”.
+
+- Przycisk **Korekta KSeF** otwiera kreator zamiast pytania „Czy chcesz kontynuować?” – dokumenty powstają dopiero
+  po **Utwórz korektę**, **Odrzuć** zamyka bez zmian. W kreatorze: dane faktury korygowanej (numer, data, numer
+  KSeF, rodzaj korekty KOR/KOR_ZAL/KOR_ROZ), **Przyczyna korekty** (wymagana), **Typ skutku korekty** 1/2/3
+  (wymagany, bez wartości domyślnej; schemat FA(3) `TTypKorekty`), **Data faktury korygującej**, **Dziennik korekt
+  KSeF** i **Dziennik not technicznych** (domyślnie z ustawień #24, do zmiany).
+- Ustawienia trafiają na dokumenty: przyczyna – `ref` (z niego szablon bierze `PrzyczynaKorekty`) i „Przyczyna
+  korekty”, typ – „Typ korekty” (`TypKorekty`), data – data faktury korygującej i noty technicznej, dzienniki.
+  Dotąd korekta dostawała typ „0 – To nie jest korekta”, przez co XML nie miał wierszy przed/po do czasu ręcznej
+  zmiany typu.
+- `action_create_ksef_correction` przyjmuje ustawienia kreatora jako parametry; bez nich działa jak dotąd.
+- Dokumentacja: `USER_GUIDE.md` (6.5), strona użytkownika „Korekta faktury” (05).
+- Testy: kreator (otwarcie bez tworzenia dokumentów, brak potwierdzenia na przycisku, odmowa bez numeru KSeF, pola
+  wymagane, dzienniki z ustawień, korekta z ustawieniami kreatora i XML z `TypKorekty`, `PrzyczynaKorekty`,
+  `StanPrzed`).
+
+## [2.59] – 2026-12-11
+
+Wersja modułu: `20.0.2.59`. Poprawka podglądu certyfikatów w formularzu konfiguracji KSeF.
+
+- Odoo 18 i 19: **Dane certyfikatu AUTH/OFFLINE** pokazywały „Nie można otworzyć pliku .p12” mimo poprawnych
+  certyfikatów, a zakładka Tryb Offline – fałszywe ostrzeżenie o braku certyfikatu Offline (od 2.46). Przyczyna:
+  klient WWW czyta formularz z kontekstem `bin_size=True`, w którym załącznik zwraca rozmiar pliku zamiast
+  zawartości. Odczyt pliku .p12 wymusza teraz zawartość (`bin_size=False`). Wysyłka i wydruk KOD II nie były
+  dotknięte; certyfikatów nie trzeba importować ponownie.
+- Dokładniejszy komunikat w ramce: plik, który nie jest plikiem .p12, oraz złe hasło albo uszkodzony plik;
+  plik zapisany podwójnie w base64 – odczytywany jak przy wysyłce.
+- Testy: odczyt danych certyfikatów tak jak formularz (`bin_size=True`), plik, który nie jest .p12, złe hasło.
+
+## [2.58] – 2026-12-11
+
+Wersja modułu: `20.0.2.58`. Dane certyfikatów w konfiguracji KSeF, porządki formularza.
+
+- Konfiguracja KSeF: **Dane certyfikatu AUTH** (zakładka Certyfikat Podstawowy) i **Dane certyfikatu OFFLINE**
+  (zakładka Tryb Offline) – informacyjnie, z wgranego pliku .p12: typ (Authentication/Offline wg keyUsage),
+  właściciel, wystawca, numer seryjny, ważność, klucz. Ramka zielona – ważny, żółta – wygasa w ciągu 30 dni,
+  czerwona – wygasł, zły typ, brak klucza, nie da się otworzyć pliku lub hasła. **Identyfikator właściciela**
+  (PESEL/NIP z certyfikatu) – tylko dla administratora.
+- Usunięta zakładka **Sesja KSeF v2** (sam nieaktualny opis, bez pól).
+- Kreator **Importuj certyfikaty**: hasło .p12 w osobnej sekcji **Plik .p12** (z linią, jak sekcje AUTH i OFFLINE).
+- Testy: dane certyfikatu (brak, po imporcie, wygasa, zły typ, złe hasło), identyfikator tylko dla administratora,
+  brak zakładki Sesja KSeF v2, sekcje kreatora.
+
+## [2.57] – 2026-12-11
+
+Wersja modułu: `20.0.2.57`. Kreator certyfikatów i zakładki konfiguracji KSeF.
+
+- Kreator **Importuj certyfikaty** od nowa: bez wyboru backendu (Python/Java); sekcje **Certyfikat AUTH**
+  (klucz prywatny, certyfikat, hasło klucza – wymagany) i **Certyfikat OFFLINE (SIGN)** do KOD II (opcjonalny),
+  **Hasło dla wygenerowanego certyfikatu .p12** (bez powtórzenia); przyciski tylko **Import** i **Odrzuć**
+  (dotąd: Importuj i konwertuj, Anuluj, Zapisz, Odrzuć). Bez stanów, logu i pola „Nadpisz istniejące”.
+- Import: kontrola typu certyfikatu po keyUsage (AUTH – Digital Signature, OFFLINE – Non-Repudiation; ksef-docs
+  `certyfikaty-KSeF.md`) i ważności AUTH; wpis w chatterze konfiguracji (nr seryjny, ważność), powiadomienie
+  i zamknięcie kreatora. Naprawione: import samego AUTH kasował certyfikat OFFLINE i przestawiał backend
+  komunikacji – teraz certyfikat offline zostaje, backend bez zmian. Bez `commit` w trakcie importu.
+- Przycisk **Importuj certyfikaty**: jedna ikona certyfikatu (`verified`, ikony Odoo 20), bez emoji.
+- Konfiguracja KSeF – kolejność zakładek: **Certyfikat Podstawowy** | **Tryb Offline** | **Konfiguracja importu**
+  (typ autoryzacji certyfikat) albo **Token** | **Tryb Offline** | **Konfiguracja importu** (token); dalej Opcje
+  i Sesja KSeF v2. Dotychczasowe nazwy: Certyfikat, JET API Token, Import Configuration.
+- Zakładka **Token**: „Wybierz uprawnienia powiązane z tokenem” – 6 pól (wystawianie faktur, przeglądanie faktur,
+  przeglądanie uprawnień, zarządzanie uprawnieniami, zarządzanie jednostkami podrzędnymi, przeglądanie historii
+  sesji – generowanie UPO), kody `TokenPermissionType` z `open-api.json`. Zaślepka: zapisywane, jeszcze
+  niesprawdzane – do implementacji tokenów.
+- Odoo 20: ikony przycisków „Uzupełnij podatki KSeF” i „Logi” Latarni (`fa-percent`, `fa-list`) nie wyświetlały się –
+  zamienione na `percent` i `format_list_bulleted` (ikony Odoo 20 bez prefiksu `fa-`).
+- Dokumentacja: `USER_GUIDE.md`, `docs/przygotowanie-certyfikatow.md`, strona „przygotowanie certyfikatów”
+  (nowy kreator, bez nieistniejących obrazków), `JAVA-CLIENT.md`; usunięte zdania „SIGN obecnie nieużywany”.
+- Testy: kreator (pola, przyciski, import AUTH z zachowaniem OFFLINE, import z OFFLINE, zamienione i wygasłe
+  certyfikaty), kolejność zakładek, uprawnienia tokenu.
+
 ## [2.56] – 2026-12-10
 
 Wersja modułu: `20.0.2.56`. Dokumentacja trybu offline KSeF – porządki (#27, etap 7).

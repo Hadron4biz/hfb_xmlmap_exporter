@@ -336,11 +336,10 @@
 						class="btn-warning"
 						invisible="not ksef_korekta_techniczna_mozliwa or xsd_validation_state != 'valid'"/>
 
-				<button name="action_create_ksef_correction"
+				<button name="action_open_ksef_korekta_wizard"
 					   type="object"
 					   string="Korekta KSeF"
 					   class="btn-info"
-					   confirm="⚠️  Wystawienie korekty KSeF dla tej faktury VAT spowoduje rozliczeniej bieżacej notą księgową i utworzenie nowej faktury w której dokonasz korekt. Czy chcesz kontynuować?"
 					   invisible="move_type in ['in_invoice', 'in_refund'] or not ksef_number and xsd_validation_state in ['none','invalid']" />
 
 				<button name="action_send_manual"

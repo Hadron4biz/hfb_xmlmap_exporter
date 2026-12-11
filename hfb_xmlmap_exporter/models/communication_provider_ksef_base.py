@@ -1326,28 +1326,50 @@ class AccountMoveKsef(models.Model):
 			result += group_lines
 		return result
 
-	def action_create_ksef_correction(self):
+	def _ksef_korekta_warunki(self):
 		self.ensure_one()
-		# ---------------------------------------------------------------------
-		# 0. WALIDACJA
-		# ---------------------------------------------------------------------
 		if self.move_type != 'out_invoice' or self.state != 'posted' or not self.ksef_number:
 			raise UserError(_(
 				"Korektę można utworzyć tylko dla zakończonej "
 				"faktury sprzedażowej wysłanej do KSeF."
 			))
 
+	def action_open_ksef_korekta_wizard(self):
+		"""Przycisk „Korekta KSeF”: kreator z ustawieniami korekty – dokumenty powstają dopiero po potwierdzeniu (2.60)."""
+		self._ksef_korekta_warunki()
+		return {
+			'type': 'ir.actions.act_window',
+			'name': _('Korekta KSeF'),
+			'res_model': 'ksef.korekta.wizard',
+			'view_mode': 'form',
+			'target': 'new',
+			'context': {'default_move_id': self.id},
+		}
+
+	def action_create_ksef_correction(self, przyczyna=None, typ_korekty=None, data=None, dziennik=None,
+			dziennik_noty=None):
+		"""Nota techniczna odwracająca fakturę i faktura korygująca w szkicu.
+		Parametry z kreatora „Korekta KSeF” (2.60); bez nich – dzisiejsza data i dzienniki z ustawień (#24)."""
+		self.ensure_one()
+		# ---------------------------------------------------------------------
+		# 0. WALIDACJA
+		# ---------------------------------------------------------------------
+		self._ksef_korekta_warunki()
+
 		# ---------------------------------------------------------------------
 		# 1. Wywołanie standardowego wizardu Odoo (identycznie jak z UI)
 		# ---------------------------------------------------------------------
 		# Nota techniczna (pełne odwrócenie faktury) - w dzienniku not technicznych z ustawień (#24)
 		company = self.company_id
+		data = data or fields.Date.context_today(self)
+		dziennik_noty = dziennik_noty or company.ksef_technical_refund_journal_id or self.journal_id
+		dziennik = dziennik or company.ksef_correction_journal_id
 		wizard = self.env['account.move.reversal'].with_context(
 			active_ids=[self.id],
 			active_model='account.move',
 		).create({
-			'date': fields.Date.context_today(self),
-			'journal_id': (company.ksef_technical_refund_journal_id or self.journal_id).id,
+			'date': data,
+			'journal_id': dziennik_noty.id,
 			'reason': _('Korekta KSeF: %s') % self.name,
 		})
 
@@ -1364,8 +1386,8 @@ class AccountMoveKsef(models.Model):
 		if refund:
 			refund.ksef_nota_techniczna = True
 		# Korekta KSeF w dzienniku korekt z ustawień (osobna numeracja); szkic bez numeru
-		if company.ksef_correction_journal_id and correction.journal_id != company.ksef_correction_journal_id:
-			correction.journal_id = company.ksef_correction_journal_id
+		if dziennik and correction.journal_id != dziennik:
+			correction.journal_id = dziennik
 
 		# ---------------------------------------------------------------------
 		# 2. OKREŚLENIE TYPU KOREKTY
@@ -1388,6 +1410,12 @@ class AccountMoveKsef(models.Model):
 			'ksef_creation_datetime': fields.Datetime.now(),
 			'xml_export_template_id': template.id,
 		})
+		# Ustawienia z kreatora (2.60): PrzyczynaKorekty (szablon czyta pole ref), TypKorekty, data korekty
+		if przyczyna:
+			correction.write({'ref': przyczyna, 'ksef_przyczyna_korekty': przyczyna})
+		if typ_korekty:
+			correction.ksef_correction_type = typ_korekty
+		correction.invoice_date = data
 
 		# ---------------------------------------------------------------------
 		# 4. POWIĄZANIE LINII (GENERYCZNE)

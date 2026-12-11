@@ -10,7 +10,7 @@
 					<button name="action_ksef_uzupelnij_podatki"
 							type="object"
 							string="Uzupełnij podatki KSeF"
-							icon="fa-percent"
+							icon="percent"
 							help="Nadaje podatkom firmy nazwy stawek z KSeF (TStawkaPodatku: 23, 8, 5, 0 KR, 0 WDT, 0 EX, zw, oo, np I, np II) i tworzy brakujące. Niczego nie usuwa."
 							confirm="Podatki planu kont dostaną nazwy stawek KSeF (np. „0% Exempt” → „zw”), brakujące zostaną utworzone. Kontynuować?"/>
 
@@ -48,8 +48,9 @@
 					
 					<!-- Notatnik z konfiguracją specyficzną -->
 					<notebook>
-						<!-- KARTA 1: JET API Token -->
-						<page string="JET API Token" invisible="auth_type != 'jet_token'">
+						<!-- Kolejność zakładek (2.57): Token | Certyfikat Podstawowy, potem Tryb Offline, Konfiguracja importu -->
+						<!-- KARTA: Token (typ autoryzacji jet_token) -->
+						<page string="Token" name="ksef_token" invisible="auth_type != 'jet_token'">
 							<group string="Konfiguracja JET API">
 								<field name="jet_api_key" 
 									   placeholder="Wpisz 32-znakowy klucz hex"/>
@@ -57,6 +58,15 @@
 								<field name="jet_api_token" 
 									   placeholder="Wklej token JET API"/>
 								
+							</group>
+							
+							<group string="Wybierz uprawnienia powiązane z tokenem" name="ksef_token_uprawnienia">
+								<field name="ksef_token_invoice_write"/>
+								<field name="ksef_token_invoice_read"/>
+								<field name="ksef_token_credentials_read"/>
+								<field name="ksef_token_credentials_manage"/>
+								<field name="ksef_token_subunit_manage"/>
+								<field name="ksef_token_introspection"/>
 							</group>
 							
 							<separator string="Informacje"/>
@@ -68,28 +78,26 @@
 								4. Skopiuj klucz i token do powyższych pól
 							</div>
 						</page>
-						
-						<!-- KARTA: Tryb offline - certyfikat KSeF typu Offline (SIGN) do KOD II (2.46) -->
-						<page string="Tryb offline" name="ksef_tryb_offline">
-							<group string="Certyfikat KSeF do trybu offline (SIGN)">
-								<field name="sign_keystore_p12"/>
-								<field name="sign_keystore_password" placeholder="Hasło do certyfikatu" password="1"/>
-								<field name="sign_certyfikat_ok" invisible="1"/>
+
+						<!-- KARTA: Token sesyjny (typ autoryzacji session_token) -->
+						<page string="Token sesyjny" invisible="auth_type != 'session_token'">
+							<group string="Konfiguracja sesji NIP">
+								<field name="company_nip" readonly="0"/>
+								
 							</group>
-							<div class="alert alert-success" role="status" invisible="not sign_certyfikat_ok">
-								<strong>Certyfikat Offline gotowy do KOD II.</strong>
-								<div><field name="sign_certyfikat_opis" readonly="1"/></div>
-							</div>
-							<div class="alert alert-warning" role="alert" invisible="sign_certyfikat_ok">
-								<strong>Brak ważnego certyfikatu Offline – faktury offline nie da się wydrukować (KOD II).</strong>
-								<div><field name="sign_certyfikat_opis" readonly="1"/></div>
-								<div>Certyfikat typu Offline wygeneruj w Aplikacji Podatnika KSeF (osobny od certyfikatu
-									do uwierzytelnienia) i wgraj plik .p12 z hasłem.</div>
+							
+							<separator string="Informacje"/>
+							<div class="alert alert-info" role="status">
+								<strong>Jak uzyskać token sesyjny:</strong><br/>
+								1. Zaloguj się do KSeF przez NIP<br/>
+								2. Wygeneruj token sesyjny w panelu API<br/>
+								3. Token jest ważny zwykle 1-24 godziny<br/>
+								4. Wklej token do powyższego pola
 							</div>
 						</page>
 
-						<!-- KARTA 2: Certyfikat -->
-						<page string="Certyfikat" invisible="auth_type != 'certificate'">
+						<!-- KARTA: Certyfikat Podstawowy (typ autoryzacji certificate) -->
+						<page string="Certyfikat Podstawowy" name="ksef_certyfikat" invisible="auth_type != 'certificate'">
 							<group name="nip" string="Konfiguracja sesji NIP">
 								<field name="company_nip" readonly="0"/>
 								
@@ -99,6 +107,13 @@
 								<field name="auth_keystore_p12"/>
 								<field name="auth_keystore_password" placeholder="Hasło do certyfikatu" password="1"/>
 
+							</group>
+							<!-- Dane certyfikatu AUTH - informacyjnie (2.58) -->
+							<group name="auth_certyfikat_dane" string="Dane certyfikatu AUTH">
+								<field name="auth_certyfikat_stan" invisible="1"/>
+								<field name="auth_certyfikat_info" nolabel="1" colspan="2" readonly="1"/>
+								<field name="auth_certyfikat_identyfikator" readonly="1"
+									   invisible="auth_certyfikat_stan == 'brak'"/>
 							</group>
 							<group name="keys_group" string="Klucze Publiczne MF">
 								<group>
@@ -122,25 +137,46 @@
 								</group>
 							</group>
 						</page>
-						
-						<!-- KARTA 3: Token sesyjny -->
-						<page string="Token sesyjny" invisible="auth_type != 'session_token'">
-							<group string="Konfiguracja sesji NIP">
-								<field name="company_nip" readonly="0"/>
-								
+
+						<!-- KARTA: Tryb offline - certyfikat KSeF typu Offline (SIGN) do KOD II (2.46) -->
+						<page string="Tryb Offline" name="ksef_tryb_offline">
+							<group string="Certyfikat KSeF do trybu offline (SIGN)">
+								<field name="sign_keystore_p12"/>
+								<field name="sign_keystore_password" placeholder="Hasło do certyfikatu" password="1"/>
+								<field name="sign_certyfikat_ok" invisible="1"/>
 							</group>
-							
-							<separator string="Informacje"/>
-							<div class="alert alert-info" role="status">
-								<strong>Jak uzyskać token sesyjny:</strong><br/>
-								1. Zaloguj się do KSeF przez NIP<br/>
-								2. Wygeneruj token sesyjny w panelu API<br/>
-								3. Token jest ważny zwykle 1-24 godziny<br/>
-								4. Wklej token do powyższego pola
+							<!-- Dane certyfikatu OFFLINE - informacyjnie (2.58) -->
+							<group name="sign_certyfikat_dane" string="Dane certyfikatu OFFLINE">
+								<field name="sign_certyfikat_stan" invisible="1"/>
+								<field name="sign_certyfikat_info" nolabel="1" colspan="2" readonly="1"/>
+								<field name="sign_certyfikat_identyfikator" readonly="1"
+									   invisible="sign_certyfikat_stan == 'brak'"/>
+							</group>
+							<div class="alert alert-warning" role="alert" invisible="sign_certyfikat_ok">
+								<strong>Bez ważnego certyfikatu Offline faktury offline nie da się wydrukować (KOD II).</strong>
+								<div>Certyfikat typu Offline wygeneruj w Aplikacji Podatnika KSeF (osobny od certyfikatu
+									do uwierzytelnienia) i wgraj plik .p12 z hasłem albo kreatorem Importuj certyfikaty.</div>
 							</div>
 						</page>
-						
-						<!-- KARTA 4: Opcje -->
+
+						<!-- KARTA: Konfiguracja importu -->
+						<page string="Konfiguracja importu" name="import_config">
+							<group string="Automatic Import Settings">
+								<field name="import_template_id" />
+								<field name="import_enabled"/>
+								<field name="import_frequency_hours"/>
+								<field name="import_last_success_date" readonly="1"/>
+								<field name="import_ksef_hwm_date"/>
+								<field name="import_ksef_resume_date"/>
+								<field name="import_next_schedule" readonly="1"/>
+								<field name="import_days_back"/>
+								<field name="import_subject_type"/>
+								<field name="import_page_size"/>
+								<field name="import_max_pages"/>
+							</group>
+						</page>
+
+						<!-- KARTA: Opcje -->
 						<page string="Opcje">
 							<group>
 								<group string="Powiadomienia dla zadań CRON">
@@ -161,39 +197,7 @@
 								</group>
 							</group>
 						</page>
-						
-						<!-- KARTA 6: Sesje KSeF v2 (SUPER PROSTA WERSJA) -->
-						<page string="Sesja KSeF v2">
-							<!-- poza <group>: div w grupie dostaje tylko kolumnę pola (pół szerokości) -->
-							<separator string="Informacje o sesji"/>
-							<div class="alert alert-info" role="status">
-								<strong>🔧 Sesje KSeF v2 - zarządzane automatycznie</strong><br/><br/>
-								System automatycznie tworzy i zarządza sesjami API.<br/>
-								Przy wysyłce faktury: 
-								<ol>
-									<li>System sprawdza czy sesja jest aktywna</li>
-									<li>Jeśli nie - tworzy nową sesję</li>
-									<li>Wysyła fakturę przez sesję</li>
-									<li>Przechowuje informacje o sesji (tylko do monitorowania)</li>
-								</ol>
-							</div>
-						</page>
 
-						<page string="Import Configuration" name="import_config">
-							<group string="Automatic Import Settings">
-								<field name="import_template_id" />
-								<field name="import_enabled"/>
-								<field name="import_frequency_hours"/>
-								<field name="import_last_success_date" readonly="1"/>
-								<field name="import_ksef_hwm_date"/>
-								<field name="import_ksef_resume_date"/>
-								<field name="import_next_schedule" readonly="1"/>
-								<field name="import_days_back"/>
-								<field name="import_subject_type"/>
-								<field name="import_page_size"/>
-								<field name="import_max_pages"/>
-							</group>
-						</page>
 
 					</notebook>
 				<chatter />

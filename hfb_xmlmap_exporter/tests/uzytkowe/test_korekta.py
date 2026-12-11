@@ -163,3 +163,77 @@ class TestKorekta(KsefTestCommon):
 		for id_podpowiedzi in ("ksef_correction_journal_hint", "ksef_technical_refund_journal_hint"):
 			self.assertIn(id_podpowiedzi, arch)
 		self.assertIn("luki w numeracji", arch)
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_uzytkowe")
+class TestKreatorKorekty(KsefTestCommon):
+	"""Kreator „Korekta KSeF” (2.60): przycisk otwiera okno z ustawieniami, dokumenty powstają po potwierdzeniu."""
+
+	def _faktura_ksef(self):
+		faktura = self.hfb_faktura(pozycje=((2, 10.0), (1, 100.0)))
+		self.hfb_nadaj_numer_ksef(faktura)
+		return faktura
+
+	def _kreator(self, faktura, **wartosci):
+		akcja = faktura.action_open_ksef_korekta_wizard()
+		Kreator = self.env[akcja["res_model"]].with_context(**akcja["context"])
+		return Kreator.create({"przyczyna": "Rabat po sprzedaży", "typ_korekty": "2", **wartosci})
+
+	def _nota(self, faktura):
+		return self.env["account.move"].search([("reversed_entry_id", "=", faktura.id)])
+
+	def test_przycisk_otwiera_kreator_bez_tworzenia_dokumentow(self):
+		faktura = self._faktura_ksef()
+		akcja = faktura.action_open_ksef_korekta_wizard()
+		self.assertEqual((akcja["res_model"], akcja["target"]), ("ksef.korekta.wizard", "new"))
+		self.assertFalse(self._nota(faktura))
+		self.assertFalse(faktura.ksef_correction_ids)
+
+	def test_przycisk_bez_potwierdzenia_w_widoku(self):
+		from lxml import etree
+		arch = self.env["account.move"].get_view(view_type="form")["arch"]
+		przycisk = etree.fromstring(arch).xpath("//button[@string='Korekta KSeF']")
+		self.assertEqual(len(przycisk), 1)
+		self.assertEqual(przycisk[0].get("name"), "action_open_ksef_korekta_wizard")
+		self.assertIsNone(przycisk[0].get("confirm"))
+
+	def test_przycisk_odmawia_bez_numeru_ksef(self):
+		with self.assertRaises(UserError):
+			self.hfb_faktura(zatwierdz=True).action_open_ksef_korekta_wizard()
+
+	def test_pola_wymagane_typ_bez_domyslnej(self):
+		pola = self.env["ksef.korekta.wizard"]._fields
+		for pole in ("przyczyna", "typ_korekty", "data", "dziennik_id", "dziennik_noty_id"):
+			self.assertTrue(pola[pole].required, pole)
+		kreator = self._kreator(self._faktura_ksef())
+		self.assertNotIn("typ_korekty", self.env["ksef.korekta.wizard"].with_context(
+			default_move_id=kreator.move_id.id).default_get(["typ_korekty"]))
+
+	def test_dzienniki_domyslnie_z_ustawien(self):
+		dziennik_korekt = self.env["account.journal"].create({"name": "Korekty KSeF", "code": "KOR", "type": "sale"})
+		dziennik_not = self.env["account.journal"].create({"name": "Noty techniczne KSeF", "code": "NTK", "type": "sale"})
+		self.env["res.config.settings"].create({"ksef_correction_journal_id": dziennik_korekt.id,
+			"ksef_technical_refund_journal_id": dziennik_not.id}).execute()
+		kreator = self._kreator(self._faktura_ksef())
+		self.assertEqual((kreator.dziennik_id, kreator.dziennik_noty_id), (dziennik_korekt, dziennik_not))
+		self.assertEqual(kreator.rodzaj_korekty, "KOR")
+
+	def test_utworz_korekte_z_ustawieniami_kreatora(self):
+		faktura = self._faktura_ksef()
+		dziennik = self.env["account.journal"].create({"name": "Korekty", "code": "KRK", "type": "sale"})
+		kreator = self._kreator(faktura, data="2026-11-10", dziennik_id=dziennik.id)
+		korekta = self.env["account.move"].browse(kreator.action_confirm()["res_id"])
+		self.assertEqual(korekta.ksef_corrects_move_id, faktura)
+		self.assertEqual((korekta.ref, korekta.ksef_przyczyna_korekty), ("Rabat po sprzedaży", "Rabat po sprzedaży"))
+		self.assertEqual(korekta.ksef_correction_type, "2")
+		self.assertEqual(str(korekta.invoice_date), "2026-11-10")
+		self.assertEqual(korekta.journal_id, dziennik)
+		self.assertEqual(self._nota(faktura).journal_id, kreator.dziennik_noty_id)
+		korekta.invoice_line_ids.sorted("sequence")[1].price_unit = 80.0
+		korekta.action_post()
+		self.assertEqual(self.hfb_bledy_xsd(korekta), [])
+		xml = self.hfb_xml(korekta)
+		xml = xml.decode() if isinstance(xml, bytes) else xml
+		for fragment in ("<TypKorekty>2</TypKorekty>", "<PrzyczynaKorekty>Rabat po sprzedaży</PrzyczynaKorekty>",
+				"<StanPrzed>1</StanPrzed>"):
+			self.assertIn(fragment, xml)

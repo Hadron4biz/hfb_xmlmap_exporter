@@ -12,10 +12,10 @@ jednym przyciskiem.
 
 ## Krok po kroku
 1. Otwórz fakturę, którą chcesz skorygować.
-2. Kliknij **Korekta KSeF** i potwierdź pytanie Odoo.
+2. Kliknij **Korekta KSeF**. W oknie **Korekta KSeF** wpisz **Przyczynę korekty**, wybierz **Typ skutku korekty** (kiedy korekta ma skutek podatkowy – jeśli nie wiesz, zapytaj księgową), sprawdź **Datę faktury korygującej** i dzienniki, potem kliknij **Utwórz korektę**. **Odrzuć** zamyka okno bez żadnych zmian.
    > **Efekt:** Odoo otwiera nową fakturę w wersji roboczej – fakturę korygującą. Ma ona **Rodzaj faktury KSeF** = **KOR**, pozycje skopiowane z faktury pierwotnej oraz pola **Nr Faktury Korygowanej** i **Korygowany dokument**. Faktura pierwotna dostaje status **Odwrócone**. Ustawienia KSeF (szablon eksportu) korekta dostaje automatycznie, dlatego od razu widać na niej panel **Historia komunikacji**.
 3. Popraw pozycje na fakturze korygującej. Wpisz prawidłowe wartości po korekcie (np. właściwą cenę), a nie samą różnicę. Odoo wyliczy różnicę sam.
-4. W polu **Typ korekty** wybierz, kiedy korekta ma skutek podatkowy. Jeśli nie wiesz – zapytaj księgową.
+4. Sprawdź pole **Typ korekty** – ma wartość wybraną w oknie; przed zatwierdzeniem możesz ją jeszcze zmienić.
 5. Zatwierdź fakturę korygującą przyciskiem **Potwierdź**.
 6. Wyślij ją do KSeF tak jak zwykłą fakturę: **Wymaga Weryfikacji**, potem **Zatwierdź wysłanie** – [Wysyłanie faktury](02-wysylka.md).
    ![Faktura korygująca po wysłaniu: Rodzaj faktury KSeF KOR, Nr KSeF, Nr Faktury Korygowanej, Korygowany dokument i Typ korekty](img/korekta-dane-kor.png)

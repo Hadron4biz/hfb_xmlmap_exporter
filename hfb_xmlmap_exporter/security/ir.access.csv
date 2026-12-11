@@ -40,4 +40,7 @@ access_ksef_dzien_wolny_user,ksef.dzien.wolny user,ksef.dzien.wolny,base.group_u
 access_ksef_dzien_wolny_manager,ksef.dzien.wolny manager,ksef.dzien.wolny,account.group_account_manager,crud,
 access_ksef_offline_wizard_user,ksef.offline.wizard user,ksef.offline.wizard,account.group_account_invoice,cru,
 access_ksef_korekta_techniczna_wizard_user,ksef.korekta.techniczna.wizard user,ksef.korekta.techniczna.wizard,account.group_account_invoice,cru,
+access_ksef_korekta_wizard_user,ksef.korekta.wizard user,ksef.korekta.wizard,account.group_account_invoice,cru,
 access_ksef_wysylka_wizard_user,ksef.wysylka.wizard user,ksef.wysylka.wizard,account.group_account_invoice,cru,
+access_ksef_biala_lista_user,ksef.biala.lista user,ksef.biala.lista,account.group_account_invoice,r,
+access_ksef_biala_lista_system,ksef.biala.lista system,ksef.biala.lista,base.group_system,crud,

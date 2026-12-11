@@ -60,6 +60,22 @@ class ResCompany(models.Model):
 		help="Dziennik not kredytowych odwracających fakturę korygowaną przy korekcie KSeF. "
 			 "Puste: dziennik faktury korygowanej.",
 	)
+	# Biała lista VAT i MPP (2.62)
+	ksef_bl_auto_sprzedaz = fields.Boolean(
+		string="Biała lista: automatycznie dla sprzedaży",
+		help="Przy zatwierdzeniu faktury sprzedaży sprawdzany jest NIP firmy i rachunek z faktury.")
+	ksef_bl_auto_zakup = fields.Boolean(
+		string="Biała lista: automatycznie dla zakupów",
+		help="Przy imporcie faktury z KSeF i przy zatwierdzeniu faktury zakupowej sprawdzany jest NIP "
+			 "i rachunek dostawcy.")
+	ksef_bl_prog = fields.Monetary(
+		string="Próg ostrzeżenia – biała lista", currency_field="currency_id", default=15000.0,
+		help="Faktura o kwocie brutto od tej wartości bez pozytywnego sprawdzenia rachunku na białej liście "
+			 "dostaje ostrzeżenie (formularz faktury, rejestracja płatności). 0 - bez ostrzeżeń.")
+	ksef_mpp_prog = fields.Monetary(
+		string="Próg ostrzeżenia – MPP", currency_field="currency_id", default=15000.0,
+		help="Faktura z pozycjami z zał. 15 o kwocie brutto od tej wartości bez oznaczenia MPP (P_18A) "
+			 "dostaje ostrzeżenie. 0 - bez ostrzeżeń.")
 
 
 class ResConfigSettings(models.TransientModel):
@@ -75,6 +91,10 @@ class ResConfigSettings(models.TransientModel):
 		related="company_id.ksef_correction_journal_id", readonly=False)
 	ksef_technical_refund_journal_id = fields.Many2one(
 		related="company_id.ksef_technical_refund_journal_id", readonly=False)
+	ksef_bl_auto_sprzedaz = fields.Boolean(related="company_id.ksef_bl_auto_sprzedaz", readonly=False)
+	ksef_bl_auto_zakup = fields.Boolean(related="company_id.ksef_bl_auto_zakup", readonly=False)
+	ksef_bl_prog = fields.Monetary(related="company_id.ksef_bl_prog", readonly=False)
+	ksef_mpp_prog = fields.Monetary(related="company_id.ksef_mpp_prog", readonly=False)
 
 	@api.model
 	def get_values(self):

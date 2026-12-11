@@ -50,7 +50,7 @@
 						<div><field name="ksef_stan_opis" readonly="1"/></div>
 					</div>
 					<div class="oe_button_box" name="button_box">
-						<button name="action_open_logs" type="object" class="oe_stat_button" icon="fa-list">
+						<button name="action_open_logs" type="object" class="oe_stat_button" icon="format_list_bulleted">
 							<field name="log_count" widget="statinfo" string="Przebiegi"/>
 						</button>
 					</div>

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 # vim: tabstop=4 softtabstop=0 shiftwidth=4 smarttab expandtab fileformat=unix
 #################################################################################
-# Wizard importu certyfikatów KSeF - wersja rozszerzona
-# Obsługuje zarówno Python backend (1 certyfikat) jak i Java backend (2 certyfikaty)
+# Kreator importu certyfikatów KSeF (2.57)
+# AUTH (uwierzytelnienie, wymagany) i OFFLINE/SIGN (KOD II, opcjonalny) -> pliki .p12 w konfiguracji
 #################################################################################
 import base64
 import logging
@@ -10,460 +10,194 @@ import subprocess
 import tempfile
 import os
 import re
-from datetime import datetime
 
-from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from cryptography import x509
+from cryptography.hazmat.primitives.serialization import pkcs12
+
+from odoo import fields, models, _
+from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
 
 
 class KsefCertificateImportWizard(models.TransientModel):
 	"""
-	Wizard uproszczonego importu certyfikatów KSeF.
-	
-	W zależności od wybranego backendu:
-	- Python: wymaga tylko certyfikatu AUTH
-	- Java: wymaga tylko certyfikatu AUTH; SIGN opcjonalny (obecnie nieużywany przez klienta Java)
-	
-	Użytkownik wgrywa pliki, system automatycznie:
-	1. Sprawdza algorytm (wymagany RSA)
-	2. Konwertuje na .p12
-	3. Weryfikuje poprawność
-	4. Zapisuje .p12 jako załączniki i hasła w konfiguracji
+	Kreator importu certyfikatów KSeF.
+
+	Użytkownik wgrywa pliki z Aplikacji Podatnika KSeF (certyfikat + klucz prywatny):
+	- AUTH – certyfikat typu Authentication (wymagany),
+	- OFFLINE (pole SIGN) – certyfikat typu Offline do KOD II (opcjonalny; ksef-docs certyfikaty-KSeF.md).
+	Kreator sprawdza algorytm i typ (keyUsage), tworzy pliki .p12 z jednym hasłem i zapisuje je w konfiguracji.
+	Bez plików OFFLINE dotychczasowy certyfikat offline zostaje. Backend komunikacji nie jest zmieniany.
 	"""
-	
+
 	_name = 'ksef.certificate.import.wizard'
 	_description = 'KSeF Certificate Import Wizard'
-	
-	# =========================================================================
-	# POLA WIZARDA
-	# =========================================================================
-	
+
 	config_id = fields.Many2one(
 		'communication.provider.ksef',
 		string='Konfiguracja KSeF',
 		required=True,
 		domain=[('auth_type', '=', 'certificate')],
-		help='Wybierz konfigurację KSeF, do której chcesz zaimportować certyfikaty'
+		help='Konfiguracja KSeF, do której trafią certyfikaty',
 	)
-	
-	# =========================================================================
-	# WYBÓR BACKENDU (KLUCZOWE!)
-	# =========================================================================
-	
-	api_backend = fields.Selection(
-		[
-			('python', 'Python HTTP Client (zalecany dla Odoo)'),
-			('java', 'Java Client (z zewnętrznym JAR)'),
-		],
-		string='Backend komunikacji',
-		required=True,
-		default='python',
-		help='''
-			Oba backendy uwierzytelniają się w KSeF podpisem XAdES jednym certyfikatem AUTH.
 
-			Python HTTP Client: wbudowany w moduł, bez dodatkowej instalacji.
+	# AUTH – uwierzytelnienie (wymagany)
+	auth_key_file = fields.Binary(string='Klucz prywatny', attachment=False,
+		help='Plik klucza prywatnego certyfikatu uwierzytelniającego (.key) z Aplikacji Podatnika KSeF')
+	auth_key_filename = fields.Char(default='certyfikat-api-auth.key')
+	auth_cert_file = fields.Binary(string='Certyfikat', attachment=False,
+		help='Plik certyfikatu uwierzytelniającego (.crt) z Aplikacji Podatnika KSeF')
+	auth_cert_filename = fields.Char(default='certyfikat-api-auth.crt')
+	auth_key_password = fields.Char(string='Hasło klucza',
+		help='Hasło klucza prywatnego; puste, jeśli klucz nie ma hasła')
 
-			Java Client: zewnętrzny JAR na oficjalnym SDK MF (wymaga Javy 17).
-			Certyfikat SIGN jest opcjonalny i obecnie nieużywany.
-		'''
-	)
-	
-	# =========================================================================
-	# WSPÓLNE POLA DLA OBU BACKENDÓW
-	# =========================================================================
-	
+	# OFFLINE (pole SIGN) – KOD II (opcjonalny)
+	sign_key_file = fields.Binary(string='Klucz prywatny', attachment=False,
+		help='Plik klucza prywatnego certyfikatu typu Offline (.key)')
+	sign_key_filename = fields.Char(default='certyfikat-api-sign.key')
+	sign_cert_file = fields.Binary(string='Certyfikat', attachment=False,
+		help='Plik certyfikatu typu Offline (.crt) – do KOD II na fakturach offline')
+	sign_cert_filename = fields.Char(default='certyfikat-api-sign.crt')
+	sign_key_password = fields.Char(string='Hasło klucza',
+		help='Hasło klucza prywatnego; puste, jeśli klucz nie ma hasła')
+
 	p12_password = fields.Char(
-		string='Hasło dla plików .p12',
+		string='Hasło dla wygenerowanego certyfikatu .p12',
 		required=True,
-		help='Hasło zabezpieczające pliki .p12 (będzie używane w konfiguracji)'
+		help='Hasło plików .p12; zapisuje się w konfiguracji KSeF',
 	)
-	
-	p12_password_confirm = fields.Char(
-		string='Potwierdź hasło',
-		required=True,
-		help='Powtórz hasło dla plików .p12'
-	)
-	
-	overwrite_existing = fields.Boolean(
-		string='Nadpisz istniejące certyfikaty',
-		default=True,
-		help='Jeśli zaznaczone, istniejące certyfikaty zostaną nadpisane'
-	)
-	
+
 	# =========================================================================
-	# POLA DLA AUTH (wspólne dla obu backendów)
+	# WALIDACJA
 	# =========================================================================
-	
-	auth_cert_file = fields.Binary(
-		string='Certyfikat AUTH (.crt)',
-		attachment=False,
-		help='Plik certyfikat-api-auth.crt pobrany z aplikacji MF KSeF'
-	)
-	
-	auth_cert_filename = fields.Char(
-		string='Nazwa pliku AUTH cert',
-		default='certyfikat-api-auth.crt'
-	)
-	
-	auth_key_file = fields.Binary(
-		string='Klucz prywatny AUTH (.key)',
-		attachment=False,
-		help='Plik certyfikat-api-auth.key pobrany z aplikacji MF KSeF'
-	)
-	
-	auth_key_filename = fields.Char(
-		string='Nazwa pliku AUTH key',
-		default='certyfikat-api-auth.key'
-	)
-	
-	auth_key_password = fields.Char(
-		string='Hasło klucza AUTH',
-		help='Hasło do klucza prywatnego (jeśli jest chroniony)'
-	)
-	
-	# =========================================================================
-	# POLA DLA SIGN (TYLKO DLA JAVA BACKEND)
-	# =========================================================================
-	
-	sign_cert_file = fields.Binary(
-		string='Certyfikat SIGN (.crt)',
-		attachment=False,
-		help='Plik certyfikat-api-sign.crt pobrany z aplikacji MF KSeF (wymagany dla Java)'
-	)
-	
-	sign_cert_filename = fields.Char(
-		string='Nazwa pliku SIGN cert',
-		default='certyfikat-api-sign.crt'
-	)
-	
-	sign_key_file = fields.Binary(
-		string='Klucz prywatny SIGN (.key)',
-		attachment=False,
-		help='Plik certyfikat-api-sign.key pobrany z aplikacji MF KSeF (wymagany dla Java)'
-	)
-	
-	sign_key_filename = fields.Char(
-		string='Nazwa pliku SIGN key',
-		default='certyfikat-api-sign.key'
-	)
-	
-	sign_key_password = fields.Char(
-		string='Hasło klucza SIGN',
-		help='Hasło do klucza prywatnego (jeśli jest chroniony)'
-	)
-	
-	# =========================================================================
-	# STATUS
-	# =========================================================================
-	
-	state = fields.Selection([
-		('draft', 'W przygotowaniu'),
-		('validating', 'Weryfikacja'),
-		('converting', 'Konwersja'),
-		('done', 'Zakończono'),
-		('error', 'Błąd'),
-	], default='draft', string='Status')
-	
-	error_message = fields.Text(string='Komunikat błędu', readonly=True)
-	validation_log = fields.Text(string='Log walidacji', readonly=True)
-	
-	# Wyniki
-	auth_p12_attachment_id = fields.Many2one('ir.attachment', string='AUTH .p12')
-	sign_p12_attachment_id = fields.Many2one('ir.attachment', string='SIGN .p12')
-	
-	# =========================================================================
-	# WALIDACJE DYNAMICZNE (w zależności od backendu)
-	# =========================================================================
-	
-	@api.onchange('api_backend')
-	def _onchange_api_backend(self):
-		"""Przy zmianie backendu - czyść pola i dostosuj wymagania"""
-		if self.api_backend == 'python':
-			# Python wymaga tylko AUTH
-			self.sign_cert_file = False
-			self.sign_key_file = False
-			self.sign_key_password = False
-		# Dla Java pozostawiamy pola SIGN (opcjonalne)
 
 	def _z_certyfikatem_sign(self):
-		"""Czy importować także SIGN: tylko wariant Java i tylko gdy podano oba pliki (opcjonalny, obecnie nieużywany)."""
+		"""Czy importować także certyfikat OFFLINE (SIGN): tylko gdy podano oba pliki."""
 		self.ensure_one()
-		return self.api_backend == 'java' and bool(self.sign_cert_file) and bool(self.sign_key_file)
-	
-	@api.constrains('p12_password', 'p12_password_confirm')
-	def _check_passwords_match(self):
-		for record in self:
-			if record.p12_password != record.p12_password_confirm:
-				raise ValidationError(_("Hasła nie są identyczne"))
-			if len(record.p12_password) < 4:
-				raise ValidationError(_("Hasło musi mieć co najmniej 4 znaki"))
-	
+		return bool(self.sign_cert_file) and bool(self.sign_key_file)
+
 	def _validate_required_files(self):
-		"""Sprawdza czy wymagane pliki zostały załadowane"""
-		# AUTH jest zawsze wymagany
-		if not self.auth_cert_file:
-			raise UserError(_("Certyfikat AUTH (.crt) jest wymagany"))
-		if not self.auth_key_file:
-			raise UserError(_("Klucz prywatny AUTH (.key) jest wymagany"))
-		
-		# SIGN jest opcjonalny (obecnie nieużywany) - podany, musi być kompletną parą
-		if self.api_backend == 'java' and bool(self.sign_cert_file) != bool(self.sign_key_file):
-			raise UserError(_(
-				"Certyfikat SIGN jest opcjonalny, ale podany musi być kompletny: "
-				"certyfikat (.crt) i klucz prywatny (.key). Wgraj brakujący plik albo usuń oba."
-			))
-	
-	# =========================================================================
-	# METODY GŁÓWNE
-	# =========================================================================
-	
-	def action_validate_and_convert(self):
-		"""
-		Główna akcja wizarda - walidacja i konwersja certyfikatów.
-		"""
 		self.ensure_one()
-		
-		# Sprawdź czy hasła są zgodne
-		if self.p12_password != self.p12_password_confirm:
-			raise UserError(_("Hasła nie są identyczne"))
-		
-		# Sprawdź wymagane pliki
-		self._validate_required_files()
-		
-		# Zresetuj status
-		self.write({
-			'state': 'validating',
-			'error_message': False,
-			'validation_log': False,
-		})
-		
-		log_entries = []
-		temp_dir = None
-		
+		if not self.auth_key_file:
+			raise UserError(_("Wgraj klucz prywatny certyfikatu AUTH."))
+		if not self.auth_cert_file:
+			raise UserError(_("Wgraj certyfikat AUTH."))
+		if bool(self.sign_cert_file) != bool(self.sign_key_file):
+			raise UserError(_(
+				"Certyfikat OFFLINE jest opcjonalny, ale podany musi być kompletny: klucz prywatny i certyfikat. "
+				"Wgraj brakujący plik albo usuń oba."
+			))
+		if len(self.p12_password or "") < 4:
+			raise UserError(_("Hasło dla certyfikatu .p12 musi mieć co najmniej 4 znaki."))
+
+	def _sprawdz_certyfikat_auth(self, p12_path):
+		"""Certyfikat AUTH musi być typu Authentication (keyUsage Digital Signature) i ważny.
+		Zwraca opis do chattera (nr seryjny, ważność)."""
+		with open(p12_path, 'rb') as f:
+			_klucz, certyfikat, _inne = pkcs12.load_key_and_certificates(f.read(), self.p12_password.encode("utf-8"))
 		try:
-			# ================================================================
-			# KROK 1: Zapisz pliki tymczasowe
-			# ================================================================
-			log_entries.append("📁 [1/7] Zapisuję pliki tymczasowe...")
-			self._update_log('\n'.join(log_entries))
-			
-			temp_dir = tempfile.mkdtemp(prefix='ksef_certs_')
+			uzycie = certyfikat.extensions.get_extension_for_class(x509.KeyUsage).value
+		except x509.ExtensionNotFound:
+			uzycie = None
+		if uzycie is not None and not uzycie.digital_signature:
+			raise UserError(_(
+				"Certyfikat AUTH nie jest certyfikatem uwierzytelniającym KSeF (keyUsage bez Digital Signature). "
+				"Jeśli to certyfikat typu Offline – wgraj go w sekcji „Certyfikat OFFLINE”."
+			))
+		od = (getattr(certyfikat, "not_valid_before_utc", None) or certyfikat.not_valid_before).replace(tzinfo=None)
+		do = (getattr(certyfikat, "not_valid_after_utc", None) or certyfikat.not_valid_after).replace(tzinfo=None)
+		teraz = fields.Datetime.now()
+		if teraz < od:
+			raise UserError(_("Certyfikat AUTH jest ważny dopiero od %s.") % fields.Datetime.to_string(od))
+		if teraz > do:
+			raise UserError(_("Certyfikat AUTH wygasł %s.") % fields.Datetime.to_string(do))
+		return _("nr seryjny %(nr)X, ważny do %(do)s", nr=certyfikat.serial_number, do=fields.Datetime.to_string(do))
+
+	# =========================================================================
+	# IMPORT
+	# =========================================================================
+
+	def action_import(self):
+		"""Tworzy pliki .p12 (AUTH i opcjonalnie OFFLINE) i zapisuje je w konfiguracji KSeF."""
+		self.ensure_one()
+		self._validate_required_files()
+		config = self.config_id
+		temp_dir = tempfile.mkdtemp(prefix='ksef_certs_')
+		try:
 			files = self._save_temp_files(temp_dir)
-			
-			log_entries.append(f"   → Katalog: {temp_dir}")
-			log_entries.append(f"   → AUTH cert: {os.path.basename(files['auth_cert_path'])}")
-			log_entries.append(f"   → AUTH key: {os.path.basename(files['auth_key_path'])}")
-			
-			if self._z_certyfikatem_sign():
-				log_entries.append(f"   → SIGN cert: {os.path.basename(files['sign_cert_path'])}")
-				log_entries.append(f"   → SIGN key: {os.path.basename(files['sign_key_path'])}")
-			
-			self._update_log('\n'.join(log_entries))
-			
-			# ================================================================
-			# KROK 2: Sprawdź algorytm certyfikatów (wymagany RSA)
-			# ================================================================
-			log_entries.append("\n🔍 [2/7] Sprawdzam algorytm certyfikatów...")
-			self._update_log('\n'.join(log_entries))
-			
-			auth_algorithm = self._check_certificate_algorithm(files['auth_cert_path'])
-			log_entries.append(f"   → AUTH algorytm: {auth_algorithm}")
-			
-			if auth_algorithm not in ['rsaEncryption', 'id-ecPublicKey']:
-				raise UserError(_(
-					"Certyfikat AUTH ma algorytm '%s'. "
-					"KSeF przyjmuje certyfikaty z kluczem RSA albo EC (krzywa P-256). "
-					"Wygeneruj nowy certyfikat w aplikacji MF KSeF."
-				) % auth_algorithm)
-			
-			if self._z_certyfikatem_sign():
-				sign_algorithm = self._check_certificate_algorithm(files['sign_cert_path'])
-				log_entries.append(f"   → SIGN algorytm: {sign_algorithm}")
-				
-				if sign_algorithm not in ['rsaEncryption', 'id-ecPublicKey']:
-					raise UserError(_(
-						"Certyfikat SIGN ma algorytm '%s'. "
-						"KSeF przyjmuje certyfikaty z kluczem RSA albo EC (krzywa P-256). "
-						"Wygeneruj nowy certyfikat w aplikacji MF KSeF."
-					) % sign_algorithm)
-			
-			log_entries.append("   ✅ Algorytmy poprawne")
-			self._update_log('\n'.join(log_entries))
-			
-			# ================================================================
-			# KROK 3: Konwertuj AUTH na .p12 (zawsze)
-			# ================================================================
-			log_entries.append("\n🔄 [3/7] Konwertuję AUTH na .p12...")
-			self._update_log('\n'.join(log_entries))
-			
-			auth_p12_path = os.path.join(temp_dir, 'ksef-auth.p12')
-			self._convert_to_p12(
-				cert_path=files['auth_cert_path'],
-				key_path=files['auth_key_path'],
-				key_password=self.auth_key_password,
-				p12_path=auth_p12_path,
-				p12_password=self.p12_password,
-				alias='ksef-auth'
-			)
-			log_entries.append("   ✅ AUTH .p12 utworzony")
-			self._update_log('\n'.join(log_entries))
-			
-			# ================================================================
-			# KROK 4: Konwertuj SIGN na .p12 (tylko dla Java)
-			# ================================================================
-			sign_p12_path = None
-			
-			if self._z_certyfikatem_sign():
-				log_entries.append("\n🔄 [4/7] Konwertuję SIGN na .p12...")
-				self._update_log('\n'.join(log_entries))
-				
-				sign_p12_path = os.path.join(temp_dir, 'ksef-sign.p12')
-				self._convert_to_p12(
-					cert_path=files['sign_cert_path'],
-					key_path=files['sign_key_path'],
-					key_password=self.sign_key_password,
-					p12_path=sign_p12_path,
-					p12_password=self.p12_password,
-					alias='ksef-sign'
-				)
-				log_entries.append("   ✅ SIGN .p12 utworzony")
-				self._update_log('\n'.join(log_entries))
-			
-			# ================================================================
-			# KROK 5: Weryfikuj pliki .p12
-			# ================================================================
-			log_entries.append("\n✅ [5/7] Weryfikuję pliki .p12...")
-			self._update_log('\n'.join(log_entries))
-			
-			self._verify_p12(auth_p12_path, self.p12_password, 'ksef-auth')
-			log_entries.append("   ✅ AUTH .p12 poprawny")
-			
-			if self.api_backend == 'java' and sign_p12_path:
-				self._verify_p12(sign_p12_path, self.p12_password, 'ksef-sign')
-				log_entries.append("   ✅ SIGN .p12 poprawny")
-			
-			self._update_log('\n'.join(log_entries))
-			
-			# ================================================================
-			# KROK 6: Zapisz jako załączniki i zaktualizuj konfigurację
-			# ================================================================
-			log_entries.append("\n💾 [6/7] Zapisuję w systemie...")
-			self._update_log('\n'.join(log_entries))
-			
-			# Usuń stare załączniki jeśli nadpisujemy
-			if self.overwrite_existing:
-				if self.config_id.auth_keystore_p12:
-					self.config_id.auth_keystore_p12.unlink()
-				if self.config_id.sign_keystore_p12:
-					self.config_id.sign_keystore_p12.unlink()
-			
-			# Zapisz AUTH .p12
-			auth_attachment = self._save_p12_as_attachment(
-				p12_path=auth_p12_path,
-				name='ksef_auth_certificate.p12',
-				config=self.config_id
-			)
-			
-			# Przygotuj wartości do aktualizacji konfiguracji
-			update_vals = {
-				'auth_keystore_p12': auth_attachment.id,
+			pary = [('auth', 'AUTH')] + ([('sign', 'OFFLINE')] if self._z_certyfikatem_sign() else [])
+			p12 = {}
+			for rodzaj, nazwa in pary:
+				p12[rodzaj] = os.path.join(temp_dir, 'ksef-%s.p12' % rodzaj)
+				try:
+					algorytm = self._check_certificate_algorithm(files['%s_cert_path' % rodzaj])
+					if algorytm not in ('rsaEncryption', 'id-ecPublicKey'):
+						raise UserError(_(
+							"Certyfikat %(nazwa)s ma algorytm „%(alg)s”. KSeF przyjmuje certyfikaty z kluczem RSA "
+							"albo EC (krzywa P-256).", nazwa=nazwa, alg=algorytm))
+					self._convert_to_p12(
+						cert_path=files['%s_cert_path' % rodzaj],
+						key_path=files['%s_key_path' % rodzaj],
+						key_password=self['%s_key_password' % rodzaj],
+						p12_path=p12[rodzaj],
+						p12_password=self.p12_password,
+						alias='ksef-%s' % rodzaj,
+					)
+					self._verify_p12(p12[rodzaj], self.p12_password, 'ksef-%s' % rodzaj)
+				except UserError:
+					raise
+				except Exception as e:
+					raise UserError(_("Certyfikat %(nazwa)s: %(blad)s", nazwa=nazwa, blad=e)) from e
+			opis_auth = self._sprawdz_certyfikat_auth(p12['auth'])
+
+			stare = config.auth_keystore_p12
+			vals = {
+				'auth_keystore_p12': self._save_p12_as_attachment(p12['auth'], 'ksef_auth_certificate.p12', config).id,
 				'auth_keystore_password': self.p12_password,
-				'api_backend': self.api_backend,  # ← KLUCZOWE: ustaw backend
 			}
-			
-			# Dla Java dodaj również SIGN
-			if self.api_backend == 'java' and sign_p12_path:
-				sign_attachment = self._save_p12_as_attachment(
-					p12_path=sign_p12_path,
-					name='ksef_sign_certificate.p12',
-					config=self.config_id
-				)
-				update_vals.update({
-					'sign_keystore_p12': sign_attachment.id,
+			if 'sign' in p12:
+				stare |= config.sign_keystore_p12
+				vals.update({
+					'sign_keystore_p12': self._save_p12_as_attachment(p12['sign'], 'ksef_sign_certificate.p12', config).id,
 					'sign_keystore_password': self.p12_password,
 				})
-				self.write({'sign_p12_attachment_id': sign_attachment.id})
-			else:
-				# Dla Python - wyczyść pola SIGN jeśli istnieją
-				update_vals.update({
-					'sign_keystore_p12': False,
-					'sign_keystore_password': False,
-				})
-			
-			self.config_id.write(update_vals)
-			
-			log_entries.append("   ✅ Konfiguracja zaktualizowana")
-			log_entries.append(f"   → Backend: {self.api_backend.upper()}")
-			
-			# ================================================================
-			# KROK 7: Aktualizacja providera (jeśli istnieje)
-			# ================================================================
-			log_entries.append("\n🔧 [7/7] Aktualizuję providera komunikacji...")
+			# zapis sprawdza certyfikat OFFLINE (typ Offline, ważność, klucz) – _check_sign_certyfikat
+			config.write(vals)
+			stare.sudo().unlink()
 			self._update_communication_provider()
-			log_entries.append("   ✅ Provider zaktualizowany")
-			
-			log_entries.append("\n" + "="*50)
-			log_entries.append(f"🎉 IMPORT ZAKOŃCZONY SUKCESEM! (Backend: {self.api_backend.upper()})")
-			log_entries.append("="*50)
-			self._update_log('\n'.join(log_entries))
-			
-			# Zapisz wyniki
-			self.write({
-				'state': 'done',
-				'auth_p12_attachment_id': auth_attachment.id,
-			})
-			
-			# Wyczyść pliki tymczasowe
+		finally:
 			self._cleanup_temp_files(temp_dir)
-			
-			# Wyświetl komunikat sukcesu
-			return self._show_success_message()
-			
-		except UserError as e:
-			self.write({
-				'state': 'error',
-				'error_message': str(e),
-				'validation_log': '\n'.join(log_entries) if log_entries else str(e),
-			})
-			if temp_dir:
-				self._cleanup_temp_files(temp_dir)
-			raise
-			
-		except Exception as e:
-			_logger.error("KSeF Certificate import error: %s", e, exc_info=True)
-			self.write({
-				'state': 'error',
-				'error_message': str(e),
-				'validation_log': '\n'.join(log_entries) if log_entries else str(e),
-			})
-			if temp_dir:
-				self._cleanup_temp_files(temp_dir)
-			raise UserError(_(
-				"Wystąpił błąd podczas importu certyfikatów:\n\n%s\n\n"
-				"Sprawdź log powyżej i upewnij się, że pliki są poprawne."
-			) % str(e))
-	
+
+		wiersze = [_("Zaimportowano certyfikat AUTH (%s).") % opis_auth]
+		if 'sign' in p12:
+			wiersze.append(_("Zaimportowano certyfikat OFFLINE do KOD II (%s).") % config.sign_certyfikat_opis)
+		config.message_post(body="<br/>".join(wiersze))
+		return {
+			'type': 'ir.actions.client',
+			'tag': 'display_notification',
+			'params': {
+				'title': _('Certyfikaty KSeF zaimportowane'),
+				'message': " ".join(wiersze),
+				'type': 'success',
+				'sticky': False,
+				'next': {'type': 'ir.actions.act_window_close'},
+			},
+		}
+
 	def _update_communication_provider(self):
-		"""
-		Aktualizuje lub tworzy rekord communication.provider
-		z odpowiednimi ustawieniami backendu.
-		"""
-		# Szukaj istniejącego providera
+		"""Aktualizuje lub tworzy rekord communication.provider dla konfiguracji."""
 		provider = self.env['communication.provider'].search([
 			('company_id', '=', self.config_id.company_id.id),
 			('provider_type', '=', 'ksef'),
 			('provider_config_id', '=', self.config_id.id),
 		], limit=1)
-		
 		provider_vals = {
 			'provider_type': 'ksef',
 			'provider_config_id': self.config_id.id,
 			'provider_model': 'communication.provider.ksef',
 			'active': self.config_id.active,
 		}
-		
 		if provider:
 			provider.write(provider_vals)
 		else:
@@ -472,53 +206,26 @@ class KsefCertificateImportWizard(models.TransientModel):
 				'code': f"KSEF_{self.config_id.code}",
 				**provider_vals
 			})
-		
 		return provider
-	
+
 	# =========================================================================
 	# METODY POMOCNICZE
 	# =========================================================================
-	
+
 	def _save_temp_files(self, temp_dir):
-		"""
-		Zapisuje załączone pliki w katalogu tymczasowym.
-		"""
+		"""Zapisuje wgrane pliki w katalogu tymczasowym."""
 		files = {}
-		
-		# AUTH cert
-		if self.auth_cert_file:
-			auth_cert_data = self.auth_cert_file.content
-			auth_cert_path = os.path.join(temp_dir, self.auth_cert_filename or 'auth.crt')
-			with open(auth_cert_path, 'wb') as f:
-				f.write(auth_cert_data)
-			files['auth_cert_path'] = auth_cert_path
-		
-		# AUTH key
-		if self.auth_key_file:
-			auth_key_data = self.auth_key_file.content
-			auth_key_path = os.path.join(temp_dir, self.auth_key_filename or 'auth.key')
-			with open(auth_key_path, 'wb') as f:
-				f.write(auth_key_data)
-			files['auth_key_path'] = auth_key_path
-		
-		# SIGN cert (tylko dla Java)
-		if self.api_backend == 'java' and self.sign_cert_file:
-			sign_cert_data = self.sign_cert_file.content
-			sign_cert_path = os.path.join(temp_dir, self.sign_cert_filename or 'sign.crt')
-			with open(sign_cert_path, 'wb') as f:
-				f.write(sign_cert_data)
-			files['sign_cert_path'] = sign_cert_path
-		
-		# SIGN key (tylko dla Java)
-		if self.api_backend == 'java' and self.sign_key_file:
-			sign_key_data = self.sign_key_file.content
-			sign_key_path = os.path.join(temp_dir, self.sign_key_filename or 'sign.key')
-			with open(sign_key_path, 'wb') as f:
-				f.write(sign_key_data)
-			files['sign_key_path'] = sign_key_path
-		
+		for rodzaj in ('auth', 'sign'):
+			for czesc, domyslna in (('cert', 'crt'), ('key', 'key')):
+				dane = self['%s_%s_file' % (rodzaj, czesc)]
+				if not dane:
+					continue
+				sciezka = os.path.join(temp_dir, '%s.%s' % (rodzaj, domyslna))
+				with open(sciezka, 'wb') as f:
+					f.write(dane.content)
+				files['%s_%s_path' % (rodzaj, czesc)] = sciezka
 		return files
-	
+
 	def _check_certificate_algorithm(self, cert_path):
 		"""
 		Sprawdza algorytm certyfikatu za pomocą openssl.
@@ -726,71 +433,5 @@ class KsefCertificateImportWizard(models.TransientModel):
 				_logger.debug("Cleaned up temp directory: %s", temp_dir)
 		except Exception as e:
 			_logger.warning("Failed to cleanup temp directory %s: %s", temp_dir, e)
-	
-	def _update_log(self, log_text):
-		"""
-		Aktualizuje pole validation_log.
-		"""
-		self.write({'validation_log': log_text})
-		self.env.cr.commit()
-	
-	def _show_success_message(self):
-		"""
-		Wyświetla komunikat sukcesu.
-		"""
-		if self.api_backend == 'python':
-			message = _(
-				'✅ Import zakończony sukcesem! (Backend: Python)\n\n'
-				'Utworzono:\n'
-				'• AUTH .p12: %s\n\n'
-				'Hasło dla .p12: [zachowane]\n'
-				'Alias: ksef-auth\n\n'
-				'⚠️ Uwaga: Dla backendu Python wystarczy jeden certyfikat.\n'
-				'Backend Python uwierzytelnia się podpisem XAdES certyfikatem AUTH.'
-			) % (self.auth_p12_attachment_id.name if self.auth_p12_attachment_id else 'N/A')
-		else:
-			message = _(
-				'✅ Import zakończony sukcesem! (Backend: Java)\n\n'
-				'Utworzono:\n'
-				'• AUTH .p12: %s\n'
-				'• SIGN .p12: %s\n\n'
-				'Hasło dla obu plików: [zachowane]\n'
-				'Alias AUTH: ksef-auth\n'
-				'Alias SIGN: ksef-sign\n\n'
-				'Klient Java uwierzytelnia się podpisem XAdES certyfikatem AUTH; '
-				'SIGN jest opcjonalny i obecnie nieużywany.'
-			) % (
-				self.auth_p12_attachment_id.name if self.auth_p12_attachment_id else 'N/A',
-				self.sign_p12_attachment_id.name if self.sign_p12_attachment_id else 'N/A'
-			)
-		
-		return {
-			'type': 'ir.actions.client',
-			'tag': 'display_notification',
-			'params': {
-				'title': _('Import certyfikatów zakończony sukcesem'),
-				'message': message,
-				'type': 'success',
-				'sticky': False,
-			}
-		}
-	
-	# =========================================================================
-	# AKCJE
-	# =========================================================================
-	
-	def action_cancel(self):
-		"""Anuluj wizard."""
-		return {'type': 'ir.actions.act_window_close'}
-	
-	def action_open_config(self):
-		"""Otwórz konfigurację KSeF po zakończeniu."""
-		return {
-			'type': 'ir.actions.act_window',
-			'res_model': 'communication.provider.ksef',
-			'res_id': self.config_id.id,
-			'view_mode': 'form',
-			'target': 'current',
-		}
 
 #EoF
