@@ -21,6 +21,20 @@ class TestSzablony(KsefTestCommon):
 				self.assertTrue(szablon.node_ids, "szablon bez węzłów")
 				self.assertTrue(szablon.xsd_attachment_id, "szablon bez schemy XSD")
 
+	def test_import_odtwarza_zalezne_xsd(self):
+		"""2.62: zależne pliki XSD z eksportu szablonu wracają przy imporcie - schema wczytuje się bez sieci."""
+		from lxml import etree
+		from odoo.addons.hfb_xmlmap_exporter.models.invoice import _XsdAttachmentResolver
+		szablon = self.szablony["VAT"].sudo()
+		self.assertEqual(set(szablon.xsd_type_attachment_ids.mapped("name")),
+			{"KodyKrajow_v10-0E.xsd", "ElementarneTypyDanych_v10-0E.xsd", "StrukturyDanych_v10-0E.xsd"})
+		resolver = _XsdAttachmentResolver(szablon.xsd_type_attachment_ids)
+		parser = etree.XMLParser(no_network=True, resolve_entities=False)
+		parser.resolvers.add(resolver)
+		raw = szablon.xsd_attachment_id.raw
+		etree.XMLSchema(etree.XML(getattr(raw, "content", raw), parser))
+		self.assertEqual(resolver.missing, [])
+
 	def test_vat_generuje_fakture_fa3(self):
 		faktura = self.hfb_faktura()
 		root = etree.fromstring(self.hfb_xml(faktura))

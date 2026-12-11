@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+	<!-- KREATOR „Korekta KSeF” (2.60): ustawienia korekty przed utworzeniem dokumentów -->
+	<record id="view_ksef_korekta_wizard_form" model="ir.ui.view">
+		<field name="name">ksef.korekta.wizard.form</field>
+		<field name="model">ksef.korekta.wizard</field>
+		<field name="arch" type="xml">
+			<form string="Korekta KSeF">
+				<field name="move_id" invisible="1"/>
+				<field name="company_id" invisible="1"/>
+				<!-- Pomoc kontekstowa (2.61) -->
+				<div class="o_hfb_pomoc" role="note">
+					<div>Korekta faktury wysłanej do KSeF. Przyczyna i typ skutku korekty trafią do XML faktury korygującej; jeśli nie wiesz, jaki typ wybrać – zapytaj księgową.
+						<a class="o_hfb_pomoc_link" href="/hfb_xmlmap_exporter/static/description/index.html" target="_blank">Dokumentacja →</a></div>
+				</div>
+				<group string="Faktura korygowana">
+					<field name="numer" readonly="1"/>
+					<field name="data_faktury" readonly="1"/>
+					<field name="numer_ksef" readonly="1"/>
+					<field name="rodzaj_korekty" readonly="1"/>
+				</group>
+				<group string="Dane korekty">
+					<field name="przyczyna" placeholder="np. Rabat po sprzedaży"/>
+					<field name="typ_korekty" widget="radio"/>
+					<field name="data"/>
+				</group>
+				<group string="Księgowanie">
+					<field name="dziennik_id" options="{'no_create': True}"/>
+					<!-- dziennik not technicznych: z ustawień (#24), niewidoczny (2.61) -->
+					<field name="dziennik_noty_id" invisible="1"/>
+				</group>
+				<div class="alert alert-info" role="status">
+					<strong>Po kliknięciu „Utwórz korektę”:</strong>
+					<ol class="mb-0">
+						<li>powstanie nota techniczna odwracająca fakturę (zatwierdzona, w dzienniku not technicznych),</li>
+						<li>powstanie faktura korygująca w szkicu z pozycjami „przed” i „po” – popraw w niej pozycje
+							i zatwierdź.</li>
+					</ol>
+				</div>
+				<footer>
+					<button name="action_confirm" type="object" string="Utwórz korektę" class="btn-primary"/>
+					<button string="Odrzuć" special="cancel" class="btn-secondary"/>
+				</footer>
+			</form>
+		</field>
+	</record>
+
+</odoo>

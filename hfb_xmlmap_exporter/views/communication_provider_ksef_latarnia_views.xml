@@ -198,6 +198,16 @@
 		<field name="inherit_id" ref="view_communication_provider_ksef_form"/>
 		<field name="arch" type="xml">
 			<xpath expr="//form/sheet/group[1]" position="before">
+				<field name="latarnia_testowa_na_produkcji" invisible="1"/>
+				<div class="alert alert-danger" role="alert" invisible="not latarnia_testowa_na_produkcji">
+					<strong>Provider produkcyjny KSeF korzysta z Latarni testowej</strong> – stan KSeF i zdarzenia dla
+					faktur offline pochodzą z danych testowych. Po zakończeniu testów wskaż Latarnię produkcyjną.
+				</div>
+				<group name="latarnia_ksef">
+					<group string="Latarnia KSeF">
+						<field name="latarnia_config_id" options="{'no_create': True}"/>
+					</group>
+				</group>
 				<field name="ksef_stan" invisible="1"/>
 				<div class="alert alert-success" role="alert" invisible="ksef_stan != 'available'">
 					<strong>KSeF dostępny</strong>
@@ -257,6 +267,42 @@
 						</list>
 					</field>
 				</page>
+			</xpath>
+		</field>
+	</record>
+
+	<!-- ================= Stan KSeF (Latarnia) nad Historią komunikacji na fakturze sprzedaży przed wysyłką (2.43) ================= -->
+	<record id="view_move_form_ksef_latarnia" model="ir.ui.view">
+		<field name="name">account.move.form.ksef.latarnia</field>
+		<field name="model">account.move</field>
+		<field name="inherit_id" ref="view_move_form_ksef_timeline"/>
+		<field name="arch" type="xml">
+			<xpath expr="//div[hasclass('o_ksef_prototype')]" position="before">
+				<field name="ksef_stan_latarni" invisible="1"/>
+				<field name="ksef_number" invisible="1"/>
+				<field name="ksef_issue_mode" invisible="1"/>
+				<div class="o_ksef_latarnia"
+					 invisible="move_type not in ('out_invoice', 'out_refund') or ksef_number or ksef_issue_mode != 'online' or not ksef_stan_latarni">
+					<div class="o_ksef_latarnia-stan alert alert-success" role="status" invisible="ksef_stan_latarni != 'available'">
+						KSeF dostępny
+					</div>
+					<div class="o_ksef_latarnia-stan alert alert-warning" role="status" invisible="ksef_stan_latarni != 'maintenance'">
+						KSeF – planowana niedostępność
+					</div>
+					<div class="o_ksef_latarnia-stan alert alert-danger" role="status" invisible="ksef_stan_latarni not in ('failure', 'total_failure')">
+						KSeF niedostępny
+					</div>
+					<div class="o_ksef_latarnia-stan alert alert-secondary" role="status" invisible="ksef_stan_latarni != 'unknown'">
+						Stan KSeF nieznany
+					</div>
+					<div class="o_ksef_latarnia-opis border rounded shadow">
+						<strong>Latarnia KSeF</strong>
+						<field name="ksef_stan_latarni_opis" readonly="1"/>
+						<div invisible="ksef_stan_latarni == 'available'" class="mt-1">
+							Rozważ <em>Wystaw fakturę OFFLINE</em>.
+						</div>
+					</div>
+				</div>
 			</xpath>
 		</field>
 	</record>

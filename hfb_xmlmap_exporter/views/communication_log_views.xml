@@ -20,7 +20,7 @@
 				<field name="create_date"/>
 				<field name="direction" string="Kierunek" />
 				<field name="operation"/>
-				<field name="ksef_status"/>
+				<field name="status"/>
 				<field name="state"/>
 				<field name="ksef_invoice_number"/>
 				<!--field name="ksef_http_status"/-->

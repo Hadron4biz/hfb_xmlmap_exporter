@@ -460,7 +460,47 @@ class AccountMove(models.Model):
 					"Nabywca %(buyer)s ma ten sam NIP co sprzedawca (%(vat)s) - faktura "
 					"wystawiona samemu sobie nie dokumentuje sprzedaży (art. 106b ustawy o VAT)."
 				) % {'buyer': buyer.display_name, 'vat': buyer.vat})
+			# P_7 - nazwa towaru lub usługi (art. 106e ust. 1 pkt 7); Odoo 20 nie wpisuje nazwy produktu
+			# do opisu pozycji, szablon źródłowy bierze wtedy nazwę produktu
+			for numer, line in enumerate(self._ksef_numbered_lines(), 1):
+				if not ((line.name or '').strip() or line.product_id):
+					errors.append(_(
+						"Pozycja %(numer)s nie ma opisu ani produktu - brak nazwy towaru lub usługi (P_7)."
+					) % {'numer': numer})
 		return errors
+
+	def button_draft(self):
+		res = super().button_draft()
+		# 2.52: po cofnięciu do szkicu dane faktury mogą się zmienić - weryfikacja do powtórzenia przed wysyłką
+		# online i wystawieniem offline (wcześniej „Weryfikacja Poprawna” zostawała po zmianach)
+		self.filtered(lambda m: m.xsd_validation_state != "none").write({"xsd_validation_state": "none"})
+		return res
+
+	def _ksef_bledy_xsd(self, xml_bytes, template=None):
+		"""Walidacja XSD gotowego XML (np. zamrażanego przy wystawieniu offline, 2.52): komunikaty błędów, pusta lista -
+		XML zgodny. Szablon bez XSD - bez walidacji schemą (jak action_validate_template)."""
+		self.ensure_one()
+		template = template or self.xml_export_template_id
+		if not template or not template.xsd_attachment_id:
+			return []
+		raw = template.xsd_attachment_id.raw
+		resolver = _XsdAttachmentResolver(template.xsd_type_attachment_ids)
+		try:
+			parser = etree.XMLParser(no_network=True, resolve_entities=False)
+			parser.resolvers.add(resolver)
+			schema_doc = etree.XML(getattr(raw, "content", raw), parser)
+			schema = etree.XMLSchema(schema_doc)
+		except Exception as e:
+			raise UserError(_("Nie można wczytać schemy XSD: %s") % e)
+		try:
+			xml_doc = etree.XML(xml_bytes)
+		except etree.XMLSyntaxError as e:
+			return [_("XML nie jest poprawnym dokumentem: %s") % e]
+		if schema.validate(xml_doc):
+			return []
+		raw_errors = [str(e) for e in schema.error_log]
+		szczegoly = self._parse_xsd_errors_with_schema(raw_errors, schema_doc, xml_doc)
+		return [s["user_message"] for s in szczegoly[:20] if s.get("user_message")] or raw_errors[:5]
 
 	def action_validate_template(self):
 		"""
@@ -720,6 +760,44 @@ class AccountMove(models.Model):
 			},
 		}
 
+	def _ksef_przygotuj_xml(self):
+		"""Szablon, provider, XML (bajty) i nazwa pliku faktury do wysyłki - wspólne dla „Zatwierdź wysłanie”
+		i „Wystaw fakturę OFFLINE” (2.41). Sprawdza szablon, providera i reguły biznesowe."""
+		self.ensure_one()
+
+		# -----------------------------------------------------------------------
+		# 0. Sprawdzamy minimalne wymagania
+		# -----------------------------------------------------------------------
+		template = self.xml_export_template_id
+		if not template:
+			raise UserError(_("Nie przypisano szablonu eksportu XML."))
+
+		if not template.provider_id:
+			raise UserError(_("Wybrany szablon XML nie ma przypisanego provider'a."))
+
+		provider = template.provider_id
+
+		business_errors = self._ksef_business_errors()
+		if business_errors:
+			raise UserError("\n".join(business_errors))
+
+		_logger.debug("Eksport faktury %s przy użyciu szablonu %s", self.name, template.name)
+
+		# ----------------------------------------------------------------------
+		# 1. Generujemy XML (in_memory=True)
+		# ----------------------------------------------------------------------
+		try:
+			xml_bytes = template.sudo().generate_xml(self, in_memory=True)
+			if not xml_bytes:
+				raise UserError(_("Nie udało się wygenerować XML z szablonu."))
+
+		except Exception as e:
+			_logger.exception("Błąd podczas generowania XML do eksportu")
+			raise UserError(_("Błąd podczas eksportu: %s") % str(e))
+
+		file_name = self._ksef_export_file_name()
+		return template, provider, xml_bytes, file_name
+
 	def action_export_xml(self):
 		"""
 		Eksportuje bieżącą fakturę do XML na podstawie przypisanego szablonu
@@ -762,41 +840,11 @@ class AccountMove(models.Model):
 		:return: akcja klienta `display_notification`
 		"""
 		self.ensure_one()
-
-		# -----------------------------------------------------------------------
-		# 0. Sprawdzamy minimalne wymagania
-		# -----------------------------------------------------------------------
-		template = self.xml_export_template_id
-		if not template:
-			raise UserError(_("Nie przypisano szablonu eksportu XML."))
-
-		if not template.provider_id:
-			raise UserError(_("Wybrany szablon XML nie ma przypisanego provider'a."))
-
-		provider = template.provider_id
-
-		business_errors = self._ksef_business_errors()
-		if business_errors:
-			raise UserError("\n".join(business_errors))
-
-		_logger.debug("Eksport faktury %s przy użyciu szablonu %s", self.name, template.name)
-
-		# ----------------------------------------------------------------------
-		# 1. Generujemy XML (in_memory=True)
-		# ----------------------------------------------------------------------
-		try:
-			xml_bytes = template.sudo().generate_xml(self, in_memory=True)
-			if not xml_bytes:
-				raise UserError(_("Nie udało się wygenerować XML z szablonu."))
-
-		except Exception as e:
-			_logger.exception("Błąd podczas generowania XML do eksportu")
-			raise UserError(_("Błąd podczas eksportu: %s") % str(e))
+		template, provider, xml_bytes, file_name = self._ksef_przygotuj_xml()
 
 		# ----------------------------------------------------------------------
 		# 2. PRZYGOTOWANIE DANYCH LOGU
 		# ----------------------------------------------------------------------
-		file_name = self._ksef_export_file_name()
 		log_vals = {
 			'company_id': self.company_id.id,
 			"direction": "export",

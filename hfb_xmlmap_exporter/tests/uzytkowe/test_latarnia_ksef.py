@@ -219,9 +219,11 @@ class TestLatarniaKsef(TransactionCase):
 		self.assertIn("koniec nieogłoszony", self.config.ksef_stan_opis)
 		self.assertIn("7 dni roboczych", self.config.ksef_stan_opis)
 
-		ksef = self.env["communication.provider.ksef"].new({"environment": "production"})
+		ksef = self.env["communication.provider.ksef"].new({"environment": "test"})
+		self.assertEqual(ksef.latarnia_config_id, self.config, "Domyślnie Latarnia produkcyjna, także dla KSeF test")
 		self.assertEqual(ksef.ksef_stan, "failure")
-		self.assertEqual(self.env["communication.provider.ksef"].new({"environment": "test"}).ksef_stan, "unknown")
+		test = self.Config.create({"name": "Latarnia test", "code": "lat_t2", "environment": "test"})
+		self.assertEqual(self.env["communication.provider.ksef"].new({"latarnia_config_id": test.id}).ksef_stan, "unknown")
 
 	def test_stan_ksef_niedostepnosc_i_zapowiedz(self):
 		"""Trwająca planowana niedostępność - tryb offline; zapowiedź w ciągu 7 dni widoczna przy stanie dostępnym."""
@@ -291,7 +293,8 @@ class TestLatarniaKsef(TransactionCase):
 
 		self.assertEqual(test.ksef_stan, "failure")
 		self.assertIn("testowania integracji", test.ksef_stan_opis)
-		self.assertIn("testowania integracji", self.env["communication.provider.ksef"].new({"environment": "test"}).ksef_stan_opis)
+		self.assertIn("testowania integracji",
+			self.env["communication.provider.ksef"].new({"latarnia_config_id": test.id}).ksef_stan_opis)
 		self._przebieg([])
 		self.config.invalidate_recordset(["ksef_stan", "ksef_stan_opis"])
 		self.assertNotIn("testowania integracji", self.config.ksef_stan_opis)
@@ -313,7 +316,34 @@ class TestLatarniaKsef(TransactionCase):
 		self.assertEqual((log_prd.lat_environment, log_test.lat_environment, bez_adresu.lat_environment),
 			("production", "test", "production"))
 
+	# --- 2.39: Latarnia wskazana w providerze KSeF -------------------------------------------------------
+	def test_provider_ksef_z_latarnia_testowa(self):
+		"""Provider KSeF: stan wg wskazanej Latarni; produkcja KSeF z Latarnią testową - ostrzeżenie."""
+		test = self.Config.create({"name": "Latarnia test", "code": "lat_test", "environment": "test"})
+		self._przebieg([AWARIA], test)
+		Ksef = self.env["communication.provider.ksef"]
+
+		produkcja = Ksef.new({"environment": "production", "latarnia_config_id": test.id})
+		self.assertTrue(produkcja.latarnia_testowa_na_produkcji)
+		self.assertEqual(produkcja.ksef_stan, "failure")
+		self.assertTrue(produkcja.ksef_stan_opis.startswith("UWAGA: provider produkcyjny KSeF"))
+
+		ksef_test = Ksef.new({"environment": "test", "latarnia_config_id": test.id})
+		self.assertFalse(ksef_test.latarnia_testowa_na_produkcji)
+		self.assertEqual(ksef_test.ksef_stan, "failure")
+		self.assertFalse(Ksef.new({"environment": "production"}).latarnia_testowa_na_produkcji)
+
 	def test_koniec_przed_poczatkiem_niedozwolony(self):
 		with self.assertRaises(ValidationError):
 			self.Zdarzenie.create({"name": "Błąd", "category": "FAILURE",
 				"start": datetime(2026, 5, 2, 8, 0), "end": datetime(2026, 5, 1, 8, 0)})
+
+	def test_domyslna_latarnia_przed_utworzeniem_tabeli(self):
+		"""Aktualizacja z wersji sprzed Latarni (< 2.36): wartość domyślna latarnia_config_id liczona dla istniejących
+		konfiguracji KSeF, zanim powstanie tabela Latarni - pusto zamiast błędu UndefinedTable (2.49)."""
+		from unittest.mock import patch
+		from odoo.tools import sql
+		Ksef = self.env["communication.provider.ksef"]
+		with patch.object(sql, "table_exists", return_value=False):
+			self.assertFalse(Ksef._default_latarnia_config())
+
