@@ -260,11 +260,13 @@ class TestFormularzKonfiguracjiKsef(KsefTestCommon):
 		self.assertNotIn("Sesja KSeF v2", zakladki)		# usunięta w 2.58
 
 	def test_uprawnienia_tokenu(self):
+		"""Uprawnienia tokenu zapisywane z odpowiedzi KSeF (#30; dawniej zaznaczane ręcznie)."""
 		konfiguracja = self.env["communication.provider.ksef"].sudo().create({
-			"name": "KSeF token", "code": "ksef_token", "jet_api_key": "test", "jet_api_token": "test",
+			"name": "KSeF token", "code": "ksef_token", "auth_type": "ksef_token",
 		})
 		self.assertEqual(konfiguracja._ksef_token_uprawnienia(), [])
-		konfiguracja.write({"ksef_token_invoice_write": True, "ksef_token_introspection": True})
+		konfiguracja._ksef_token_zapisz({"status": {"code": "Active"}, "requestedPermissions": [
+			{"code": "InvoiceWrite"}, {"code": "Introspection"}]})
 		self.assertEqual(konfiguracja._ksef_token_uprawnienia(), ["InvoiceWrite", "Introspection"])
 
 

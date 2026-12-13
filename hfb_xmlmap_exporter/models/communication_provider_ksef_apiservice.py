@@ -196,46 +196,50 @@ class ProviderKsefApiService:
 		_logger.debug("[KSeF] Starting full authentication for log %s", self.log.id)
 		
 		try:
-			# 1. Pobierz challenge
-			challenge_data = self._get_challenge()
-			challenge = challenge_data.get('challenge')
-			if not challenge:
-				raise UserError("No challenge received from KSeF")
+			if self.provider.auth_type == 'ksef_token':
+				# 1-4. Token KSeF (#30): zaszyfrowany token|timestampMs -> /auth/ksef-token
+				reference_number, auth_token = self._auth_ksef_token()
+			else:
+				# 1. Pobierz challenge
+				challenge_data = self._get_challenge()
+				challenge = challenge_data.get('challenge')
+				if not challenge:
+					raise UserError("No challenge received from KSeF")
 			
-			# 2. Podpisz challenge (używa certyfikatów z providera)
-			signer = ProviderXadesSigner(self.provider)
-			signed_xml = signer.sign_authentication_challenge(
-				challenge,
-				self.provider.company_nip
-			)
+				# 2. Podpisz challenge (używa certyfikatów z providera)
+				signer = ProviderXadesSigner(self.provider)
+				signed_xml = signer.sign_authentication_challenge(
+					challenge,
+					self.provider.company_nip
+				)
 			
-			# 3. Wyślij podpisany challenge
-			endpoint = f"{self.api_url}/auth/xades-signature"
-			headers = {
-				'Content-Type': 'application/xml',
-				'Accept': 'application/json'
-			}
+				# 3. Wyślij podpisany challenge
+				endpoint = f"{self.api_url}/auth/xades-signature"
+				headers = {
+					'Content-Type': 'application/xml',
+					'Accept': 'application/json'
+				}
 			
-			response = requests.post(
-				endpoint,
-				data=signed_xml.encode('utf-8'),
-				headers=headers,
-				timeout=TIMEOUT
-			)
-			response.raise_for_status()
+				response = requests.post(
+					endpoint,
+					data=signed_xml.encode('utf-8'),
+					headers=headers,
+					timeout=TIMEOUT
+				)
+				response.raise_for_status()
 			
-			# 4. Otrzymujemy referenceNumber i authenticationToken
-			temp_data = response.json()
-			_logger.debug("[KSeF] Auth step 1 response: %s", mask_secrets(temp_data))
+				# 4. Otrzymujemy referenceNumber i authenticationToken
+				temp_data = response.json()
+				_logger.debug("[KSeF] Auth step 1 response: %s", mask_secrets(temp_data))
 			
-			# Pobierz reference number (ID autoryzacji) i token tymczasowy
-			reference_number = temp_data.get('referenceNumber')
-			auth_token = temp_data.get('authenticationToken', {}).get('token')
+				# Pobierz reference number (ID autoryzacji) i token tymczasowy
+				reference_number = temp_data.get('referenceNumber')
+				auth_token = temp_data.get('authenticationToken', {}).get('token')
 			
-			if not reference_number:
-				raise UserError("No referenceNumber in KSeF response")
-			if not auth_token:
-				raise UserError("No authenticationToken in KSeF response")
+				if not reference_number:
+					raise UserError("No referenceNumber in KSeF response")
+				if not auth_token:
+					raise UserError("No authenticationToken in KSeF response")
 			
 			# 5. Sprawdź status autoryzacji (używając referenceNumber w URL i auth_token w nagłówku)
 			auth_status = self._check_auth_status(reference_number, auth_token)
@@ -309,6 +313,12 @@ class ProviderKsefApiService:
 					"response": tokens
 				}
 			
+			if self.provider.auth_type == 'ksef_token':
+				# Uprawnienia tokenu z KSeF – zapis w konfiguracji, brak wymaganego = błąd z opisem (#30)
+				brak = self._token_po_zalogowaniu(update_vals['ksef_access_token'], self.log.direction)
+				if brak:
+					return {"success": False, "error": brak}
+
 			self.log.write(update_vals)
 			
 			_logger.info("[KSeF] Auth successful, tokens saved to log %s", self.log.id)
@@ -325,6 +335,92 @@ class ProviderKsefApiService:
 				"success": False,
 				"error": str(e)
 			}
+
+	# --------------------- TOKEN KSeF (#30) ---------------------
+
+	@classmethod
+	def bez_logu(cls, provider):
+		"""Serwis tylko do logowania i odczytu tokenu (przycisk „Sprawdź token”) – bez communication.log."""
+		serwis = cls.__new__(cls)
+		serwis.provider = provider
+		serwis.log = None
+		serwis.access_token = serwis.refresh_token = None
+		serwis.session_key = serwis.session_iv = None
+		serwis.api_url = serwis._get_config_api_url()
+		serwis.company_nip = provider.company_nip
+		serwis.environment = provider.environment
+		return serwis
+
+	def _auth_ksef_token(self):
+		"""Kroki 1-4 logowania tokenem KSeF (ksef-docs uwierzytelnianie.md 2.2): challenge, szyfrowanie
+		`token|timestampMs` kluczem MF KsefTokenEncryption (RSA-OAEP, SHA-256, MGF1), POST /auth/ksef-token.
+		Zwraca (referenceNumber, authenticationToken)."""
+		token = (self.provider.sudo().ksef_token or "").strip()
+		if not token:
+			raise UserError("Brak tokenu KSeF w konfiguracji KSeF (zakładka Token).")
+		nip = (self.provider.company_nip or "").strip()
+		if len(nip) != 10 or not nip.isdigit():
+			raise UserError("Brak poprawnego NIP-u firmy w konfiguracji KSeF – wymagany do logowania tokenem.")
+		self.provider._ksef_token_sprawdz_nip(token)
+
+		challenge_data = self._get_challenge()
+		challenge = challenge_data.get('challenge')
+		timestamp_ms = challenge_data.get('timestampMs')
+		if not challenge or not timestamp_ms:
+			raise UserError("No challenge received from KSeF")
+
+		klucz = serialization.load_pem_public_key(self._get_public_keys()['token'].encode())
+		zaszyfrowany = klucz.encrypt(
+			f"{token}|{timestamp_ms}".encode('utf-8'),
+			padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=None),
+		)
+		body = {
+			"challenge": challenge,
+			"contextIdentifier": {"type": "Nip", "value": nip},
+			"encryptedToken": base64.b64encode(zaszyfrowany).decode('ascii'),
+		}
+		response = requests.post(f"{self.api_url}/auth/ksef-token", json=body,
+			headers={'Content-Type': 'application/json', 'Accept': 'application/json'}, timeout=TIMEOUT)
+		if response.status_code >= 400:
+			raise UserError(f"KSeF odrzucił logowanie tokenem (HTTP {response.status_code}): {mask_text(response.text)[:500]}")
+		dane = response.json()
+		reference_number = dane.get('referenceNumber')
+		auth_token = (dane.get('authenticationToken') or {}).get('token')
+		if not reference_number or not auth_token:
+			raise UserError("No referenceNumber/authenticationToken in KSeF response")
+		return reference_number, auth_token
+
+	def _odczytaj_token(self, access_token):
+		"""Dane tokenu użytego do logowania: GET /tokens/rev2/{ref}, a gdy niedostępne – /tokens/{ref}."""
+		from .communication_provider_ksef_token import rozbierz_token
+		ref, _nip = rozbierz_token(self.provider.sudo().ksef_token)
+		if not ref:
+			raise UserError("Nie można odczytać numeru referencyjnego z tokenu KSeF – sprawdź, czy token jest "
+				"wklejony w całości.")
+		headers = {'Authorization': f'Bearer {access_token}', 'Accept': 'application/json'}
+		for sciezka in (f"/tokens/rev2/{ref}", f"/tokens/{ref}"):
+			response = requests.get(f"{self.api_url}{sciezka}", headers=headers, timeout=TIMEOUT)
+			if response.status_code < 400:
+				return response.json()
+			_logger.info("[KSeF] %s: HTTP %s", sciezka, response.status_code)
+		raise UserError(f"Nie udało się odczytać tokenu z KSeF (HTTP {response.status_code}).")
+
+	def _token_po_zalogowaniu(self, access_token, kierunek):
+		"""Zapis danych tokenu w konfiguracji; komunikat, gdy token nie pozwala na operację (None – pozwala)."""
+		self.provider._ksef_token_zapisz(self._odczytaj_token(access_token))
+		return self.provider._ksef_token_brak(kierunek)
+
+	def sprawdz_token(self):
+		"""Przycisk „Sprawdź token”: pełne logowanie tokenem i odczyt tokenu; tokeny dostępowe nie są zapisywane."""
+		reference_number, auth_token = self._auth_ksef_token()
+		self._check_auth_status(reference_number, auth_token)
+		tokens = self._redeem_token(auth_token)
+		access = tokens.get('accessToken')
+		access = access.get('token') if isinstance(access, dict) else access
+		if not access:
+			raise UserError("No access token in KSeF response")
+		self.provider._ksef_token_zapisz(self._odczytaj_token(access))
+		return True
 
 	def _check_auth_status(self, reference_number, auth_token, max_attempts=5):
 		"""

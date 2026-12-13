@@ -30,17 +30,26 @@
 # solutions contained herein are not covered by this license and remain the
 # property of the author.
 #################################################################################
-"""Uprawnienia tokenu KSeF – zaślepka (2.57).
+"""Token KSeF (#30, 2.67): uwierzytelnianie tokenem z Aplikacji Podatnika KSeF i sprawdzanie jego uprawnień.
 
-Pola zapisują, jakie uprawnienia ma token KSeF podany w konfiguracji. Na razie nie są nigdzie sprawdzane;
-posłużą przy implementacji tokenów: kontrola przed operacją i lista `permissions` przy generowaniu tokenu.
+Token KSeF ma niezmienny zestaw uprawnień nadany przy generowaniu (ksef-docs `tokeny-ksef.md`). Po każdym
+zalogowaniu tokenem moduł odczytuje token z KSeF (`GET /tokens/rev2/{ref}`, bez CredentialsRead – changelog 2.10.1)
+i zapisuje status, ważność i uprawnienia w konfiguracji. Wymagane: wysyłka faktur (InvoiceWrite) i odbiór faktur
+(InvoiceRead) – wg OpenAPI sesja/wysyłka/UPO wymagają InvoiceWrite, import InvoiceRead. Introspection zalecane,
+uprawnienia administracyjne – ostrzeżenie. Logowanie: ProviderKsefApiService._auth_ksef_token().
 
-Źródło: ksef-docs `open-api.json` – `TokenPermissionType` / `GenerateTokenRequest.permissions`
-(nazwy wyświetlane z `TokenPermissionRev2`).
+Budowa tokenu (obserwacja na KSeF TE 2026-12-13, nie z dokumentacji): `numer-referencyjny|nip-NNNNNNNNNN|…|sekret`.
 """
-from odoo import fields, models
+import logging
+import re
+from datetime import datetime, timezone
 
-# pole konfiguracji -> kod uprawnienia KSeF (TokenPermissionType)
+from odoo import api, fields, models, _
+from odoo.exceptions import UserError
+
+_logger = logging.getLogger(__name__)
+
+# pole konfiguracji -> kod uprawnienia KSeF (TokenPermissionType); etykiety jak w Aplikacji Podatnika KSeF
 KSEF_TOKEN_UPRAWNIENIA = {
 	"ksef_token_invoice_write": "InvoiceWrite",
 	"ksef_token_invoice_read": "InvoiceRead",
@@ -49,21 +58,162 @@ KSEF_TOKEN_UPRAWNIENIA = {
 	"ksef_token_subunit_manage": "SubunitManage",
 	"ksef_token_introspection": "Introspection",
 }
+NAZWY_UPRAWNIEN = {
+	"InvoiceWrite": "wystawianie faktur",
+	"InvoiceRead": "przeglądanie faktur",
+	"CredentialsRead": "przeglądanie uprawnień",
+	"CredentialsManage": "zarządzanie uprawnieniami",
+	"SubunitManage": "zarządzanie jednostkami podrzędnymi",
+	"Introspection": "przeglądanie historii sesji (generowanie UPO)",
+}
+WYMAGANE = {"export": "InvoiceWrite", "import": "InvoiceRead"}		# kierunek logu -> uprawnienie
+ZALECANE = ("Introspection",)
+NADMIAROWE = ("CredentialsRead", "CredentialsManage", "SubunitManage")
+STATUS_AKTYWNY = "Active"
+
+
+def rozbierz_token(token):
+	"""(numer referencyjny, NIP) z tokenu KSeF albo (None, None), gdy budowa inna niż obserwowana."""
+	czesci = (token or "").strip().split("|")
+	if len(czesci) < 3 or not czesci[1].startswith("nip-"):
+		return None, None
+	return czesci[0], czesci[1][4:]
 
 
 class CommunicationProviderKsefToken(models.Model):
 	_inherit = "communication.provider.ksef"
 
-	ksef_token_invoice_write = fields.Boolean(string="Wystawianie faktur")
-	ksef_token_invoice_read = fields.Boolean(string="Przeglądanie faktur")
-	ksef_token_credentials_read = fields.Boolean(string="Przeglądanie uprawnień")
-	ksef_token_credentials_manage = fields.Boolean(string="Zarządzanie uprawnieniami")
-	ksef_token_subunit_manage = fields.Boolean(string="Zarządzanie jednostkami podrzędnymi")
-	ksef_token_introspection = fields.Boolean(string="Przeglądanie historii sesji (generowanie UPO)")
+	ksef_token = fields.Char(string="Token KSeF", groups="base.group_system", copy=False,
+		help="Token wygenerowany w Aplikacji Podatnika KSeF (Tokeny → Generuj token) dla NIP-u firmy.")
+	ksef_token_ref = fields.Char(string="Numer referencyjny tokenu", readonly=True, copy=False)
+	ksef_token_opis = fields.Char(string="Opis tokenu", readonly=True, copy=False)
+	ksef_token_status = fields.Char(string="Status tokenu", readonly=True, copy=False)
+	ksef_token_waznosc_od = fields.Datetime(string="Ważny od", readonly=True, copy=False)
+	ksef_token_waznosc_do = fields.Datetime(string="Ważny do", readonly=True, copy=False)
+	ksef_token_sprawdzono = fields.Datetime(string="Sprawdzono w KSeF", readonly=True, copy=False)
+
+	# uprawnienia odczytane z KSeF (dawniej zaznaczane ręcznie – 2.57)
+	ksef_token_invoice_write = fields.Boolean(string="Wystawianie faktur", readonly=True, copy=False)
+	ksef_token_invoice_read = fields.Boolean(string="Przeglądanie faktur", readonly=True, copy=False)
+	ksef_token_credentials_read = fields.Boolean(string="Przeglądanie uprawnień", readonly=True, copy=False)
+	ksef_token_credentials_manage = fields.Boolean(string="Zarządzanie uprawnieniami", readonly=True, copy=False)
+	ksef_token_subunit_manage = fields.Boolean(string="Zarządzanie jednostkami podrzędnymi", readonly=True, copy=False)
+	ksef_token_introspection = fields.Boolean(string="Przeglądanie historii sesji (generowanie UPO)", readonly=True,
+		copy=False)
+
+	ksef_token_bledy = fields.Text(string="Braki tokenu", compute="_compute_ksef_token_uwagi")
+	ksef_token_uwagi = fields.Text(string="Uwagi do tokenu", compute="_compute_ksef_token_uwagi")
 
 	def _ksef_token_uprawnienia(self):
-		"""Kody uprawnień KSeF zaznaczone dla tokenu (kolejność jak w KSEF_TOKEN_UPRAWNIENIA)."""
+		"""Kody uprawnień KSeF tokenu (kolejność jak w KSEF_TOKEN_UPRAWNIENIA)."""
 		self.ensure_one()
 		return [kod for pole, kod in KSEF_TOKEN_UPRAWNIENIA.items() if self[pole]]
+
+	@api.depends("ksef_token_sprawdzono", "ksef_token_status", *KSEF_TOKEN_UPRAWNIENIA)
+	def _compute_ksef_token_uwagi(self):
+		for rec in self:
+			bledy, uwagi = [], []
+			if rec.auth_type == "ksef_token" and rec.ksef_token_sprawdzono:
+				kody = rec._ksef_token_uprawnienia()
+				if rec.ksef_token_status and rec.ksef_token_status != STATUS_AKTYWNY:
+					bledy.append(_("Token nie jest aktywny (status: %s) – wygeneruj nowy token.") % rec.ksef_token_status)
+				for kod in WYMAGANE.values():
+					if kod not in kody:
+						bledy.append(_("Brak uprawnienia „%s” – wymagane do %s.") % (NAZWY_UPRAWNIEN[kod],
+							_("wysyłki faktur") if kod == "InvoiceWrite" else _("odbioru faktur zakupu")))
+				for kod in ZALECANE:
+					if kod not in kody:
+						uwagi.append(_("Zalecane uprawnienie „%s” – nie jest konieczne (UPO pobierane w ramach "
+							"wystawiania faktur).") % NAZWY_UPRAWNIEN[kod])
+				nadmiar = [NAZWY_UPRAWNIEN[k] for k in NADMIAROWE if k in kody]
+				if nadmiar:
+					uwagi.append(_("Token ma uprawnienia, których moduł nie używa: %s – rozważ wygenerowanie tokenu "
+						"tylko z potrzebnymi uprawnieniami.") % ", ".join(nadmiar))
+			rec.ksef_token_bledy = "\n".join(bledy) or False
+			rec.ksef_token_uwagi = "\n".join(uwagi) or False
+
+	# ------------------------------------------------------------------
+	# Zapis danych tokenu i kontrola przed operacją
+	# ------------------------------------------------------------------
+	def _ksef_token_sprawdz_nip(self, token):
+		"""Błąd, gdy token wskazuje inny NIP niż firma (zanim połączymy się z KSeF)."""
+		self.ensure_one()
+		_ref, nip = rozbierz_token(token)
+		if nip and self.company_nip and nip != self.company_nip:
+			raise UserError(_("Token KSeF został wygenerowany dla innego NIP-u niż NIP firmy w konfiguracji (%s). "
+				"Wygeneruj token w Aplikacji Podatnika KSeF w kontekście NIP-u firmy.") % self.company_nip)
+
+	@staticmethod
+	def _ksef_data(wartosc):
+		"""Data z KSeF (ISO, ułamek sekundy do 7 cyfr, strefa) -> UTC bez strefy (format Odoo)."""
+		if not wartosc:
+			return False
+		try:
+			dt = datetime.fromisoformat(re.sub(r"\.\d+", "", wartosc).replace("Z", "+00:00"))
+			return dt.astimezone(timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt
+		except ValueError:		# data w innym formacie – bez ważności
+			_logger.warning("[KSeF] Nieczytelna data tokenu: %s", wartosc)
+			return False
+
+	def _ksef_token_zapisz(self, dane):
+		"""Zapis odpowiedzi GET /tokens/rev2/{ref} (albo /tokens/{ref}) – bez sekretu tokenu."""
+		self.ensure_one()
+		status = dane.get("status")
+		if isinstance(status, dict):
+			status = status.get("code")
+		kody = [p.get("code") if isinstance(p, dict) else p for p in dane.get("requestedPermissions") or []]
+		vals = {
+			"ksef_token_ref": dane.get("referenceNumber") or False,
+			"ksef_token_opis": dane.get("description") or False,
+			"ksef_token_status": status or False,
+			"ksef_token_waznosc_od": self._ksef_data(dane.get("validFrom")),
+			"ksef_token_waznosc_do": self._ksef_data(dane.get("validTo")),
+			"ksef_token_sprawdzono": fields.Datetime.now(),
+		}
+		vals.update({pole: kod in kody for pole, kod in KSEF_TOKEN_UPRAWNIENIA.items()})
+		self.sudo().write(vals)
+
+	def _ksef_token_brak(self, kierunek):
+		"""Komunikat, gdy token nie pozwala na operację w danym kierunku logu (export/import); None – można."""
+		self.ensure_one()
+		if self.ksef_token_status and self.ksef_token_status != STATUS_AKTYWNY:
+			return _("Token KSeF nie jest aktywny (status: %s) – wygeneruj nowy token w Aplikacji Podatnika KSeF.") \
+				% self.ksef_token_status
+		kod = WYMAGANE.get(kierunek)
+		if kod and kod not in self._ksef_token_uprawnienia():
+			return _("Token KSeF nie ma uprawnienia „%s” – wygeneruj w Aplikacji Podatnika KSeF nowy token z "
+				"uprawnieniami „wystawianie faktur” i „przeglądanie faktur” i wpisz go w konfiguracji KSeF.") \
+				% NAZWY_UPRAWNIEN[kod]
+		return None
+
+	def write(self, vals):
+		if "ksef_token" in vals:		# nowy token – dane poprzedniego nieaktualne
+			vals = dict(vals, ksef_token_ref=False, ksef_token_opis=False, ksef_token_status=False,
+				ksef_token_waznosc_od=False, ksef_token_waznosc_do=False, ksef_token_sprawdzono=False,
+				**{pole: False for pole in KSEF_TOKEN_UPRAWNIENIA})
+		return super().write(vals)
+
+	# ------------------------------------------------------------------
+	# Przycisk „Sprawdź token”
+	# ------------------------------------------------------------------
+	def action_ksef_token_sprawdz(self):
+		"""Logowanie tokenem i odczyt tokenu z KSeF; wynik w konfiguracji."""
+		self.ensure_one()
+		if self.auth_type != "ksef_token":
+			raise UserError(_("Typ autoryzacji konfiguracji to nie token KSeF."))
+		from .communication_provider_ksef_apiservice import ProviderKsefApiService
+		ProviderKsefApiService.bez_logu(self).sprawdz_token()
+		self.invalidate_recordset()
+		if self.ksef_token_bledy:
+			typ, tresc = "danger", self.ksef_token_bledy
+		elif self.ksef_token_uwagi:
+			typ, tresc = "warning", self.ksef_token_uwagi
+		else:
+			typ, tresc = "success", _("Token aktywny, uprawnienia wystarczające do wysyłki i odbioru faktur.")
+		return {
+			"type": "ir.actions.client", "tag": "display_notification",
+			"params": {"title": _("Token KSeF"), "message": tresc, "type": typ, "sticky": typ != "success",
+				"next": {"type": "ir.actions.client", "tag": "soft_reload"}},
+		}
 
 #EoF
