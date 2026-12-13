@@ -49,50 +49,50 @@
 					<!-- Notatnik z konfiguracją specyficzną -->
 					<notebook>
 						<!-- Kolejność zakładek (2.57): Token | Certyfikat Podstawowy, potem Tryb Offline, Konfiguracja importu -->
-						<!-- KARTA: Token (typ autoryzacji jet_token) -->
-						<page string="Token" name="ksef_token" invisible="auth_type != 'jet_token'">
-							<group string="Konfiguracja JET API">
-								<field name="jet_api_key" 
-									   placeholder="Wpisz 32-znakowy klucz hex"/>
-								
-								<field name="jet_api_token" 
-									   placeholder="Wklej token JET API"/>
-								
+						<!-- KARTA: Token KSeF (typ autoryzacji ksef_token, #30 – 2.65) -->
+						<page string="Token" name="ksef_token" invisible="auth_type != 'ksef_token'">
+							<group name="token" string="Token KSeF">
+								<field name="company_nip" readonly="0"/>
+								<field name="ksef_token" password="1" placeholder="Wklej token wygenerowany w Aplikacji Podatnika KSeF"/>
+								<button name="action_ksef_token_sprawdz" type="object" string="Sprawdź token"
+										class="btn-secondary text-nowrap" icon="fa-check-circle" colspan="2"
+										invisible="not company_nip"/>
 							</group>
-							
-							<group string="Wybierz uprawnienia powiązane z tokenem" name="ksef_token_uprawnienia">
+							<div class="alert alert-danger" role="alert" invisible="not ksef_token_bledy">
+								<field name="ksef_token_bledy" nolabel="1" readonly="1"/>
+							</div>
+							<div class="alert alert-warning" role="status" invisible="not ksef_token_uwagi">
+								<field name="ksef_token_uwagi" nolabel="1" readonly="1"/>
+							</div>
+							<group name="ksef_token_dane" string="Dane tokenu w KSeF" invisible="not ksef_token_sprawdzono">
+								<group>
+									<field name="ksef_token_status"/>
+									<field name="ksef_token_opis"/>
+									<field name="ksef_token_ref"/>
+								</group>
+								<group>
+									<field name="ksef_token_waznosc_od"/>
+									<field name="ksef_token_waznosc_do"/>
+									<field name="ksef_token_sprawdzono"/>
+								</group>
+							</group>
+							<group string="Uprawnienia tokenu (odczytane z KSeF)" name="ksef_token_uprawnienia"
+								   invisible="not ksef_token_sprawdzono">
 								<field name="ksef_token_invoice_write"/>
 								<field name="ksef_token_invoice_read"/>
+								<field name="ksef_token_introspection"/>
 								<field name="ksef_token_credentials_read"/>
 								<field name="ksef_token_credentials_manage"/>
 								<field name="ksef_token_subunit_manage"/>
-								<field name="ksef_token_introspection"/>
 							</group>
-							
-							<separator string="Informacje"/>
-							<div class="alert alert-info" role="status">
-								<strong>Jak uzyskać klucz JET API:</strong><br/>
-								1. Zaloguj się na Portal Podatkowy<br/>
-								2. Przejdź do: e-Usługi → Dostęp do usług API → KSeF<br/>
-								3. Wygeneruj nowy klucz API<br/>
-								4. Skopiuj klucz i token do powyższych pól
-							</div>
-						</page>
-
-						<!-- KARTA: Token sesyjny (typ autoryzacji session_token) -->
-						<page string="Token sesyjny" invisible="auth_type != 'session_token'">
-							<group string="Konfiguracja sesji NIP">
-								<field name="company_nip" readonly="0"/>
-								
-							</group>
-							
-							<separator string="Informacje"/>
-							<div class="alert alert-info" role="status">
-								<strong>Jak uzyskać token sesyjny:</strong><br/>
-								1. Zaloguj się do KSeF przez NIP<br/>
-								2. Wygeneruj token sesyjny w panelu API<br/>
-								3. Token jest ważny zwykle 1-24 godziny<br/>
-								4. Wklej token do powyższego pola
+							<div class="o_hfb_pomoc" role="note">
+								<div><strong>Token KSeF.</strong> Wygeneruj token w Aplikacji Podatnika KSeF (Tokeny → Generuj token)
+									w kontekście NIP-u firmy, z uprawnieniami <strong>wystawianie faktur</strong> (wysyłka i UPO)
+									i <strong>przeglądanie faktur</strong> (pobieranie faktur zakupu). Uprawnienie
+									„przeglądanie historii sesji (generowanie UPO)” jest zalecane, pozostałe nie są potrzebne.
+									Token jest widoczny tylko raz – wklej go tutaj i kliknij <strong>Sprawdź token</strong>.
+									Moduł sprawdza uprawnienia tokenu przy każdym logowaniu. Logowanie tokenem odbywa się zawsze
+									przez backend Python. Tryb offline (KOD II) nadal wymaga certyfikatu KSeF typu Offline.</div>
 							</div>
 						</page>
 

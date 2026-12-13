@@ -1415,8 +1415,12 @@ class CommunicationLog(models.Model):
 				"error": "Missing provider configuration"
 			}
 
-		if config.api_backend == "java":
+		# Token KSeF (#30) obsługuje tylko backend Python – także przy konfiguracji z backendem Java
+		if config.api_backend == "java" and config.auth_type != "ksef_token":
 			return self._process_java_flow()
+
+		elif config.api_backend == "java":
+			return self._process_python_flow()
 
 		elif config.api_backend == "python":
 			return self._process_python_flow()
@@ -3033,29 +3037,6 @@ class CommunicationLog(models.Model):
 				_logger.debug("[KSeF] Using NIP: %s", nip)
 
 					
-			elif ksef_config.auth_type == 'jet_token':
-				credentials.update({
-					'jet_api_key': ksef_config.jet_api_key or "",
-					'jet_api_token': ksef_config.jet_api_token or "",
-				})
-				# ✅ KLUCZOWE: NIP jest WYMAGANY dla komunikacji KSeF
-				if not ksef_config.company_nip:
-					raise ValidationError(
-						f"Brak NIP firmy w konfiguracji KSeF! "
-						f"NIP jest wymagany do autoryzacji z KSeF. "
-						f"Sprawdź konfigurację providera lub VAT firmy."
-					)
-			 
-				# ✅ NIP musi mieć 10 cyfr
-				nip = ksef_config.company_nip.strip()
-				if len(nip) != 10 or not nip.isdigit():
-					raise ValidationError(
-						f"Nieprawidłowy NIP firmy: '{ksef_config.company_nip}'. "
-						f"NIP musi składać się z 10 cyfr."
-					)
-			 
-				credentials['nip'] = nip
-				_logger.debug("[KSeF] Using NIP: %s", nip)
 			
 			# Struktura dla auth
 			return {
@@ -5091,20 +5072,11 @@ class CommunicationProviderKsef(models.Model):
 	], string="Środowisko API", default='test', required=True)
 	
 	auth_type = fields.Selection([
-		('jet_token', 'Token JET API'),
-		('certificate', 'Certyfikat .p12/.pfx'),
-	], string="Typ autoryzacji", default='jet_token', required=True)
-	
-	# Pola JET API
-	jet_api_key = fields.Char(
-		string="Klucz API JET",
-		groups="base.group_system"
-	)
-	
-	jet_api_token = fields.Char(
-		string="Token API JET",
-		groups="base.group_system"
-	)
+		('ksef_token', 'Token KSeF'),
+		('certificate', 'Certyfikat KSeF (.p12/.pfx)'),
+	], string="Typ autoryzacji", default='certificate', required=True,
+		help="Token KSeF (#30, 2.65) – wygenerowany w Aplikacji Podatnika KSeF; logowanie zawsze przez backend Python. "
+			"Pola tokenu: communication_provider_ksef_token.py")
 	
 	# Pola certyfikatu
 	auth_keystore_p12 = fields.Many2one(
@@ -5434,7 +5406,7 @@ class CommunicationProviderKsef(models.Model):
 		for record in self:
 			env = "TEST" if record.environment == 'test' else "PROD"
 			auth = {
-				'jet_token': 'JET',
+				'ksef_token': 'TOKEN',
 				'certificate': 'CERT',
 			}.get(record.auth_type, '?')
 			record.display_name = f"{record.name} [{record.code}] {env}/{auth}"
@@ -5456,15 +5428,6 @@ class CommunicationProviderKsef(models.Model):
 				if len(nip) != 10 or not nip.isdigit():
 					raise ValidationError("NIP musi mieć 10 cyfr")
 	
-	@api.constrains('auth_type', 'jet_api_key', 'jet_api_token')
-	def _check_jet_credentials(self):
-		"""Walidacja dla JET API"""
-		for record in self:
-			if record.auth_type == 'jet_token':
-				if not record.jet_api_key or not record.jet_api_token:
-					raise ValidationError(
-						"Dla autoryzacji JET API wymagane są zarówno klucz jak i token API"
-					)
 	
 
 	# -------------------------------------------------------------------------
