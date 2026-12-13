@@ -278,6 +278,31 @@ class TestUwierzytelnianieTokenem(TestUwierzytelnianieCertyfikatem):
 		python.assert_called_once()
 		java.assert_not_called()
 
+	def test_kolor_waznosci_tokenu(self):
+		"""Ramka danych tokenu jak przy certyfikatach: zielona / żółta (≤ 30 dni) / czerwona."""
+		k = self.konfiguracja
+		self.assertEqual(k.ksef_token_stan, "brak")
+		self._zaloguj(AtrapaKsef())		# ważny do 2027-03-13
+		with patch("odoo.fields.Datetime.now", return_value=datetime.datetime(2026, 12, 13, 21, 0)):
+			k.invalidate_recordset(["ksef_token_stan", "ksef_token_info"])
+			self.assertEqual(k.ksef_token_stan, "ok")
+			self.assertIn("alert-success", k.ksef_token_info)
+			self.assertIn("2027-03-13", k.ksef_token_info)
+		with patch("odoo.fields.Datetime.now", return_value=datetime.datetime(2027, 3, 1, 12, 0)):
+			k.invalidate_recordset(["ksef_token_stan", "ksef_token_info"])
+			self.assertEqual(k.ksef_token_stan, "wygasa")
+			self.assertIn("alert-warning", k.ksef_token_info)
+			self.assertIn("wygasa za 12 dni", k.ksef_token_info)
+		with patch("odoo.fields.Datetime.now", return_value=datetime.datetime(2027, 3, 14, 12, 0)):
+			k.invalidate_recordset(["ksef_token_stan", "ksef_token_info"])
+			self.assertEqual(k.ksef_token_stan, "blad")
+			self.assertIn("alert-danger", k.ksef_token_info)
+			self.assertIn("wygasł 2027-03-13", k.ksef_token_info)
+		k.sudo().ksef_token_status = "Revoked"
+		k.invalidate_recordset(["ksef_token_stan", "ksef_token_info"])
+		self.assertEqual(k.ksef_token_stan, "blad")
+		self.assertIn("unieważniony", k.ksef_token_info)
+
 	def test_migracja_jet_token(self):
 		self.env.flush_all()
 		self.env.cr.execute("UPDATE communication_provider_ksef SET auth_type = 'jet_token' WHERE id = %s",
