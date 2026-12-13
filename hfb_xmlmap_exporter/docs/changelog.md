@@ -1,5 +1,18 @@
 # Historia zmian
 
+## [2.65] – 2026-12-13
+
+Wersja modułu: `18.0.2.65`. Zgłoszenie #30 (jak 20.0.2.67–2.68).
+
+- Token KSeF (Aplikacja Podatnika KSeF) jako druga metoda uwierzytelniania obok certyfikatu KSeF: typ autoryzacji
+  „Token KSeF” zamiast zaślepki „Token JET API” (migracja), pole tokenu tylko dla administratora, logowanie
+  `/auth/ksef-token` (token i znacznik czasu szyfrowane kluczem MF), zawsze przez backend Python.
+- Uprawnienia tokenu odczytywane z KSeF po każdym logowaniu (status, ważność, uprawnienia w konfiguracji):
+  wysyłka wymaga „wystawianie faktur”, pobieranie zakupów – „przeglądanie faktur”; brak – operacja kończy się
+  komunikatem. „Przeglądanie historii sesji” zalecane, uprawnienia administracyjne – ostrzeżenie.
+- Przycisk „Sprawdź token”, kontrola NIP-u tokenu z NIP-em firmy; usunięte pola JET i martwa zakładka „Token sesyjny”.
+- Opis modułu: uwierzytelnianie tokenem KSeF.
+
 ## [2.64] – 2026-12-11
 
 Wersja modułu: `18.0.2.64`.

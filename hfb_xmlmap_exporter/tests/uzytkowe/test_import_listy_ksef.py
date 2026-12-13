@@ -51,8 +51,6 @@ class TestImportListyKsef(KsefTestCommon):
 		self.konfiguracja = self.env["communication.provider.ksef"].sudo().create({
 			"name": "KSeF import listy",
 			"code": "ksef_import_listy",
-			"jet_api_key": "test",
-			"jet_api_token": "test",
 			"import_days_back": 1,
 			"import_page_size": 100,
 			"import_max_pages": 10,

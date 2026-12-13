@@ -31,7 +31,7 @@ class TestTrybOffline(KsefTestCommon):
 		self.latarnia = self.env["communication.provider.ksef.latarnia"].sudo().create({
 			"name": "Latarnia produkcja", "code": "lat_prd", "environment": "production"})
 		self.konfiguracja = self.env["communication.provider.ksef"].sudo().create({
-			"name": "KSeF offline", "code": "ksef_offline", "jet_api_key": "test", "jet_api_token": "test",
+			"name": "KSeF offline", "code": "ksef_offline",
 		})
 		self.provider = self.env["communication.provider"].sudo().create({
 			"name": "KSeF offline", "code": "ksef_offline", "provider_type": "ksef",

@@ -90,7 +90,8 @@
                 <li><strong>automatyczne dosłanie faktur offline</strong> do KSeF, gdy KSeF jest dostępny,</li>
                 <li><strong>faktury korygujące (KOR)</strong> i oznaczenia <strong>GTU</strong>,</li>
                 <li><strong>oś czasu statusów</strong> faktury KSeF (wysyłka, przyjęcie, UPO),</li>
-                <li><strong>uwierzytelnianie certyfikatem KSeF (XAdES)</strong>,</li>
+                <li><strong>uwierzytelnianie certyfikatem KSeF (XAdES) albo tokenem KSeF</strong> z Aplikacji Podatnika KSeF &ndash;
+                    z kontrolą uprawnień tokenu (wystawianie i przeglądanie faktur), statusu i ważności,</li>
                 <li><strong>szablony XML z walidacją XSD</strong> i provider <strong>LocalDir</strong>; Odoo.sh i on-premise.</li>
             </ul>
         </div>
@@ -181,7 +182,7 @@
                 <li>komunikację zgodną z protokołem KSeF.</li>
             </ul>
             <p>
-                Certyfikaty KSeF (AUTH i SIGN) wraz z hasłami oraz tokeny sesji
+                Certyfikaty KSeF (AUTH i SIGN) wraz z hasłami, token KSeF oraz tokeny sesji
                 są przechowywane w konfiguracji providera w bazie Odoo – dostęp
                 do niej należy ograniczyć do administratorów. Przy backendzie Java
                 podpis i szyfrowanie wykonuje klient Java uruchamiany jako osobny
@@ -303,7 +304,8 @@
             <p>
                 Komunikacja z KSeF realizowana jest przez wybrany backend: wbudowany klient
                 Python albo klient Java (osobny proces, oficjalne SDK Ministerstwa Finansów).
-                Oba uwierzytelniają się podpisem XAdES jednym certyfikatem KSeF. Backend
+                Oba uwierzytelniają się podpisem XAdES jednym certyfikatem KSeF; uwierzytelnianie tokenem KSeF
+                obsługuje backend Python (wybierany automatycznie dla tokenu). Backend
                 odpowiada za obsługę protokołu KSeF oraz operacje kryptograficzne.
             </p>
 
