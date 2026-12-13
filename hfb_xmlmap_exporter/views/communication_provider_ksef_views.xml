@@ -64,17 +64,10 @@
 							<div class="alert alert-warning" role="status" invisible="not ksef_token_uwagi">
 								<field name="ksef_token_uwagi" nolabel="1" readonly="1"/>
 							</div>
-							<group name="ksef_token_dane" string="Dane tokenu w KSeF" invisible="not ksef_token_sprawdzono">
-								<group>
-									<field name="ksef_token_status"/>
-									<field name="ksef_token_opis"/>
-									<field name="ksef_token_ref"/>
-								</group>
-								<group>
-									<field name="ksef_token_waznosc_od"/>
-									<field name="ksef_token_waznosc_do"/>
-									<field name="ksef_token_sprawdzono"/>
-								</group>
+							<!-- Dane tokenu z kolorem ważności – jak dane certyfikatu (2.58) -->
+							<group name="ksef_token_dane" string="Dane tokenu w KSeF">
+								<field name="ksef_token_stan" invisible="1"/>
+								<field name="ksef_token_info" nolabel="1" colspan="2" readonly="1"/>
 							</group>
 							<group string="Uprawnienia tokenu (odczytane z KSeF)" name="ksef_token_uprawnienia"
 								   invisible="not ksef_token_sprawdzono">
