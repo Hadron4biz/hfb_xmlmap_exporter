@@ -1,5 +1,14 @@
 # Historia zmian
 
+## [2.69] – 2026-12-13
+
+Wersja modułu: `20.0.2.69`.
+
+- Opis modułu: usunięta powtórzona sekcja „Integracja z Krajowym Systemem e-Faktur (KSeF)” – jej akapity o backendzie
+  komunikacji (w tym token KSeF) i rejestrowaniu wysyłki i UPO przeniesione do pierwszej sekcji.
+- Token KSeF: dane tokenu w ramce z kolorem ważności jak przy certyfikatach – zielona (ważny), żółta (wygasa
+  w ciągu 30 dni), czerwona (nieaktywny albo po terminie); komunikat przycisku „Sprawdź token” uwzględnia ważność.
+
 ## [2.68] – 2026-12-13
 
 Wersja modułu: `20.0.2.68`. Zgłoszenie #30.

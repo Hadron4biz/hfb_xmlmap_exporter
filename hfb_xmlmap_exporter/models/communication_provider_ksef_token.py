@@ -44,8 +44,12 @@ import logging
 import re
 from datetime import datetime, timezone
 
+from markupsafe import Markup
+
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+
+from .communication_provider_ksef_certinfo import DNI_OSTRZEZENIA
 
 _logger = logging.getLogger(__name__)
 
@@ -70,6 +74,12 @@ WYMAGANE = {"export": "InvoiceWrite", "import": "InvoiceRead"}		# kierunek logu 
 ZALECANE = ("Introspection",)
 NADMIAROWE = ("CredentialsRead", "CredentialsManage", "SubunitManage")
 STATUS_AKTYWNY = "Active"
+STATUSY_TOKENU = {		# TokenStatusRev2Code (open-api.json) -> opis
+	"Active": "aktywny", "Pending": "w trakcie aktywacji", "Revoking": "w trakcie unieważniania",
+	"Revoked": "unieważniony", "Failed": "nieudana aktywacja", "NotYetActive": "jeszcze nieaktywny",
+	"AwaitingApproval": "oczekuje na zatwierdzenie", "ApprovalExpired": "minął termin zatwierdzenia",
+	"Expired": "wygasły",
+}
 
 
 def rozbierz_token(token):
@@ -101,6 +111,9 @@ class CommunicationProviderKsefToken(models.Model):
 	ksef_token_introspection = fields.Boolean(string="Przeglądanie historii sesji (generowanie UPO)", readonly=True,
 		copy=False)
 
+	ksef_token_stan = fields.Selection([("brak", "Nie sprawdzono"), ("ok", "Ważny"), ("wygasa", "Wygasa"),
+		("blad", "Nieważny")], string="Stan tokenu", compute="_compute_ksef_token_info")
+	ksef_token_info = fields.Html(string="Dane tokenu", compute="_compute_ksef_token_info", sanitize=False)
 	ksef_token_bledy = fields.Text(string="Braki tokenu", compute="_compute_ksef_token_uwagi")
 	ksef_token_uwagi = fields.Text(string="Uwagi do tokenu", compute="_compute_ksef_token_uwagi")
 
@@ -109,14 +122,60 @@ class CommunicationProviderKsefToken(models.Model):
 		self.ensure_one()
 		return [kod for pole, kod in KSEF_TOKEN_UPRAWNIENIA.items() if self[pole]]
 
+	def _ksef_token_waznosc(self, teraz=None):
+		"""(stan, komunikat) ważności sprawdzonego tokenu: ok / wygasa (≤ 30 dni) / blad (nieaktywny, po terminie)."""
+		self.ensure_one()
+		teraz = teraz or fields.Datetime.now()
+		do = self.ksef_token_waznosc_do
+		if self.ksef_token_status and self.ksef_token_status != STATUS_AKTYWNY:
+			return "blad", _("Token nie jest aktywny (%s) – wygeneruj nowy token w Aplikacji Podatnika KSeF.") \
+				% STATUSY_TOKENU.get(self.ksef_token_status, self.ksef_token_status)
+		if do and do < teraz:
+			return "blad", _("Token wygasł %s – wygeneruj nowy token w Aplikacji Podatnika KSeF.") \
+				% fields.Date.to_string(do.date())
+		if do and (do - teraz).days <= DNI_OSTRZEZENIA:
+			return "wygasa", _("Token wygasa za %s dni – wygeneruj nowy w Aplikacji Podatnika KSeF.") % (do - teraz).days
+		return "ok", None
+
+	@api.depends("ksef_token_sprawdzono", "ksef_token_status", "ksef_token_waznosc_od", "ksef_token_waznosc_do",
+		"ksef_token_opis", "ksef_token_ref")
+	def _compute_ksef_token_info(self):
+		"""Ramka jak przy certyfikatach (2.58): zielona – ważny, żółta – wygasa w ciągu 30 dni, czerwona –
+		nieaktywny albo po terminie ważności."""
+		teraz = fields.Datetime.now()
+		for rec in self:
+			if not rec.ksef_token_sprawdzono:
+				rec.ksef_token_stan = "brak"
+				rec.ksef_token_info = Markup("<p class='text-muted mb-0'>%s</p>") % _(
+					"Token nie był jeszcze sprawdzony w KSeF – kliknij „Sprawdź token”.")
+				continue
+			stan, komunikat = rec._ksef_token_waznosc(teraz)
+			do, od = rec.ksef_token_waznosc_do, rec.ksef_token_waznosc_od
+			pozycje = [
+				(_("Status"), STATUSY_TOKENU.get(rec.ksef_token_status, rec.ksef_token_status or "–")),
+				(_("Opis"), rec.ksef_token_opis or "–"),
+				(_("Numer referencyjny"), rec.ksef_token_ref or "–"),
+				(_("Ważny od – do"), "%s – %s" % (fields.Date.to_string(od.date()) if od else "–",
+					fields.Date.to_string(do.date()) if do else _("bez terminu"))),
+				(_("Sprawdzono w KSeF"), fields.Datetime.to_string(rec.ksef_token_sprawdzono)),
+			]
+			wiersze = []
+			if komunikat:
+				wiersze.append(Markup("<p class='mb-1'><strong>%s</strong></p>") % komunikat)
+			wiersze.append(Markup("<table class='table table-sm table-borderless mb-0'>%s</table>") % Markup("").join(
+				Markup("<tr><td class='text-nowrap pe-3'>%s</td><td><strong>%s</strong></td></tr>") % (e, w)
+				for e, w in pozycje))
+			klasa = {"ok": "alert-success", "wygasa": "alert-warning", "blad": "alert-danger"}[stan]
+			rec.ksef_token_stan = stan
+			rec.ksef_token_info = Markup("<div class='alert %s mb-0' role='status'>%s</div>") % (
+				klasa, Markup("").join(wiersze))
+
 	@api.depends("ksef_token_sprawdzono", "ksef_token_status", *KSEF_TOKEN_UPRAWNIENIA)
 	def _compute_ksef_token_uwagi(self):
 		for rec in self:
 			bledy, uwagi = [], []
 			if rec.auth_type == "ksef_token" and rec.ksef_token_sprawdzono:
 				kody = rec._ksef_token_uprawnienia()
-				if rec.ksef_token_status and rec.ksef_token_status != STATUS_AKTYWNY:
-					bledy.append(_("Token nie jest aktywny (status: %s) – wygeneruj nowy token.") % rec.ksef_token_status)
 				for kod in WYMAGANE.values():
 					if kod not in kody:
 						bledy.append(_("Brak uprawnienia „%s” – wymagane do %s.") % (NAZWY_UPRAWNIEN[kod],
@@ -204,10 +263,13 @@ class CommunicationProviderKsefToken(models.Model):
 		from .communication_provider_ksef_apiservice import ProviderKsefApiService
 		ProviderKsefApiService.bez_logu(self).sprawdz_token()
 		self.invalidate_recordset()
-		if self.ksef_token_bledy:
-			typ, tresc = "danger", self.ksef_token_bledy
-		elif self.ksef_token_uwagi:
-			typ, tresc = "warning", self.ksef_token_uwagi
+		stan, waznosc = self._ksef_token_waznosc()
+		bledy = [t for t in (waznosc if stan == "blad" else None, self.ksef_token_bledy) if t]
+		uwagi = [t for t in (waznosc if stan == "wygasa" else None, self.ksef_token_uwagi) if t]
+		if bledy:
+			typ, tresc = "danger", "\n".join(bledy)
+		elif uwagi:
+			typ, tresc = "warning", "\n".join(uwagi)
 		else:
 			typ, tresc = "success", _("Token aktywny, uprawnienia wystarczające do wysyłki i odbioru faktur.")
 		return {
