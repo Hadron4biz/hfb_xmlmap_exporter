@@ -1,5 +1,26 @@
 # Historia zmian
 
+## [2.66] – 2026-12-11
+
+Wersja modułu: `20.0.2.66`.
+
+- Spis dokumentacji: usunięte zapowiedzi – wyszarzony kafelek „Dla wdrożeniowca”, stopka o kolejnych
+  stronach i zakomentowany kafelek „Dla developera”. Spis pokazuje tylko istniejące części dokumentacji.
+
+## [2.65] – 2026-12-11
+
+Wersja modułu: `20.0.2.65`. Dokumentacja użytkownika (strony HTML) uzupełniona o wydania 2.57–2.64.
+
+- Nowa strona **Biała lista VAT i podzielona płatność (MPP)** (`doc/uzytkownik/14-biala-lista-mpp.html`):
+  sprawdzenie rachunku i samego NIP, wyniki, ostrzeżenia, znacznik zał. 15 na produkcie i pozycji.
+- Zaktualizowane: start (menu **Faktury KSeF**, filtry KSeF, ramka pomocy), korekta (kreator **Korekta KSeF**),
+  faktury zakupowe (menu, rachunek dostawcy z KSeF, sprawdzenie przed zatwierdzeniem), scenariusze korekty
+  i faktury od dostawcy, „Coś nie działa” (biała lista i MPP), słowniczek (biała lista, identyfikator zapytania MF,
+  MPP, zał. 15).
+- Zrzuty ekranu z instancji testowej Odoo 20 (dane kontrahentów, NIP-y i numery KSeF zamazane).
+- Ramka pomocy w ustawieniach **Biała lista VAT i MPP** prowadzi do nowej strony.
+- Spis dokumentacji: wersja modułu zaktualizowana.
+
 ## [2.64] – 2026-12-11
 
 Wersja modułu: `20.0.2.64`.

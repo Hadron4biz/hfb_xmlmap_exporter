@@ -6,8 +6,8 @@
 ## Przebieg
 1. Sprawdź, czy faktura ma **Nr KSeF**. Jeśli nie ma – nie jest w KSeF; popraw ją zwyczajnie i wyślij ([Wysyłanie faktury](02-wysylka.md)).
 2. Ustal z klientem prawidłowe wartości.
-3. Wystaw fakturę korygującą przyciskiem **Korekta KSeF** i popraw w niej pozycje – [Korekta faktury](05-korekta.md).
-4. Ustal z księgową **Typ korekty** (kiedy korekta ma skutek podatkowy) i zatwierdź fakturę korygującą.
+3. Ustal z księgową przyczynę i **Typ skutku korekty** (kiedy korekta ma skutek podatkowy).
+4. Kliknij **Korekta KSeF**, w oknie wpisz przyczynę, wybierz typ i kliknij **Utwórz korektę**; potem popraw pozycje na fakturze korygującej i zatwierdź ją – [Korekta faktury](05-korekta.md).
 5. Wyślij ją do KSeF – [Wysyłanie faktury](02-wysylka.md).
 6. Przekaż klientowi **Nr KSeF** faktury korygującej – [Czy faktura dotarła](03-czy-dotarla.md).
 

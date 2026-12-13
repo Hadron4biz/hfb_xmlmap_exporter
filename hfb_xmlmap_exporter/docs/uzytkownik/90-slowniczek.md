@@ -10,6 +10,10 @@
 | **Status obsługi** | Kolumna na liście faktur: na jakim etapie jest wysyłka albo czy faktura została pobrana z KSeF. |
 | Tryb offline | Wystawienie faktury, gdy KSeF nie działa. Nabywca dostaje wydruk z kodem QR, a fakturę trzeba dosłać do KSeF w terminie. |
 | Kod QR | Kod na wydruku faktury, którym każdy może sprawdzić fakturę w KSeF. |
+| Biała lista VAT | Wykaz podatników VAT Ministerstwa Finansów z ich rachunkami bankowymi. Przed zapłatą większej faktury sprawdza się, czy rachunek z faktury jest na tej liście. |
+| Identyfikator zapytania MF | Kod zwracany przez Ministerstwo Finansów przy sprawdzeniu na białej liście – dowód, że i kiedy rachunek był sprawdzony. |
+| MPP | Mechanizm podzielonej płatności – zapłata z podziałem na kwotę netto i VAT (komunikat przelewu VAT). Obowiązkowy dla faktur powyżej 15 000 zł z towarami lub usługami z zał. 15. |
+| Zał. 15 | Załącznik nr 15 do ustawy o VAT – lista towarów i usług objętych obowiązkową podzieloną płatnością. |
 | **VAT** | Zwykła faktura. |
 | **KOR** | Faktura korygująca – poprawia wcześniejszą fakturę wysłaną do KSeF. |
 | **ZAL** | Faktura zaliczkowa – na wpłatę otrzymaną przed dostawą. |

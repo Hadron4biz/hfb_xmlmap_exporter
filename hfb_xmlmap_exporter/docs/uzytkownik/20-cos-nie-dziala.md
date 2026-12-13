@@ -31,6 +31,14 @@ administratorowi – podaj numer faktury, treść komunikatu i godzinę.
 | „Nie znaleziono pliku XML KSeF dla tej faktury.” | Odoo nie ma zapisanej treści faktury z KSeF. | Zgłoś administratorowi. |
 | „Ta faktura nie ma wygenerowanego kodu QR KSeF.” | Wydruk z kodem QR wymaga wcześniejszego przygotowania kodu. | Zgłoś administratorowi. |
 
+## Biała lista VAT i MPP
+| Co widzisz | Co to znaczy | Co zrobić |
+|---|---|---|
+| Żółta ramka **Biała lista VAT:** nad fakturą | Kwota przekracza próg, a rachunek nie jest potwierdzony na białej liście (albo faktura nie ma rachunku). | Wybierz rachunek i kliknij **Sprawdź na białej liście** – [Biała lista VAT i MPP](14-biala-lista-mpp.md). |
+| Żółta ramka **MPP:** nad fakturą | Pozycje z zał. 15 powyżej progu bez oznaczenia podzielonej płatności. | Sprzedaż: ustaw MPP na zakładce **KSeF**; zakup: zapłać w podzielonej płatności. |
+| **Błąd sprawdzenia** z komunikatem o braku połączenia z Ministerstwem | Odoo nie połączyło się z Ministerstwem Finansów. | Spróbuj później; jeśli wraca – zgłoś administratorowi. |
+| Faktura sprzedaży bez rachunku, choć firma ma rachunek | Rachunek dodano po utworzeniu faktury. | Wybierz go w polu **Bank Odbiorcy** (zakładka **Inne informacje**). |
+
 ## Czerwony krok w panelu
 Opis każdego czerwonego kroku i co zrobić: [Panel Historia komunikacji](01-panel-historia.md#co-zrobić-gdy-krok-jest-czerwony).
 

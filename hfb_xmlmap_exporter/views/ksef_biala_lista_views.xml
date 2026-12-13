@@ -183,7 +183,7 @@
 					<div class="o_hfb_pomoc" role="note">
 						<div>Weryfikacja rachunków w Wykazie podatników VAT (API Ministerstwa Finansów) i ostrzeżenia
 							przy dużych kwotach. Ostrzeżenia nie blokują zatwierdzenia ani płatności.
-							<a class="o_hfb_pomoc_link" href="/hfb_xmlmap_exporter/static/description/doc/index.html" target="_blank">Dokumentacja →</a></div>
+							<a class="o_hfb_pomoc_link" href="/hfb_xmlmap_exporter/static/description/doc/uzytkownik/14-biala-lista-mpp.html" target="_blank">Dokumentacja →</a></div>
 					</div>
 					<setting id="ksef_bl_auto_sprzedaz" string="Automatycznie – faktury sprzedaży" company_dependent="1"
 							 help="Przy zatwierdzeniu faktury sprzedaży sprawdzany jest NIP firmy i rachunek z faktury. Wyłączone: tylko przyciskiem „Sprawdź na białej liście”.">

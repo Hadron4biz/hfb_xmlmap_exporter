@@ -12,7 +12,8 @@ i podatki według swoich ustawień, więc przed zatwierdzeniem sprawdź, czy ksi
    - „⚠️ VAT …: w Odoo …, w dokumencie …” – różnica jest za duża na zaokrąglenie. Zwykle oznacza złą stawkę VAT na pozycji – sprawdź i popraw.
    - „⚠️ Kwota do zapłaty w Odoo … różni się od kwoty z dokumentu” – suma w Odoo nie zgadza się z fakturą. Nie zatwierdzaj, dopóki nie znajdziesz przyczyny.
 4. Sprawdź konta księgowe i podatki na pozycjach (zakładka **Pozycje faktury**). Popraw, jeśli Odoo przypisało niewłaściwe.
-5. Gdy wszystko się zgadza, kliknij **Potwierdź**.
+5. Sprawdź rachunek dostawcy na białej liście: **Sprawdź na białej liście**. Przy większych kwotach Odoo pokaże nad fakturą ostrzeżenie, jeśli rachunek nie jest potwierdzony albo faktura wymaga podzielonej płatności – [Biała lista VAT i MPP](14-biala-lista-mpp.md).
+6. Gdy wszystko się zgadza, kliknij **Potwierdź**.
 
 > **Efekt:** faktura ma stan **Zaksięgowano**, kwoty w Odoo są równe kwotom z faktury w KSeF.
 

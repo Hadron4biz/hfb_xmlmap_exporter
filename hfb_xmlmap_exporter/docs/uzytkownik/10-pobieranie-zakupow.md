@@ -4,7 +4,7 @@ Faktury od dostawców trafiają do KSeF. Odoo pobiera je stamtąd samo i zakład
 w wersji roboczej. Twoje zadanie to sprawdzić każdą i zatwierdzić – nie musisz niczego przepisywać.
 
 ## Gdzie je znaleźć
-1. Otwórz listę faktur zakupu: **Księgowość** → **Dostawcy** → **Faktury zakupu**.
+1. Otwórz listę faktur zakupu z KSeF: **Księgowość** → **Dostawcy** → **Faktury KSeF** (pierwsza pozycja menu – tylko faktury pobrane z KSeF). Wszystkie faktury zakupu są w **Księgowość** → **Dostawcy** → **Faktury zakupu**.
 2. Faktury pobrane z KSeF rozpoznasz po kolumnach **Nr KSeF** (numer nadany przez KSeF) i **Status obsługi** = **Zaimportowany**. Kolumna **Odnośnik** to numer faktury nadany przez dostawcę.
    ![Lista faktur zakupu: faktury pobrane z KSeF w wersji roboczej, z numerem KSeF, rodzajem faktury i statusem Zaimportowany](img/zakupy-lista.png)
 3. Kolumna **Rodzaj faktury** mówi, z jaką fakturą masz do czynienia: **VAT** – zwykła, **ZAL** – zaliczkowa, **ROZ** – końcowa rozliczająca zaliczki, **KOR** – korekta.
@@ -15,6 +15,7 @@ w wersji roboczej. Twoje zadanie to sprawdzić każdą i zatwierdzić – nie mu
 - Pobieranie działa automatycznie co pewien czas (zwykle co godzinę), jeśli administrator je włączył. Faktura wystawiona przez dostawcę rano może pojawić się w Odoo dopiero po pewnym czasie.
 - Jeśli dostawcy nie ma jeszcze w Odoo, Odoo zakłada go samo z danych z KSeF (nazwa, NIP, adres). Sprawdź jego kartę przy pierwszej fakturze.
 - Do każdej pobranej faktury dołączony jest oryginalny plik z KSeF, a obok formularza widać jej podgląd w takiej postaci, w jakiej jest w KSeF.
+- Rachunek bankowy dostawcy z faktury KSeF Odoo wpisuje na fakturę samo (a gdy dostawca nie ma go jeszcze w Odoo – dopisuje do jego karty). Możesz go od razu sprawdzić na białej liście – [Biała lista VAT i MPP](14-biala-lista-mpp.md).
 - Ta sama faktura nie zostanie pobrana dwa razy – Odoo rozpoznaje ją po numerze KSeF.
 - Faktura, w której sprzedawcą jest Twoja firma, nie jest pobierana jako zakup.
 

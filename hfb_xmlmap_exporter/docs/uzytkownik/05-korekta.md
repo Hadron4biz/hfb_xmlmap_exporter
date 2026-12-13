@@ -12,7 +12,8 @@ jednym przyciskiem.
 
 ## Krok po kroku
 1. Otwórz fakturę, którą chcesz skorygować.
-2. Kliknij **Korekta KSeF**. W oknie **Korekta KSeF** wpisz **Przyczynę korekty**, wybierz **Typ skutku korekty** (kiedy korekta ma skutek podatkowy – jeśli nie wiesz, zapytaj księgową), sprawdź **Datę faktury korygującej** i dzienniki, potem kliknij **Utwórz korektę**. **Odrzuć** zamyka okno bez żadnych zmian.
+2. Kliknij **Korekta KSeF**. W oknie **Korekta KSeF** wpisz **Przyczyna korekty**, wybierz **Typ skutku korekty** (kiedy korekta ma skutek podatkowy – jeśli nie wiesz, zapytaj księgową), sprawdź **Data faktury korygującej** i **Dziennik korekt KSeF**, potem kliknij **Utwórz korektę**. **Odrzuć** zamyka okno bez żadnych zmian.
+   ![Okno Korekta KSeF: ramka pomocy z odnośnikiem Dokumentacja, dane faktury korygowanej, Przyczyna korekty, Typ skutku korekty, przyciski Utwórz korektę i Odrzuć](img/korekta-kreator.png)
    > **Efekt:** Odoo otwiera nową fakturę w wersji roboczej – fakturę korygującą. Ma ona **Rodzaj faktury KSeF** = **KOR**, pozycje skopiowane z faktury pierwotnej oraz pola **Nr Faktury Korygowanej** i **Korygowany dokument**. Faktura pierwotna dostaje status **Odwrócone**. Ustawienia KSeF (szablon eksportu) korekta dostaje automatycznie, dlatego od razu widać na niej panel **Historia komunikacji**.
 3. Popraw pozycje na fakturze korygującej. Wpisz prawidłowe wartości po korekcie (np. właściwą cenę), a nie samą różnicę. Odoo wyliczy różnicę sam.
 4. Sprawdź pole **Typ korekty** – ma wartość wybraną w oknie; przed zatwierdzeniem możesz ją jeszcze zmienić.

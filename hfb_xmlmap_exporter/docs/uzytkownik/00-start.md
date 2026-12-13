@@ -33,6 +33,7 @@ faktury i panel **Historia komunikacji**, który pokazuje, na jakim etapie jest 
 | [Sprawdzenie faktury zakupowej](11-sprawdzenie-zakupu.md) | Zatwierdzasz fakturę pobraną z KSeF. |
 | [Zaliczka i faktura końcowa od dostawcy](12-zaliczki-zakup.md) | Dostałeś fakturę zaliczkową lub końcową. |
 | [Korekta od dostawcy](13-korekta-od-dostawcy.md) | Dostawca przysłał korektę. |
+| [Biała lista VAT i podzielona płatność (MPP)](14-biala-lista-mpp.md) | Przed zapłatą chcesz sprawdzić rachunek albo widzisz ostrzeżenie o białej liście lub MPP. |
 | [Coś nie działa](20-cos-nie-dziala.md) | Widzisz komunikat, czerwony krok albo brakuje przycisku. |
 | [Słowniczek](90-slowniczek.md) | Nie wiesz, co znaczy słowo albo skrót. |
 
@@ -51,6 +52,18 @@ faktury i panel **Historia komunikacji**, który pokazuje, na jakim etapie jest 
 | [Nabywca pyta, czy faktura dotarła](39-scenariusz-nabywca-pyta.md) | Klient prosi o potwierdzenie albo nie widzi faktury. |
 
 
+
+## Faktury KSeF w menu i na listach
+- **Księgowość** → **Klienci** → **Faktury KSeF** – faktury sprzedaży wszystkich rodzajów KSeF (bez not
+  technicznych przy korektach). **Księgowość** → **Dostawcy** → **Faktury KSeF** – faktury zakupu pobrane
+  z KSeF. Obie pozycje są na początku menu, nad zwykłymi fakturami.
+- Na listach faktur w wyszukiwarce są filtry **KSeF: VAT**, **KSeF: KOR**, **KSeF: ZAL**, **KSeF: ROZ** i
+  pozostałe rodzaje, **KSeF: korekty (KOR, KOR_ZAL, KOR_ROZ)**, **Z numerem KSeF**, **Bez numeru KSeF**
+  oraz grupowanie **Rodzaj faktury KSeF**.
+  ![Menu Klienci: pozycja Faktury KSeF na początku, nad zwykłymi Fakturami](img/menu-faktury-ksef.png)
+  ![Filtry KSeF w wyszukiwarce listy faktur: rodzaje faktur, korekty, z numerem i bez numeru KSeF, biała lista i MPP](img/filtry-ksef.png)
+- Okna KSeF (np. korekta, wystawienie offline, import certyfikatów) mają u góry ramkę ze znakiem „?”
+  i odnośnikiem **Dokumentacja →** do właściwej strony tej instrukcji.
 
 > **Wskazówka:** Jeśli na fakturze nie widzisz panelu **Historia komunikacji**, faktura nie ma
 > jeszcze ustawień KSeF. Zobacz [Wysyłanie faktury sprzedaży do KSeF](02-wysylka.md), część
