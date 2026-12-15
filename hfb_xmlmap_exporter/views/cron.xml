@@ -13,6 +13,22 @@
     </data>
 
     <data noupdate="1">
+        <!-- Ważność tokenu KSeF (#30): wygasa w ciągu 30 dni albo nieważny – zadanie dla administratora.
+             Bez połączenia z KSeF (dane z ostatniego logowania). -->
+        <record id="ir_cron_ksef_token_waznosc" model="ir.cron">
+            <field name="name">🔑 Provider KSeF – ważność tokenu KSeF</field>
+            <field name="active">True</field>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="model_id" ref="model_communication_provider_ksef"/>
+            <field name="state">code</field>
+            <field name="code">model.cron_ksef_token_waznosc()</field>
+            <field name="priority">20</field>
+        </record>
+    </data>
+
+    <data noupdate="1">
         <!-- Cron do planowania importu listy faktur KSeF -->
         <record id="ir_cron_ksef_schedule_import_list" model="ir.cron">
             <field name="name">🚩 Provider KSeF: Schedule Import List</field>
