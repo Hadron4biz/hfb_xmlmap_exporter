@@ -58,9 +58,10 @@ import signal
 import requests
 
 from .communication_provider_ksef_apiservice import ProviderKsefApiService
+from .communication_provider_ksef_apiservice import KsefLimitException
 from .communication_provider_ksef_apiservice import ksef_utc_iso
 from .communication_provider_ksef_apiservice import ProviderXadesSigner
-from .ksef_secrets import mask_secrets, mask_text, mask_preview, safe_json
+from .ksef_secrets import mask_secrets, mask_text, mask_preview, safe_json, token_preview
 
 from .ksef_secrets import log_error
 _logger = logging.getLogger(__name__)
@@ -444,6 +445,59 @@ class CommunicationLog(models.Model):
 		string="Treść żądania (podgląd)", compute="_compute_podglad_payloadu", compute_sudo=True)
 	payload_response_podglad = fields.Text(
 		string="Treść odpowiedzi (podgląd)", compute="_compute_podglad_payloadu", compute_sudo=True)
+
+	ksef_access_token_podglad = fields.Char(
+		string="KSeF Access Token", compute="_compute_ksef_access_token_podglad", compute_sudo=True,
+		help="Token dostępu skrócony do początku i końca (pełny token nie jest pokazywany). "
+			"Po zakończeniu logu tokeny są usuwane.")
+
+	@api.depends('ksef_access_token', 'ksef_access_token_valid_until')
+	def _compute_ksef_access_token_podglad(self):
+		for log in self:
+			if not log.ksef_access_token:
+				log.ksef_access_token_podglad = False
+				continue
+			podglad = token_preview(log.ksef_access_token)
+			if log.ksef_access_token_valid_until:
+				wazny = fields.Datetime.context_timestamp(log, log.ksef_access_token_valid_until)
+				podglad += f", ważny do {wazny:%Y-%m-%d %H:%M}"
+			log.ksef_access_token_podglad = podglad
+
+	# Operacje końcowe logu – tokeny nie są już potrzebne i są usuwane (także z kontekstu wykonania)
+	_KSEF_OPERACJE_KONCOWE = ('completed', 'failed')
+	_KSEF_TOKENY = ('ksef_access_token', 'ksef_refresh_token')
+
+	@staticmethod
+	def _bez_tokenow_json(tekst):
+		"""JSON kontekstu bez klucza `tokens`; None – nic do zmiany."""
+		if not tekst:
+			return None
+		try:
+			dane = json.loads(tekst)
+		except ValueError:
+			return None
+		if not isinstance(dane, dict) or 'tokens' not in dane:
+			return None
+		dane.pop('tokens')
+		return json.dumps(dane, ensure_ascii=False)
+
+	def _ksef_usun_tokeny(self):
+		"""Usuwa tokeny KSeF z zakończonych logów: pola tokenów i klucz `tokens` w kontekście i Session Runtime."""
+		for log in self.sudo():
+			vals = {pole: False for pole in self._KSEF_TOKENY if log[pole]}
+			for pole in ('payload_context', 'session_runtime'):
+				bez = self._bez_tokenow_json(log[pole])
+				if bez is not None:
+					vals[pole] = bez
+			if vals:
+				super(CommunicationLog, log).write(vals)
+		return True
+
+	def write(self, vals):
+		wynik = super().write(vals)
+		if vals.get('ksef_operation') in self._KSEF_OPERACJE_KONCOWE:
+			self._ksef_usun_tokeny()
+		return wynik
 
 	@api.depends('session_runtime', 'payload_context', 'payload_request', 'payload_response')
 	def _compute_podglad_payloadu(self):
@@ -1567,6 +1621,30 @@ class CommunicationLog(models.Model):
 
 	# =============================================================================
 
+	def _ksef_powod_pominiecia_importu(self, ksef_number):
+		"""Powód pominięcia numeru KSeF z listy importu albo None – trzeba utworzyć zadanie importu."""
+		self.ensure_one()
+		logi = self.env['communication.log'].sudo().search([
+			('ksef_invoice_number', '=', ksef_number),
+			('direction', '=', 'import'),
+			('company_id', '=', self.company_id.id),
+			('id', '!=', self.id),
+		])
+		for log in logi:
+			if log.import_move_id or log.state == 'received':
+				return "już zaimportowana"
+			if log.state != 'error':
+				return "import w toku"
+			if log.file_data:
+				return "błąd odtworzenia faktury (ponów z logu)"
+		faktura = self.env['account.move'].sudo().search([
+			('ksef_number', '=', ksef_number),
+			('company_id', '=', self.company_id.id),
+		], limit=1)
+		if faktura:
+			return "faktura własna" if faktura.move_type in ('out_invoice', 'out_refund') else "istnieje w Odoo"
+		return None
+
 	def _process_import_list(self, service):
 		"""
 		Pobiera listę faktur z KSeF i tworzy child logi.
@@ -1700,34 +1778,24 @@ class CommunicationLog(models.Model):
 		# 7. Utwórz child logi dla nowych faktur
 		created_count = 0
 		skipped_count = 0
+		skipped_reasons = {}
 
 		for invoice in invoices:
 			ksef_number = invoice.get('ksefNumber')
 			if not ksef_number:
 				continue
 
-			# Sprawdź czy faktura już istnieje
-			existing_move = self.env['account.move'].search([
-				('ksef_number', '=', ksef_number),
-				('move_type', '=', 'in_invoice'),
-			], limit=1)
-
-			if existing_move:
-				_logger.debug("[KSeF] Faktura %s już istnieje jako %s", ksef_number, existing_move.id)
+			# Najpierw log importu tego numeru w firmie, potem faktura w Odoo:
+			#  - log z odtworzoną fakturą albo w toku – pominięcie,
+			#  - log z błędem odtwarzania (XML pobrany, faktura nieutworzona, np. faktura własna) – pominięcie;
+			#    ponowienie ręcznie z tego logu, bez nowego wpisu przy każdym imporcie listy,
+			#  - log z błędem pobrania (bez XML) – nowe zadanie pobrania,
+			#  - faktura z tym numerem w firmie (dowolny typ: zakup, korekta, własna sprzedaż) – pominięcie.
+			powod = self._ksef_powod_pominiecia_importu(ksef_number)
+			if powod:
+				_logger.debug("[KSeF] Pominięto %s: %s", ksef_number, powod)
 				skipped_count += 1
-				continue
-
-			# Sprawdź czy nie ma już child logu
-			existing_child = self.env['communication.log'].search([
-				('ksef_invoice_number', '=', ksef_number),
-				('direction', '=', 'import'),
-				#('parent_id', '=', self.id),
-				('state', 'not in', ('error', 'failed')),
-			], limit=1)
-
-			if existing_child:
-				_logger.debug("[KSeF] Child log już istnieje dla %s", ksef_number)
-				skipped_count += 1
+				skipped_reasons[powod] = skipped_reasons.get(powod, 0) + 1
 				continue
 
 			# Utwórz child log
@@ -1759,6 +1827,8 @@ class CommunicationLog(models.Model):
 		# 8. Dodaj statystyki do aktualizacji
 		message = (f"Lista faktur: {invoice_count} znaleziono ({pages} str.), "
 			f"{created_count} nowych, {skipped_count} pominiętych")
+		if skipped_reasons:
+			message += " (" + ", ".join(f"{powod}: {ile}" for powod, ile in skipped_reasons.items()) + ")"
 		if limit_reached:
 			message += (f". Osiągnięto limit {max_pages} stron - pozostałe faktury zostaną pobrane "
 				f"przy następnym imporcie")
@@ -1821,6 +1891,11 @@ class CommunicationLog(models.Model):
 			else:  # import
 				return self._process_import_flow()
 				
+		except KsefLimitException as e:
+			# Limit API KSeF (#33): odłożenie do terminu z Retry-After, bez błędu i bez licznika prób
+			self._odloz(e.do, str(e))
+			self.env.cr.commit()
+			return {"success": False, "deferred": True, "error": str(e)}
 		except Exception as e:
 			# Obsługa błędów
 			self.write({
@@ -2182,6 +2257,11 @@ class CommunicationLog(models.Model):
 			
 			return {"success": True}
 			
+		except KsefLimitException as e:
+			# Limit API KSeF (#33): odłożenie do terminu z Retry-After, bez błędu i bez licznika prób
+			self._odloz(e.do, str(e))
+			self.env.cr.commit()
+			return {"success": False, "deferred": True, "error": str(e)}
 		except Exception as e:
 			self.write({
 				'is_processing': False,
@@ -2376,6 +2456,11 @@ class CommunicationLog(models.Model):
 			
 			return {"success": True}
 			
+		except KsefLimitException as e:
+			# Limit API KSeF (#33): odłożenie do terminu z Retry-After, bez błędu i bez licznika prób
+			self._odloz(e.do, str(e))
+			self.env.cr.commit()
+			return {"success": False, "deferred": True, "error": str(e)}
 		except Exception as e:
 			self.write({
 				'is_processing': False,
@@ -2562,6 +2647,11 @@ class CommunicationLog(models.Model):
 			
 			return True
 			
+		except KsefLimitException as e:
+			# Limit API KSeF (#33): odłożenie do terminu z Retry-After, bez błędu i bez licznika prób
+			self._odloz(e.do, str(e))
+			self.env.cr.commit()
+			return False
 		except Exception as e:
 			log_error(_logger, "[KSeF] Error in step processing for log %s: %s", self.id, e)
 			
@@ -4475,6 +4565,28 @@ class CommunicationLog(models.Model):
 		
 		# Log dla debugowania
 		_logger.debug("[KSeF] Operation %s completed successfully, next: %s", self.ksef_operation, next_ops['current'])
+
+	def _odloz(self, do, przyczyna):
+		"""Odłożenie kroku KSeF do terminu `do` (limit API, #33): status „Oczekuje na opóźnienie MF”,
+		termin w `ksef_next_execution` (cron kolejki), przyczyna w komunikacie; licznik prób bez zmian."""
+		self.ensure_one()
+		historia = list(self.ksef_history or [])
+		historia.append({
+			'operation': self.ksef_operation,
+			'status': 'waiting_delay',
+			'timestamp': datetime.now().isoformat(),
+			'error': str(przyczyna)[:500],
+			'retry_count': self.ksef_retry_count,
+		})
+		self.write({
+			'ksef_status': 'waiting_delay',
+			'ksef_next_execution': do,
+			'provider_message': przyczyna,
+			'is_processing': False,
+			'ksef_history': historia,
+		})
+		_logger.info("[KSeF] Log %s odłożony do %s: %s", self.id, do, przyczyna)
+		return True
 
 	def _handle_ksef_error(self, error_msg):
 		"""

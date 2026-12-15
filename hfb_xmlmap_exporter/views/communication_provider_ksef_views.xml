@@ -169,6 +169,42 @@
 							</group>
 						</page>
 
+						<!-- KARTA: Limity API (#33, etap 3) – wspólne dla środowiska konfiguracji -->
+						<page string="Limity API" name="ksef_limity_api" groups="base.group_system">
+							<div class="text-muted mb-2">
+								Limity zapytań MF dla środowiska tej konfiguracji – tabela wspólna dla wszystkich
+								konfiguracji tego środowiska. Moduł wykorzystuje najwyżej „Zapas %” limitu, a import
+								najwyżej „Udział importu %” puli. „Wykorzystanie” – wywołania z tej bazy dla NIP-u w ostatniej godzinie
+								wobec progu modułu: zielone poniżej zapasu, żółte – zapas wyczerpany (moduł wstrzymuje
+								wywołania do zwolnienia miejsca), czerwone – limit MF albo blokada. Po odpowiedzi KSeF HTTP 429 żądania NIP-u czekają do
+								terminu w kolumnie „Zablokowane do”; operacje w kolejce są odkładane, nie kończą się błędem.
+							</div>
+							<button name="action_ksef_api_limity_przywroc" type="object" string="Przywróć limity MF"
+									class="btn-secondary mb-2" icon="restart_alt"
+									confirm="Limity, zapas, udział importu i kontrola dla środowiska tej konfiguracji wrócą do wartości MF (także w innych konfiguracjach tego środowiska). Kontynuować?"/>
+							<field name="ksef_api_limit_ids" nolabel="1" context="{'ksef_nip': company_nip}">
+								<list editable="bottom" create="0" delete="0"
+									  decoration-muted="not aktywny" decoration-danger="zablokowane_do">
+									<field name="name"/>
+									<field name="metoda" optional="hide"/>
+									<field name="endpoint" optional="show"/>
+									<field name="req_s"/>
+									<field name="req_min"/>
+									<field name="req_h"/>
+									<field name="zapas"/>
+									<field name="stan_wykorzystania" column_invisible="1"/>
+									<field name="wykorzystanie" widget="badge"
+										   decoration-success="stan_wykorzystania == 'ok'"
+										   decoration-warning="stan_wykorzystania == 'zapas'"
+										   decoration-danger="stan_wykorzystania == 'limit'"/>
+									<field name="dotyczy_importu" column_invisible="1"/>
+									<field name="udzial_importu" invisible="not dotyczy_importu"/>
+									<field name="aktywny" widget="boolean_toggle"/>
+									<field name="zablokowane_do"/>
+								</list>
+							</field>
+						</page>
+
 						<!-- KARTA: Opcje -->
 						<page string="Opcje">
 							<group>
