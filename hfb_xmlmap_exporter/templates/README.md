@@ -6,6 +6,7 @@ i poprawność importu.
 
 | Plik | Przeznaczenie |
 |---|---|
+| `ksef-fa3-uniwersalny-podmiot3.xet.json` | Kopia szablonu **19.0.1** z listą **Podmiot3** (#35): wszystkie podmioty trzecie z faktury (do 100) – pętla po `ksef_podmiot3_ids`, także rola inna z opisem, udział (rola 4), nr klienta, ID nabywcy, linia adresu z wiersza. Poza Podmiot3 identyczna z szablonem uniwersalnym (sprawdza test). Szablon uniwersalny wysyła tylko pierwszy Podmiot3. |
 | `ksef-fa3-uniwersalny.xet.json` | Szablon **19.0.1** (Odoo 19). KSeF FA(3): eksport faktur sprzedaży VAT, KOR, ZAL, ROZ (także KOR_ZAL, KOR_ROZ) oraz import faktur zakupowych. Zawiera schemę FA(3) i zależne schematy XSD (walidacja bez dostępu do sieci). |
 
 Import: **XET Base → Kreatory → Import szablonu XET JSON**. Następnie ten sam szablon wskazuje się
@@ -29,5 +30,8 @@ Znane ograniczenia modułu (nie szablonu) są opisane w testach oznaczonych `@zn
 
 1. Zmień szablon na instancji testowej i wyeksportuj go (**Eksportuj JSON**).
 2. Podmień plik w tym katalogu.
-3. Uruchom `tests/docker/testy.sh 19`. Różnice w wzorcach XML przejrzyj w `git diff`; świadome
+3. Po zmianie szablonu uniwersalnego odtwórz kopię z listą Podmiot3 skryptem generującym (zmienia tylko poddrzewo
+   `Faktura/Podmiot3`) albo przenieś zmianę ręcznie; test `TestSzablonPodmiot3.test_zmiany_tylko_w_podmiot3`
+   wskaże rozbieżność.
+4. Uruchom `tests/docker/testy.sh 19`. Różnice w wzorcach XML przejrzyj w `git diff`; świadome
    zmiany zapisz przez `HFB_KSEF_ZAPISZ_WZORCE=1 tests/docker/testy.sh 19 hfb_ksef_uzytkowe`.
