@@ -320,3 +320,84 @@ class TestUwierzytelnianieTokenem(TestUwierzytelnianieCertyfikatem):
 		migracja.migrate(self.env.cr, "19.0.2.64")
 		self.env.invalidate_all()
 		self.assertEqual(self.konfiguracja.auth_type, "ksef_token")
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_uzytkowe")
+class TestWaznoscTokenuHarmonogram(TestUwierzytelnianieTokenem):
+	"""#30 etap A (2.90): harmonogram raz dziennie – token wygasa w ciągu 30 dni albo nieważny → jedno zadanie
+	dla administratora na konfiguracji KSeF; token znów ważny → zadanie zamknięte. Bez połączenia z KSeF."""
+
+	def _zadania(self):
+		return self.env["mail.activity"].sudo().search([
+			("res_model", "=", "communication.provider.ksef"), ("res_id", "=", self.konfiguracja.id)])
+
+	def _harmonogram(self, teraz):
+		with patch("odoo.fields.Datetime.now", return_value=teraz):
+			self.env["communication.provider.ksef"].cron_ksef_token_waznosc()
+
+	def test_harmonogram_wazny_bez_zadania(self):
+		self._zaloguj(AtrapaKsef())		# ważny do 2027-03-13
+		self._harmonogram(datetime.datetime(2026, 12, 13, 21, 0))
+		self.assertFalse(self._zadania())
+
+	def test_harmonogram_wygasa_jedno_zadanie(self):
+		self._zaloguj(AtrapaKsef())
+		self._harmonogram(datetime.datetime(2027, 3, 1, 12, 0))
+		zadania = self._zadania()
+		self.assertEqual(len(zadania), 1)
+		self.assertIn("wygasa", zadania.summary)
+		self.assertIn("wygasa za 12 dni", zadania.note)
+		self.assertTrue(zadania.user_id.has_group("base.group_system"))
+		self._harmonogram(datetime.datetime(2027, 3, 2, 12, 0))		# kolejny dzień – bez duplikatu, treść aktualna
+		zadania = self._zadania()
+		self.assertEqual(len(zadania), 1)
+		self.assertIn("wygasa za 11 dni", zadania.note)
+
+	def test_harmonogram_wygasl_i_nieaktywny(self):
+		self._zaloguj(AtrapaKsef())
+		self._harmonogram(datetime.datetime(2027, 3, 1, 12, 0))
+		self._harmonogram(datetime.datetime(2027, 3, 14, 12, 0))
+		zadania = self._zadania()
+		self.assertEqual(len(zadania), 1)		# to samo zadanie, zmieniona treść
+		self.assertIn("nieważny", zadania.summary)
+		self.assertIn("wygasł 2027-03-13", zadania.note)
+		self.konfiguracja.sudo().ksef_token_status = "Revoked"
+		self._harmonogram(datetime.datetime(2026, 12, 20, 12, 0))
+		self.assertIn("unieważniony", self._zadania().note)
+
+	def test_harmonogram_token_znow_wazny_zamyka_zadanie(self):
+		self._zaloguj(AtrapaKsef())
+		self._harmonogram(datetime.datetime(2027, 3, 1, 12, 0))
+		self.assertEqual(len(self._zadania()), 1)
+		self._harmonogram(datetime.datetime(2026, 12, 20, 12, 0))		# np. po wymianie tokenu
+		self.assertFalse(self._zadania())
+
+	def test_harmonogram_pomija_certyfikat_i_niesprawdzony(self):
+		self._harmonogram(datetime.datetime(2027, 3, 1, 12, 0))		# token niesprawdzony w KSeF
+		self.assertFalse(self._zadania())
+		self._zaloguj(AtrapaKsef())
+		self.konfiguracja.write({"auth_type": "certificate"})
+		self._harmonogram(datetime.datetime(2027, 3, 1, 12, 0))
+		self.assertFalse(self._zadania())
+
+	def test_harmonogram_w_danych_modulu(self):
+		cron = self.env.ref(f"{MODULE}.ir_cron_ksef_token_waznosc")
+		self.assertTrue(cron.active)
+		self.assertEqual((cron.interval_number, cron.interval_type), (1, "days"))
+
+	def test_harmonogram_status_futurevalue(self):
+		"""Status spoza słownika (FutureValue) – zapis rzeczywistego kodu `rawCode`, token traktowany jak nieaktywny."""
+		k = self.konfiguracja
+		k._ksef_token_zapisz({"referenceNumber": "REF", "status": {"code": "FutureValue", "rawCode": "Suspended",
+			"displayName": "Token zawieszony"}})
+		self.assertEqual(k.ksef_token_status, "Suspended")
+		self.assertEqual(k._ksef_token_waznosc()[0], "blad")
+		k._ksef_token_zapisz({"referenceNumber": "REF", "status": {"code": "FutureValue", "displayName": "?"}})
+		self.assertEqual(k.ksef_token_status, "FutureValue")
+		k.invalidate_recordset(["ksef_token_info"])
+		self.assertIn("nieznany", k.ksef_token_info)
+
+
+for _nazwa in dir(TestUwierzytelnianieTokenem):		# testy klasy bazowej sprawdzane tam – tu tylko harmonogram
+	if _nazwa.startswith("test_") and callable(getattr(TestUwierzytelnianieTokenem, _nazwa)):
+		setattr(TestWaznoscTokenuHarmonogram, _nazwa, None)
