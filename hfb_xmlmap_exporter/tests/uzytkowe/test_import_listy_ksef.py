@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 from odoo.tests import tagged
 
-from ..common import KsefTestCommon
+from ..common import KsefTestCommon, binarne
 from ...models.communication_provider_ksef import _ksef_data_utc_odoo
 from ...models.communication_provider_ksef_apiservice import ProviderKsefApiService
 
@@ -218,6 +218,65 @@ class TestImportListyKsef(KsefTestCommon):
 		self.assertEqual(serwis.zapytania[0]["date_from"], datetime(2026, 12, 8, 10, 0, 18))
 		self.assertEqual(wynik["data"]["created"], 1)
 		self.assertEqual(self._pozycje(zadanie).ksef_invoice_number, numer["ksefNumber"])
+
+	def _log_importu(self, numer, **wartosci):
+		vals = {"direction": "import", "provider_id": self.provider.id, "ksef_invoice_number": numer["ksefNumber"],
+			"company_id": self.env.company.id}
+		vals.update(wartosci)
+		return self.Log.create(vals)
+
+	def test_blad_odtworzenia_bez_nowego_zadania_przy_kolejnych_importach(self):
+		"""Faktura pobrana (XML w logu), odtworzenie w Odoo z błędem (np. faktura własna): kolejne importy
+		listy nie tworzą nowych wpisów – ponowienie ręcznie z logu."""
+		numer = faktura(2, "2026-12-08T12:00:00+00:00")
+		self._log_importu(numer, ksef_operation="failed", state="error",
+			file_data=binarne(b"<Faktura/>"), file_name="KSeF.xml")
+		for _i in range(2):
+			serwis = SerwisKsef([strona([numer], hwm="2026-12-09T10:00:00+00:00")])
+			zadanie = self._zadanie()
+			wynik = zadanie._process_import_list(serwis)
+			self.assertEqual(wynik["data"]["created"], 0)
+			self.assertEqual(wynik["data"]["skipped"], 1)
+			self.assertFalse(self._pozycje(zadanie))
+			self.assertIn("błąd odtworzenia faktury", wynik["context_updates"]["provider_message"])
+		self.assertEqual(self.Log.search_count([("ksef_invoice_number", "=", numer["ksefNumber"])]), 1)
+
+	def test_faktura_wlasna_w_liscie_pominieta(self):
+		"""Numer KSeF należy do faktury sprzedaży tej firmy – nie jest zakupem, bez zadania importu."""
+		numer = faktura(3, "2026-12-08T12:00:00+00:00")
+		partner = self.env["res.partner"].create({"name": "Nabywca testowy"})
+		self.env["account.move"].create({"move_type": "out_invoice", "partner_id": partner.id,
+			"ksef_number": numer["ksefNumber"]})
+		serwis = SerwisKsef([strona([numer], hwm="2026-12-09T10:00:00+00:00")])
+		zadanie = self._zadanie()
+		wynik = zadanie._process_import_list(serwis)
+		self.assertEqual((wynik["data"]["created"], wynik["data"]["skipped"]), (0, 1))
+		self.assertIn("faktura własna: 1", wynik["context_updates"]["provider_message"])
+
+	def test_import_w_toku_albo_zakonczony_pominiety(self):
+		w_toku = faktura(4, "2026-12-08T12:00:00+00:00")
+		zrobiona = faktura(5, "2026-12-08T12:00:01+00:00")
+		self._log_importu(w_toku, ksef_operation="import_invoice", state="draft")
+		partner = self.env["res.partner"].create({"name": "Dostawca testowy"})
+		faktura_zakupu = self.env["account.move"].create({"move_type": "in_invoice", "partner_id": partner.id,
+			"ksef_number": zrobiona["ksefNumber"]})
+		self._log_importu(zrobiona, ksef_operation="completed", state="received",
+			document_model="account.move", document_id=faktura_zakupu.id)
+		serwis = SerwisKsef([strona([w_toku, zrobiona], hwm="2026-12-09T10:00:00+00:00")])
+		zadanie = self._zadanie()
+		wynik = zadanie._process_import_list(serwis)
+		self.assertEqual((wynik["data"]["created"], wynik["data"]["skipped"]), (0, 2))
+		self.assertIn("import w toku: 1", wynik["context_updates"]["provider_message"])
+		self.assertIn("już zaimportowana: 1", wynik["context_updates"]["provider_message"])
+
+	def test_numer_w_innej_firmie_nie_blokuje(self):
+		numer = faktura(6, "2026-12-08T12:00:00+00:00")
+		inna = self.env["res.company"].create({"name": "Inna firma testowa"})
+		self._log_importu(numer, ksef_operation="failed", state="error", file_data=binarne(b"<Faktura/>"),
+			file_name="KSeF.xml", company_id=inna.id)
+		serwis = SerwisKsef([strona([numer], hwm="2026-12-09T10:00:00+00:00")])
+		wynik = self._zadanie()._process_import_list(serwis)
+		self.assertEqual(wynik["data"]["created"], 1)
 
 	def test_blad_na_kolejnej_stronie_nie_zmienia_stanu_importu(self):
 		"""Błąd KSeF w trakcie stronicowania: błąd, bez pozycji, znacznik i data importu bez zmian."""

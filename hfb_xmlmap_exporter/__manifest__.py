@@ -33,7 +33,7 @@
 {
     "name": "XET Base – KSeF 2.0, XML i EDI dla Odoo 20",
     "summary": "KSeF 2.0 dla Odoo 20: wysyłka i import FA(3), UPO, kody QR OFFLINE i CERTYFIKAT, tryby offline24, offline, awaryjny i awaria całkowita z Latarnią KSeF.",
-    "version": "20.0.2.69",
+    "version": "20.0.2.74",
     "license": "AGPL-3",
     "author": "Hadron for Business, Andrzej Wiśniewski",
     'category': 'Accounting/Invoicing',
@@ -102,6 +102,7 @@
 		# --- przykładowa konfiguracja ---		
 		#"data/communication_provider_data.xml",
 		"views/ksef_gtu_data.xml",
+		"data/ksef_api_limity_data.xml",
 
 	],
 	'assets': {

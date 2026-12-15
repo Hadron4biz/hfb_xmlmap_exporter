@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+	<!-- Limity API KSeF (#33, etap 3): brakujące wiersze z wartościami MF przy instalacji i każdej aktualizacji;
+	     wiersze zmienione ręcznie zostają bez zmian (przywrócenie – przycisk „Przywróć limity MF”). -->
+	<function model="ksef.api.limit" name="_uzupelnij_limity_mf"/>
+</odoo>

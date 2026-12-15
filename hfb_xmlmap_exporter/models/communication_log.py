@@ -325,6 +325,12 @@ class CommunicationLog(models.Model):
 			"provider_message": msg,
 		})
 
+	def _odloz(self, do, przyczyna):
+		"""Odłożenie wykonania do terminu `do` (np. limit API dostawcy) – bez błędu i bez liczenia prób.
+		Dostawcy z kolejką nadpisują (KSeF: `ksef_next_execution`, status „Oczekuje na opóźnienie MF”).
+		Domyślnie dostawca nie ma kolejki – False."""
+		return False
+
 	# -----------------------------------------------------------------------------
 	# AKCJE FORMULARZA - opcjonalne
 	# -----------------------------------------------------------------------------

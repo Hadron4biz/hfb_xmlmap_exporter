@@ -44,3 +44,6 @@ access_ksef_korekta_wizard_user,ksef.korekta.wizard user,ksef.korekta.wizard,acc
 access_ksef_wysylka_wizard_user,ksef.wysylka.wizard user,ksef.wysylka.wizard,account.group_account_invoice,cru,
 access_ksef_biala_lista_user,ksef.biala.lista user,ksef.biala.lista,account.group_account_invoice,r,
 access_ksef_biala_lista_system,ksef.biala.lista system,ksef.biala.lista,base.group_system,crud,
+access_ksef_api_blokada_system,ksef.api.blokada system,ksef.api.blokada,base.group_system,crud,
+access_ksef_api_limit_system,ksef.api.limit system,ksef.api.limit,base.group_system,crud,
+access_ksef_api_wywolanie_system,ksef.api.wywolanie system,ksef.api.wywolanie,base.group_system,crud,

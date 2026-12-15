@@ -1,5 +1,71 @@
 # Historia zmian
 
+## [2.74] – 2026-12-14
+
+Wersja modułu: `20.0.2.74`. Import faktur z KSeF bez zdublowanych zadań.
+
+- Import listy faktur: najpierw sprawdzane są logi importu numeru KSeF w firmie, potem faktury w Odoo. Bez nowego
+  zadania, gdy faktura jest już zaimportowana, import trwa albo odtworzenie faktury skończyło się błędem (XML pobrany,
+  np. faktura własna w liście) – ponowienie ręcznie z istniejącego logu. Nowe zadanie tylko po błędzie pobrania
+  (log bez XML). Wcześniej każdy import listy tworzył nowy wpis z błędem dla takiej faktury.
+- Sprawdzenie faktury w Odoo: każdy typ dokumentu (zakup, korekta, sprzedaż własna) w firmie importu – wcześniej
+  tylko faktura zakupu, bez podziału na firmy.
+- Komunikat importu listy podaje powody pominięcia.
+- Testy: import listy bez zdublowanych zadań.
+
+## [2.73] – 2026-12-14
+
+Wersja modułu: `20.0.2.73`. Bezpieczeństwo danych w logu komunikacji. Migracja – wymaga aktualizacji modułu.
+
+- „Dane techniczne KSeF”: token dostępu tylko jako skrót (początek…koniec, długość, termin ważności) – wcześniej
+  pełny token był widoczny dla administratora.
+- Podgląd payloadu i log serwera: podpis w linkach z dostępem bez logowania (np. `upoDownloadUrl` – parametr `sig`)
+  ukryty; reszta adresu czytelna.
+- Tokeny KSeF usuwane z logu po zakończeniu (operacja zakończona albo nieudana): token dostępu, token odświeżania
+  i klucz `tokens` w kontekście wykonania i Session Runtime. Migracja czyści istniejące zakończone logi.
+- Testy: dane wrażliwe w logu komunikacji.
+
+## [2.72] – 2026-12-14
+
+Wersja modułu: `20.0.2.72`. Nowe modele, dane i widok – wymaga aktualizacji modułu. Zgłoszenie #33 (etap 3 – limity API KSeF).
+
+- Zakładka „Limity API” w konfiguracji KSeF (administrator): tabela limitów MF dla środowiska konfiguracji
+  (wspólna dla wszystkich konfiguracji tego środowiska) – limity na sekundę, minutę i godzinę, zapas % (domyślnie 80),
+  udział importu % (operacje importu 100, „Pozostałe” 50), przełącznik kontroli, „Wykorzystanie (60 min)”
+  z kolorami (zielone – poniżej zapasu, żółte – zapas wyczerpany, czerwone – limit MF albo blokada) i „Zablokowane do”.
+  Przycisk „Przywróć limity MF”. Wartości MF uzupełniane przy instalacji i aktualizacji; zmienione ręcznie zostają.
+- Licznik wywołań: przed każdym żądaniem rezerwacja w oknach 1 s / 60 s / 60 min wobec progu (limit × zapas,
+  dla importu także udział); brak miejsca – żądanie nie wychodzi, log w kolejce odkładany do zwolnienia miejsca
+  (jak przy HTTP 429, bez błędu i bez licznika prób). Zasoby publiczne (wyzwanie logowania, klucze MF) bez licznika.
+- Blokada po HTTP 429 obejmuje tylko grupę endpointu (np. lista faktur nie wstrzymuje wysyłki); 429 na zasobie
+  publicznym – cały NIP.
+- Testy: tabela limitów, zakładka, licznik, udział importu, blokada grupy.
+
+## [2.71] – 2026-12-14
+
+Wersja modułu: `20.0.2.71`. Nowy model – wymaga aktualizacji modułu. Zgłoszenie #33 (etap 2 – limity API KSeF).
+
+- Odpowiedź KSeF HTTP 429 (przekroczony limit zapytań): blokada pary środowisko + NIP do terminu z nagłówka
+  `Retry-After` (brak albo inny format – 60 s); do tego czasu żadne żądanie tego NIP-u nie jest wysyłane, także
+  logowanie. Termin blokady tylko się wydłuża. Blokada zapisywana w osobnej transakcji.
+- Log w kolejce przy limicie nie kończy się błędem: status „Oczekuje na opóźnienie MF”, termin następnej próby
+  z `Retry-After`, przyczyna w komunikacie i historii kroków, licznik prób bez zmian (wcześniej: błąd, ponowienie
+  za 5 min, +1 próba). Faktura nie jest oznaczana jako błędna.
+- Status logowania (`/auth/{ref}`) przy 429 bez ponowień co 2 s. Przyciski (np. „Sprawdź token”): komunikat
+  „Limit KSeF – spróbuj po HH:MM”.
+- Testy: limity API (blokada, termin, odkładanie logów wysyłki i importu listy, kolejka).
+
+## [2.70] – 2026-12-14
+
+Wersja modułu: `20.0.2.70`. Bez migracji. Zgłoszenie #33 (etap 1 – przygotowanie kontroli limitów API KSeF).
+
+- Wszystkie żądania do API KSeF z backendu Python przechodzą przez jedną metodę (`_make_request`): także
+  logowanie (challenge, klucze publiczne, podpis XAdES, token KSeF, status logowania, wymiana i odświeżanie
+  tokenów, odczyt tokenu). Działanie bez zmian – każde żądanie wysyła ten sam token co wcześniej, komunikaty
+  błędów i ponowienia statusu logowania bez zmian. Usunięta nieużywana metoda `_make_headers`.
+- Testy: wywołania HTTP do API KSeF (kolejność żądań, token w nagłówku, limity czasu, ponowienia, błędy HTTP,
+  stan obecny obsługi HTTP 429); testy tokenu na wspólnej atrapie sieci.
+
 ## [2.69] – 2026-12-13
 
 Wersja modułu: `20.0.2.69`.

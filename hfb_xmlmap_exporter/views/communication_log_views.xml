@@ -137,7 +137,7 @@
 							<group>
 								<group string="Identyfikatory Tokenów i Sesji" >
 									<field name="ksef_session_token" readonly="1"/>
-									<field name="ksef_access_token" readonly="1"/>
+									<field name="ksef_access_token_podglad"/>
 									<field name="ksef_reference_number" readonly="1"/>
 									<field name="ksef_invoice_number" readonly="1"/>
 									<field name="ksef_sent_datetime" readonly="1"/>
@@ -198,7 +198,7 @@
 
 						<page string="Payload – pełne dane" invisible="provider_type != 'ksef'" groups="base.group_system">
 							<div class="alert alert-warning" role="alert">
-								Pełne dane z tokenami KSeF i kluczem sesji – widoczne tylko dla administratora.
+								Pełne dane z tokenami KSeF, kluczem sesji i podpisanymi linkami (np. pobranie UPO) – widoczne tylko dla administratora.
 								Nie kopiuj ich do zgłoszeń ani wiadomości.
 							</div>
 							<group>
