@@ -79,7 +79,10 @@ STATUSY_TOKENU = {		# TokenStatusRev2Code (open-api.json) -> opis
 	"Revoked": "unieważniony", "Failed": "nieudana aktywacja", "NotYetActive": "jeszcze nieaktywny",
 	"AwaitingApproval": "oczekuje na zatwierdzenie", "ApprovalExpired": "minął termin zatwierdzenia",
 	"Expired": "wygasły",
+	"FutureValue": "nieznany (status spoza słownika KSeF)",
 }
+STATUS_NIEZNANY = "FutureValue"		# open-api.json: rzeczywisty kod w `rawCode`
+ZADANIE_TOKEN = {"wygasa": "Token KSeF wygasa", "blad": "Token KSeF nieważny"}		# stan -> tytuł zadania (#30)
 
 
 def rozbierz_token(token):
@@ -218,8 +221,9 @@ class CommunicationProviderKsefToken(models.Model):
 		"""Zapis odpowiedzi GET /tokens/rev2/{ref} (albo /tokens/{ref}) – bez sekretu tokenu."""
 		self.ensure_one()
 		status = dane.get("status")
-		if isinstance(status, dict):
-			status = status.get("code")
+		if isinstance(status, dict):		# rev2: {code, rawCode, displayName}; FutureValue – kod w rawCode
+			status = status.get("rawCode") if status.get("code") == STATUS_NIEZNANY and status.get("rawCode") \
+				else status.get("code")
 		kody = [p.get("code") if isinstance(p, dict) else p for p in dane.get("requestedPermissions") or []]
 		vals = {
 			"ksef_token_ref": dane.get("referenceNumber") or False,
@@ -231,6 +235,40 @@ class CommunicationProviderKsefToken(models.Model):
 		}
 		vals.update({pole: kod in kody for pole, kod in KSEF_TOKEN_UPRAWNIENIA.items()})
 		self.sudo().write(vals)
+
+	# ------------------------------------------------------------------ harmonogram ważności (#30, etap A)
+
+	@api.model
+	def cron_ksef_token_waznosc(self):
+		"""Raz dziennie, bez połączenia z KSeF (dane z ostatniego logowania / „Sprawdź token”): token wygasa
+		w ciągu 30 dni albo nieważny – jedno zadanie na konfiguracji dla administratora (treść aktualizowana);
+		token znów ważny – zadanie zamknięte."""
+		teraz = fields.Datetime.now()
+		konfiguracje = self.sudo().with_context(active_test=False).search([("auth_type", "=", "ksef_token")])
+		for rec in konfiguracje.filtered("ksef_token_sprawdzono"):
+			stan, komunikat = rec._ksef_token_waznosc(teraz)
+			otwarte = rec.activity_ids.filtered(lambda a: a.summary in ZADANIE_TOKEN.values())
+			if stan == "ok":
+				otwarte.action_feedback(feedback=_("Token KSeF ważny."))
+				continue
+			tytul = ZADANIE_TOKEN[stan]
+			nota = Markup("<p>%s</p><p>%s</p>") % (komunikat, _(
+				"Konfiguracja: %(k)s. Po wygenerowaniu nowego tokenu wpisz go w zakładce „Token” i kliknij "
+				"„Sprawdź token”.", k=rec.name))
+			if otwarte:
+				otwarte[:1].write({"summary": tytul, "note": nota})
+				otwarte[1:].unlink()
+			else:
+				rec.activity_schedule("mail.mail_activity_data_todo", summary=tytul, note=nota,
+					user_id=rec._ksef_token_odpowiedzialny().id)
+
+	def _ksef_token_odpowiedzialny(self):
+		"""Administrator do zadania o tokenie: autor konfiguracji, gdy aktywny administrator; inaczej użytkownik admin."""
+		self.ensure_one()
+		autor = self.create_uid
+		if autor and autor.active and not autor.share and autor.has_group("base.group_system"):
+			return autor
+		return self.env.ref("base.user_admin")
 
 	def _ksef_token_brak(self, kierunek):
 		"""Komunikat, gdy token nie pozwala na operację w danym kierunku logu (export/import); None – można."""

@@ -1,5 +1,18 @@
 # Historia zmian
 
+## [2.74] – 2026-12-15
+
+Wersja modułu: `18.0.2.74`. Token KSeF: przypomnienie o wygasaniu (#30, etap A, port z 20.0.2.90).
+
+- Nowy harmonogram **„🔑 Provider KSeF – ważność tokenu KSeF”** (raz dziennie, aktywny): dla konfiguracji
+  z tokenem KSeF, gdy token wygasa w ciągu 30 dni albo jest nieważny (po terminie, unieważniony, nieaktywny),
+  tworzy na konfiguracji KSeF jedno zadanie dla administratora („Token KSeF wygasa” / „Token KSeF nieważny”);
+  kolejne dni aktualizują treść zamiast tworzyć nowe zadania, a po wymianie tokenu na ważny zadanie jest
+  zamykane. Harmonogram nie łączy się z KSeF – korzysta z danych zapisanych przy ostatnim logowaniu albo
+  „Sprawdź token”. Zadanie dostaje autor konfiguracji (gdy jest administratorem), inaczej użytkownik admin.
+- Status tokenu spoza słownika KSeF (`FutureValue`): zapisywany jest rzeczywisty kod z `rawCode`; bez niego –
+  opis „nieznany (status spoza słownika KSeF)”. Taki token jest traktowany jak nieaktywny.
+
 ## [2.73] – 2026-12-15
 
 Wersja modułu: `18.0.2.73`. Porządki w dokumentacji.
