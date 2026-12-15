@@ -47,6 +47,8 @@ from markupsafe import Markup, escape
 from decimal import Decimal, ROUND_HALF_UP
 
 import logging
+
+from ..models.ksef_podmiot3 import ROLE_PODMIOTU3
 _logger = logging.getLogger(__name__)
 
 class KSeFParserFA3:
@@ -265,6 +267,7 @@ class KSeFParserFA3:
 	def parse(self):
 		issuer = self._parse_subject('Podmiot1')
 		recipient = self._parse_subject('Podmiot2')
+		third_parties = self._parse_third_parties()
 		role = self._detect_role(issuer, recipient)
 		invoice_type = self._get_invoice_type()
 
@@ -278,6 +281,7 @@ class KSeFParserFA3:
 			"our_role": role,
 			"our_company": issuer if role == "issuer" else recipient,
 			"counterparty": recipient if role == "issuer" else issuer,
+			"third_parties": third_parties,
 			"invoice": self._parse_invoice_header(invoice_type),
 			"lines": self._parse_lines(invoice_type),
 			"totals": self._parse_totals(invoice_type),
@@ -865,8 +869,10 @@ class KSeFParserFA3:
 
 		return payment
 
-	def _parse_subject(self, tag):
-		node = self.tree.find(f'.//fa:{tag}', namespaces=self.ns)
+	def _parse_subject(self, tag, node=None):
+		"""Dane podmiotu (Podmiot1 / Podmiot2, albo podany węzeł – jedno wystąpienie Podmiot3)."""
+		if node is None:
+			node = self.tree.find(f'.//fa:{tag}', namespaces=self.ns)
 		if node is None:
 			return {}
 		
@@ -912,6 +918,39 @@ class KSeFParserFA3:
 			}
 		
 		return result
+
+	@staticmethod
+	def _format_share(wartosc):
+		"""Udział procentowy do wydruku: bez zbędnych zer, przecinek dziesiętny (30.0 -> 30, 12.500000 -> 12,5)."""
+		if not wartosc:
+			return wartosc
+		try:
+			return format(Decimal(wartosc).normalize(), 'f').replace('.', ',')
+		except Exception:
+			return wartosc
+
+	def _parse_third_parties(self):
+		"""Podmiot3 – podmioty trzecie (FA(3): do 100), w kolejności z XML (#35)."""
+		etykiety = {kod: opis.split(" - ", 1)[-1] for kod, opis in ROLE_PODMIOTU3}
+		wynik = []
+		for node in self.tree.findall('.//fa:Podmiot3', namespaces=self.ns):
+			dane = self._parse_subject('Podmiot3', node=node)
+			if not dane:
+				continue
+			rola = self._safe(node, 'Rola')
+			inna = self._safe(node, 'RolaInna') == '1'
+			dane.update({
+				"role": rola,
+				"role_label": (self._safe(node, 'OpisRoli') or "Inny podmiot") if inna else etykiety.get(rola, rola),
+				"role_other": inna,
+				"share": self._format_share(self._safe(node, 'Udzial')),
+				"buyer_id": self._safe(node, 'IDNabywcy'),
+				"eori": self._safe(node, 'NrEORI'),
+				"vat_ue": "%s%s" % (self._safe(node.find('.//fa:DaneIdentyfikacyjne', namespaces=self.ns), 'KodUE') or "",
+					self._safe(node.find('.//fa:DaneIdentyfikacyjne', namespaces=self.ns), 'NrVatUE') or ""),
+			})
+			wynik.append(dane)
+		return wynik
 
 	def _detect_role(self, issuer, recipient):
 		if not self.company_nip:

@@ -59,6 +59,7 @@ import signal
 from markupsafe import Markup, escape
 import hashlib
 from .ksef_secrets import log_error
+from .ksef_podmiot3 import ROLA_INNA, ROLE_PODMIOTU3
 _logger = logging.getLogger(__name__)
 
 
@@ -1061,7 +1062,7 @@ class CommunicationLog(models.Model):
 	# +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 	# metoda pomocnicza dla głwnej metody odtwarzania faktury przychodzącej
 	# +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-	def _create_or_get_partner_from_xml(self, xml_root, party_type='Podmiot1'):
+	def _create_or_get_partner_from_xml(self, xml_root, party_type='Podmiot1', kontener=None):
 		"""
 		Znajduje lub tworzy partnera na podstawie danych z XML.
 		Jeśli partner istnieje - zwraca go.
@@ -1094,8 +1095,9 @@ class CommunicationLog(models.Model):
 					pass
 				return None
 			
-			# 1. Znajdź kontener party_type (Podmiot1 lub Podmiot2)
-			party_container = find_element(party_type)
+			# 1. Znajdź kontener party_type (Podmiot1 lub Podmiot2); kontener podany – konkretne wystąpienie
+			#    elementu (np. jeden z wielu Podmiot3, #35)
+			party_container = kontener if kontener is not None else find_element(party_type)
 			if party_container is None:
 				# Import nie może zostać zablokowany - partner zastępczy
 				_logger.warning("Brak elementu %s w XML - tworzę partnera zastępczego", party_type)
@@ -1137,11 +1139,8 @@ class CommunicationLog(models.Model):
 					('vat', '=ilike', vat_value),
 					('company_id', 'in', (self.company_id.id, False)),
 				], limit=1)
-			if not existing_partner and not vat_value:
-				existing_partner = self.env['res.partner'].search([
-					('name', '=ilike', nazwa),
-					('company_id', 'in', (self.company_id.id, False)),
-				], limit=1)
+			# Bez identyfikatora (BrakID) – zawsze nowy partner, bez wyszukiwania po nazwie (#35):
+			# po samej nazwie trafiał przypadkowy kontakt (np. użytkownik o tej samej nazwie)
 			if existing_partner:
 				_logger.debug("Found existing partner: %s (%s: %s)", existing_partner.name, id_label, vat_value)
 				return existing_partner
@@ -1579,7 +1578,9 @@ class CommunicationLog(models.Model):
 				header_nodes.append(node)
 		
 		# Pola już przetworzone (pomijamy)
-		skip_fields = {'move_type', 'ksef_number', 'state', 'ref'}
+		# Podmiot3 (#35) – wiersze z _ksef_podmioty3_z_xml, nie z węzłów nagłówka
+		skip_fields = {'move_type', 'ksef_number', 'state', 'ref',
+			'ksef_podmiot3_partner_id', 'ksef_podmiot3_role', 'ksef_podmiot3_address_line'}
 		move_fields = self.env['account.move']._fields
 		
 		# 6. Przetwarzanie nagłówka (używa _extract_value_from_xml_node które działa z local-name)
@@ -1638,6 +1639,9 @@ class CommunicationLog(models.Model):
 		# 8. DODAJ POLA SPECJALNE Z FAKTURY
 		self._add_invoice_specific_fields(values, xml_root, rodzaj)
 		values['ksef_rodzaj_faktury'] = rodzaj
+		podmioty3 = self._ksef_podmioty3_z_xml(xml_root)
+		if podmioty3:
+			values['ksef_podmiot3_ids'] = podmioty3
 		
 		# 9. WALIDACJA DLA KOREKT
 		if rodzaj in ['KOR', 'KOR_ZAL', 'KOR_ROZ']:
@@ -2144,6 +2148,47 @@ class CommunicationLog(models.Model):
 				continue
 		
 		return date_str
+
+	def _ksef_podmioty3_z_xml(self, xml_root):
+		"""Wiersze Podmiot3 z XML (#35) – wszystkie wystąpienia, w kolejności z faktury.
+
+		Partner wyszukiwany po NIP / VAT UE / NrID, a gdy go nie ma – odtwarzany z danych XML
+		(nazwa, identyfikator, adres) jak sprzedawca. Wystąpienie bez partnera (utworzenie się nie powiodło)
+		jest pomijane z ostrzeżeniem – import faktury nie jest blokowany.
+		"""
+		def tekst(el, nazwa):
+			return (el.xpath(f"string(*[local-name()='{nazwa}'])") or "").strip()
+
+		wiersze = []
+		for nr, el in enumerate(xml_root.xpath("//*[local-name()='Podmiot3']"), start=1):
+			partner = self._create_or_get_partner_from_xml(xml_root, party_type='Podmiot3', kontener=el)
+			if not partner:
+				_logger.warning("Podmiot3 nr %s: nie udało się ustalić partnera - pominięty", nr)
+				continue
+			wartosci = {'sequence': nr, 'partner_id': partner.id}
+			rola = tekst(el, 'Rola')
+			if rola in dict(ROLE_PODMIOTU3):
+				wartosci['role'] = rola
+			elif tekst(el, 'RolaInna') == '1':
+				wartosci['role'] = ROLA_INNA
+				wartosci['role_description'] = tekst(el, 'OpisRoli') or _("Inny podmiot")
+			udzial = tekst(el, 'Udzial')
+			if udzial:
+				try:
+					wartosci['share'] = float(udzial)
+				except ValueError:
+					_logger.warning("Podmiot3 nr %s: nieprawidłowy udział %r - pominięty", nr, udzial)
+			for pole, nazwa in (('customer_number', 'NrKlienta'), ('buyer_id', 'IDNabywcy')):
+				wartosc = tekst(el, nazwa)
+				if wartosc:
+					wartosci[pole] = wartosc
+			adres = el.xpath("*[local-name()='Adres']")
+			if adres:
+				linie = [tekst(adres[0], f'AdresL{i}') for i in (1, 2)]
+				if any(linie):
+					wartosci['address_line'] = ", ".join(filter(None, linie))
+			wiersze.append((0, 0, wartosci))
+		return wiersze
 
 	def _add_invoice_specific_fields(self, values, xml_root, rodzaj):
 		"""

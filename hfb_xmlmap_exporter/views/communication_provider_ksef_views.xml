@@ -164,8 +164,9 @@
 								<field name="import_next_schedule" readonly="1"/>
 								<field name="import_days_back"/>
 								<field name="import_subject_type"/>
-								<field name="import_page_size"/>
-								<field name="import_max_pages"/>
+								<field name="import_mode"/>
+								<field name="import_page_size" invisible="import_mode == 'package'"/>
+								<field name="import_max_pages" invisible="import_mode == 'package'"/>
 							</group>
 						</page>
 

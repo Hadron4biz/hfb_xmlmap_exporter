@@ -383,6 +383,82 @@
 				</address>
 			</div>
 		</div>
+		<!-- Podmioty trzecie (Podmiot3, #35) -->
+		<!-- wkhtmltopdf nie zawija kolumn (brak flex-wrap): nagłówek w osobnym wierszu, podmioty po dwa w wierszu -->
+		<t t-if="ksef.get('third_parties')">
+			<t t-set="p3_lista" t-value="ksef.get('third_parties')"/>
+			<div class="row ksef-parties ksef-third-parties-header mt-2">
+				<div class="col-12"><h4>Podmioty trzecie</h4></div>
+			</div>
+			<t t-foreach="range(0, len(p3_lista), 2)" t-as="p3_start">
+			<div class="row ksef-parties ksef-third-parties">
+				<t t-foreach="p3_lista[p3_start:p3_start + 2]" t-as="p3">
+					<div class="col-6 ksef-party-block">
+						<address class="ksef-party-address">
+							<strong class="ksef-party-name"><t t-out="p3.get('name') or 'Brak'"/></strong>
+							<br/>
+							Rola: <t t-if="p3.get('role')"><t t-out="p3.get('role')"/> – </t><t t-out="p3.get('role_label')"/>
+							<br/>
+							<t t-if="p3.get('share')">
+								Udział: <t t-out="p3.get('share')"/>%
+								<br/>
+							</t>
+							<t t-if="p3.get('nip')">
+								NIP: <t t-out="p3.get('nip')"/>
+								<br/>
+							</t>
+							<t t-elif="p3.get('vat_ue')">
+								VAT UE: <t t-out="p3.get('vat_ue')"/>
+								<br/>
+							</t>
+							<t t-elif="p3.get('foreign_tax_id')">
+								Identyfikator: <t t-out="p3.get('country_code') or ''"/> <t t-out="p3.get('foreign_tax_id')"/>
+								<br/>
+							</t>
+							<t t-elif="p3.get('no_tax_id')">
+								Brak identyfikatora podatkowego
+								<br/>
+							</t>
+							<t t-if="p3.get('eori')">
+								EORI: <t t-out="p3.get('eori')"/>
+								<br/>
+							</t>
+							<t t-if="p3.get('customer_number')">
+								Nr klienta: <t t-out="p3.get('customer_number')"/>
+								<br/>
+							</t>
+							<t t-if="p3.get('buyer_id')">
+								ID nabywcy: <t t-out="p3.get('buyer_id')"/>
+								<br/>
+							</t>
+							<t t-if="p3.get('address', {}).get('line1')">
+								<t t-out="p3.get('address', {}).get('line1')"/>
+								<br/>
+								<t t-if="p3.get('address', {}).get('line2')">
+									<t t-out="p3.get('address', {}).get('line2')"/>
+									<br/>
+								</t>
+							</t>
+							<t t-if="p3.get('correspondence_address', {}).get('line1')">
+								<span class="text-muted">Adres do korespondencji:</span>
+								<br/>
+								<t t-out="p3.get('correspondence_address', {}).get('line1')"/>
+								<br/>
+							</t>
+							<t t-if="p3.get('email')">
+								E-mail: <t t-out="p3.get('email')"/>
+								<br/>
+							</t>
+							<t t-if="p3.get('phone')">
+								Tel.: <t t-out="p3.get('phone')"/>
+								<br/>
+							</t>
+						</address>
+					</div>
+				</t>
+			</div>
+			</t>
+		</t>
 		<hr/>
 	</template>
 

@@ -46,6 +46,9 @@ import os
 import json
 from lxml import etree
 import base64
+import hashlib
+import zipfile
+import shutil
 import subprocess
 import resource
 import tempfile
@@ -62,6 +65,8 @@ from .communication_provider_ksef_apiservice import KsefLimitException
 from .communication_provider_ksef_apiservice import ksef_utc_iso
 from .communication_provider_ksef_apiservice import ProviderXadesSigner
 from .ksef_secrets import mask_secrets, mask_text, mask_preview, safe_json, token_preview
+from . import ksef_paczka
+from odoo.tools import config as odoo_config
 
 from .ksef_secrets import log_error
 _logger = logging.getLogger(__name__)
@@ -124,6 +129,14 @@ KSEF_IMPORT_DATE_FIELDS = {
 # Tolerancja harmonogramu: cron co godzinę startuje kilka sekund wcześniej niż godzinę po poprzednim
 # zadaniu - bez tolerancji częstotliwość 1 h dawałaby import co 2 h.
 KSEF_IMPORT_FREQUENCY_TOLERANCE = timedelta(minutes=5)
+# Import paczkami (#32): odstępy kolejnych sprawdzeń przygotowania paczki [min] i limit ponownych zleceń
+KSEF_PACZKA_ODSTEPY_MIN = (1, 2, 4, 8, 10)
+# Kolejka: najwięcej logów w przebiegu i najwięcej odtworzeń faktur (#32 – pierwszeństwo wysyłki)
+KSEF_KOLEJKA_LIMIT = 20
+KSEF_KOLEJKA_ODTWORZENIA_MAX = 10
+KSEF_PACZKA_PONOWNE_ZLECENIA = 3
+# Statusy paczki, po których KSeF wymaga nowego zlecenia: wygasła, błąd klucza, nieznany błąd, anulowana
+KSEF_PACZKA_KODY_NOWE_ZLECENIE = (210, 415, 500, 550)
 
 
 def _ksef_data_utc_odoo(tekst):
@@ -980,11 +993,18 @@ class CommunicationLog(models.Model):
 
 		# 2. Sortuj: najpierw child records, potem parent
 		# Child mają parent_id ustawione, parent mają parent_id=False
-		candidate_logs = self.search(
-			ready_domain, 
-			order='create_date, parent_id asc, create_date asc', 
-			limit=20
-		)
+		kolejnosc = 'create_date, parent_id asc, create_date asc'
+		if log_ids:
+			candidate_logs = self.search(ready_domain, order=kolejnosc, limit=KSEF_KOLEJKA_LIMIT)
+		else:
+			# Pierwszeństwo wysyłki i pozostałych kroków (#32): odtworzenia faktur z importu (paczka może dać
+			# tysiące) tylko na wolne miejsca przebiegu, najwyżej KSEF_KOLEJKA_ODTWORZENIA_MAX
+			odtworzenia = ['&', ('direction', '=', 'import'), ('ksef_operation', '=', 'restore_invoice')]
+			candidate_logs = self.search(ready_domain + ['!'] + odtworzenia, order=kolejnosc,
+				limit=KSEF_KOLEJKA_LIMIT)
+			miejsca = min(KSEF_KOLEJKA_LIMIT - len(candidate_logs), KSEF_KOLEJKA_ODTWORZENIA_MAX)
+			if miejsca > 0:
+				candidate_logs |= self.search(ready_domain + odtworzenia, order=kolejnosc, limit=miejsca)
 		
 		processed_count = 0
 		for log in candidate_logs:
@@ -1621,6 +1641,98 @@ class CommunicationLog(models.Model):
 
 	# =============================================================================
 
+	def _ksef_wartosci_zlecenia_importu(self, invoice):
+		"""Wartości zlecenia (logu podrzędnego) importu jednej faktury z metadanych KSeF."""
+		ksef_number = invoice.get('ksefNumber')
+		child_vals = {
+			'provider_id': self.provider_id.id,
+			'direction': 'import',
+			'document_model': 'account.move',
+			'state': 'draft',
+			'ksef_operation': 'import_invoice',
+			'ksef_next_operation': 'restore_invoice',
+			'ksef_invoice_number': ksef_number,
+			'ksef_status': 'pending',
+			'ksef_next_execution': fields.Datetime.now(),
+			'parent_id': self.id,
+			'provider_message': f"Import faktury {invoice.get('invoiceNumber', '')} (KSeF: {ksef_number})",
+			# Przekaż zakres dat do childa
+			'ksef_import_days_back': self.ksef_import_days_back,
+			'company_id': self.company_id.id,
+		}
+		# Jeśli nie mamy tokenów, najpierw auth
+		if not self.ksef_access_token:
+			child_vals['ksef_operation'] = 'auth'
+			child_vals['ksef_next_operation'] = 'import_invoice'
+		return child_vals
+
+	def _ksef_wartosci_zlecenia_z_xml(self, invoice, xml):
+		"""Zlecenie z XML z paczki (#32): od razu odtworzenie (`restore_invoice`), bez pobierania i logowania –
+		pola XML jak po pobraniu pojedynczej faktury (`_process_import_invoice`)."""
+		ksef_number = invoice.get('ksefNumber')
+		return {
+			'ksef_operation': 'restore_invoice',
+			'ksef_next_operation': False,
+			'file_data': base64.b64encode(xml).decode(),
+			'file_name': f"KSeF_{ksef_number}.xml",
+			'file_size': len(xml),
+			'ksef_invoice_hash': base64.b64encode(hashlib.sha256(xml).digest()).decode(),
+			'state': 'queued',
+			'provider_message': f"Faktura {invoice.get('invoiceNumber', '')} z paczki (KSeF: {ksef_number})",
+		}
+
+	def _ksef_utworz_zlecenia_importu(self, invoices, xml=None):
+		"""Zlecenia importu (logi podrzędne) dla faktur z metadanych KSeF – lista faktur i paczka (#32).
+
+		`xml` – funkcja numer KSeF → bajty XML (paczka): zlecenie od razu z XML (`restore_invoice`).
+		Pomija numery z powodem z `_ksef_powod_pominiecia_importu`. Zwraca (utworzone, pominięte, powody).
+		"""
+		created_count = 0
+		skipped_count = 0
+		skipped_reasons = {}
+		for invoice in invoices:
+			ksef_number = invoice.get('ksefNumber')
+			if not ksef_number:
+				continue
+
+			# Najpierw log importu tego numeru w firmie, potem faktura w Odoo:
+			#  - log z odtworzoną fakturą albo w toku – pominięcie,
+			#  - log z błędem odtwarzania (XML pobrany, faktura nieutworzona, np. faktura własna) – pominięcie;
+			#    ponowienie ręcznie z tego logu, bez nowego wpisu przy każdym imporcie listy,
+			#  - log z błędem pobrania (bez XML) – nowe zadanie pobrania,
+			#  - faktura z tym numerem w firmie (dowolny typ: zakup, korekta, własna sprzedaż) – pominięcie.
+			powod = self._ksef_powod_pominiecia_importu(ksef_number)
+			if powod:
+				_logger.debug("[KSeF] Pominięto %s: %s", ksef_number, powod)
+				skipped_count += 1
+				skipped_reasons[powod] = skipped_reasons.get(powod, 0) + 1
+				continue
+
+			wartosci = self._ksef_wartosci_zlecenia_importu(invoice)
+			if xml is not None:
+				wartosci.update(self._ksef_wartosci_zlecenia_z_xml(invoice, xml(ksef_number)))
+			self.env['communication.log'].with_company(self.company_id).create(wartosci)
+			created_count += 1
+		return created_count, skipped_count, skipped_reasons
+
+	def _ksef_zapisz_stan_importu(self, ksef_config, date_type, new_marker, limit_reached):
+		"""Stan importu w konfiguracji – lista faktur i paczka (#32):
+		- data ostatniego udanego importu = chwila zaplanowania zadania (harmonogram, częstotliwość),
+		- znacznik pobrania - tylko do przodu, tylko dla daty trwałego zapisu,
+		- kontynuacja po limicie (stron albo paczki uciętej): miejsce przerwania; po pełnym pobraniu czyszczona.
+		"""
+		config_vals = {}
+		if 'import_last_success_date' in ksef_config._fields:
+			config_vals['import_last_success_date'] = self.create_date or fields.Datetime.now()
+		if date_type == 'PermanentStorage' and 'import_ksef_hwm_date' in ksef_config._fields:
+			current = ksef_config.import_ksef_hwm_date
+			if new_marker and (not current or new_marker > current):
+				config_vals['import_ksef_hwm_date'] = new_marker
+			if 'import_ksef_resume_date' in ksef_config._fields:
+				config_vals['import_ksef_resume_date'] = new_marker if limit_reached else False
+		if config_vals:
+			ksef_config.sudo().write(config_vals)
+
 	def _ksef_powod_pominiecia_importu(self, ksef_number):
 		"""Powód pominięcia numeru KSeF z listy importu albo None – trzeba utworzyć zadanie importu."""
 		self.ensure_one()
@@ -1644,6 +1756,332 @@ class CommunicationLog(models.Model):
 		if faktura:
 			return "faktura własna" if faktura.move_type in ('out_invoice', 'out_refund') else "istnieje w Odoo"
 		return None
+
+	def _ksef_import_paczkami(self):
+		"""Czy zadanie importu listy działa w trybie paczek (#32) – tryb zapisany w parametrach zadania."""
+		params = self.ksef_import_params
+		return isinstance(params, dict) and params.get('mode') == 'package'
+
+	def _process_import_export(self, service):
+		"""
+		Import faktur paczkami (#32) – etapami: każde wykonanie zadania `import_list` robi jeden etap,
+		między etapami zadanie jest odkładane (`_odloz`, wynik z `odloz_do`).
+
+		- brak numeru paczki: zlecenie przygotowania paczki (`_ksef_paczka_zlec`);
+		- numer paczki: status paczki w KSeF (`_ksef_paczka_sprawdz`) – etap wynika zawsze z odpowiedzi KSeF,
+		  stan w logu to tylko numer, klucz i liczniki.
+		"""
+		params = self.ksef_import_params
+		if not self._ksef_import_params_valid(params):
+			return {"success": False, "error": "Niepełne parametry zadania importu paczkami"}
+		if not self.ksef_reference_number:
+			return self._ksef_paczka_zlec(service, params)
+		return self._ksef_paczka_sprawdz(service, params)
+
+	def _ksef_paczka_stan(self):
+		"""Liczniki etapów paczki z `payload_context` (klucz `paczka`). Nadpisanie kontekstu przy ponownym
+		logowaniu zeruje liczniki – bez skutków dla danych (odstęp od 1 min, ponowne zlecenia od zera)."""
+		try:
+			kontekst = json.loads(self.payload_context or '{}')
+		except (TypeError, ValueError):
+			kontekst = {}
+		stan = kontekst.get('paczka') if isinstance(kontekst, dict) else None
+		return dict(stan) if isinstance(stan, dict) else {}
+
+	def _ksef_paczka_kontekst(self, stan):
+		"""`payload_context` z licznikami paczki (pozostałe klucze kontekstu bez zmian)."""
+		try:
+			kontekst = json.loads(self.payload_context or '{}')
+		except (TypeError, ValueError):
+			kontekst = {}
+		if not isinstance(kontekst, dict):
+			kontekst = {}
+		kontekst['paczka'] = stan
+		return json.dumps(kontekst, ensure_ascii=False)
+
+	@staticmethod
+	def _ksef_paczka_bez_adresow(data):
+		"""Odpowiedź statusu paczki do logu – bez adresów części (podpisane linki, generowane przy każdym
+		odczycie statusu)."""
+		kopia = json.loads(json.dumps(data or {}))
+		for czesc in (kopia.get('package') or {}).get('parts') or []:
+			czesc.pop('url', None)
+		return kopia
+
+	def _ksef_paczka_godzina(self, termin):
+		return fields.Datetime.context_timestamp(self, termin).strftime('%H:%M')
+
+	def _ksef_paczka_zlec(self, service, params, stan=None):
+		"""Etap 1: zlecenie przygotowania paczki w KSeF; numer w `ksef_reference_number`, klucz AES i IV w polach
+		klucza sesji (tylko administrator); sprawdzenie przygotowania za minutę."""
+		wynik = service.zlec_paczke_faktur(
+			_ksef_data_utc_odoo(params['date_from']), _ksef_data_utc_odoo(params['date_to']),
+			params['date_type'], params['subject_type'],
+		)
+		context_updates = {}
+		if wynik.get('status_code'):
+			context_updates['ksef_http_status'] = wynik['status_code']
+		if wynik.get('payload_request') is not None:
+			context_updates['payload_request'] = json.dumps(wynik['payload_request'], ensure_ascii=False)
+		if wynik.get('data') is not None:
+			context_updates['payload_response'] = json.dumps(wynik['data'], ensure_ascii=False)
+		numer = (wynik.get('data') or {}).get('referenceNumber') if wynik.get('success') else None
+		if not numer:
+			blad = wynik.get('error') or "KSeF nie zwrócił numeru paczki"
+			context_updates['provider_message'] = blad
+			return {"success": False, "error": blad, "context_updates": context_updates}
+
+		termin = fields.Datetime.now() + timedelta(minutes=1)
+		stan = dict(stan or self._ksef_paczka_stan())
+		stan['sprawdzenia'] = 0
+		stan.pop('zlecenia', None)
+		context_updates.update({
+			'ksef_reference_number': numer,
+			'ksef_session_key': base64.b64encode(wynik['klucz']).decode(),
+			'ksef_session_iv': base64.b64encode(wynik['iv']).decode(),
+			'payload_context': self._ksef_paczka_kontekst(stan),
+		})
+		return {
+			"success": True,
+			"odloz_do": termin,
+			"komunikat": f"Paczka do pobrania zlecona w KSeF (nr {numer}) – sprawdzenie przygotowania "
+				f"o {self._ksef_paczka_godzina(termin)}",
+			"context_updates": context_updates,
+		}
+
+	def _ksef_paczka_koniec_bledem(self, komunikat, context_updates):
+		"""Koniec importu paczki bez ponawiania (brak miejsca, archiwum nie do użycia): pliki i klucz usunięte,
+		znacznik pobrania bez zmian – po zmniejszeniu zakresu albo zwolnieniu miejsca import od nowa."""
+		ksef_paczka.usun(self.env.cr.dbname, self.id)
+		context_updates.update({'ksef_session_key': False, 'ksef_session_iv': False, 'provider_message': komunikat})
+		return {"success": False, "zakoncz": True, "error": komunikat, "context_updates": context_updates}
+
+	def _ksef_paczka_pobierz(self, service, numer, paczka, context_updates, params=None):
+		"""
+		Etap 3: pobranie gotowej paczki (koncepcja #32, sekcja 11) – jedna część na wykonanie zadania:
+		- przed pierwszą częścią: wolne miejsce (ZIP + szacunek XML) – brak: koniec z komunikatem;
+		- część: bez tokenu i poza limitami API, odszyfrowanie strumieniowe do `paczka.zip` w katalogu paczek,
+		  rozmiary i skróty; błąd – ponowienie od tej samej części (adresy części z bieżącego statusu);
+		- po ostatniej części: kontrola archiwum i dokładne wolne miejsce na XML.
+		"""
+		czesci = sorted(paczka.get('parts') or [], key=lambda c: c.get('ordinalNumber') or 0)
+		if not czesci:
+			blad = f"Paczka (nr {numer}): KSeF nie podał części do pobrania"
+			context_updates['provider_message'] = blad
+			return {"success": False, "error": blad, "context_updates": context_updates}
+
+		dbname = self.env.cr.dbname
+		kat = ksef_paczka.katalog(dbname, self.id)
+		plik = os.path.join(kat, ksef_paczka.PLIK_PACZKI)
+		filestore = odoo_config.filestore(dbname)
+		postep = ksef_paczka.wczytaj_postep(kat, numer)
+
+		if not postep['czesci']:
+			brak = ksef_paczka.braki_przed_pobraniem(paczka, kat, filestore)
+			if brak:
+				return self._ksef_paczka_koniec_bledem(brak, context_updates)
+
+		if postep['czesci'] < len(czesci):
+			czesc = czesci[postep['czesci']]
+			wynik = service.pobierz_czesc_paczki(czesc, self.ksef_session_key.content, self.ksef_session_iv.content,
+				plik, postep['rozmiar'])
+			if not wynik.get('success'):
+				blad = wynik.get('error') or "Błąd pobierania części paczki"
+				context_updates['provider_message'] = blad
+				return {"success": False, "error": blad, "context_updates": context_updates}
+			postep['czesci'] += 1
+			postep['rozmiar'] += wynik['rozmiar']
+			ksef_paczka.zapisz_postep(kat, postep)
+			teraz = fields.Datetime.now()
+			return {
+				"success": True,
+				"odloz_do": teraz,
+				"komunikat": (f"Paczka (nr {numer}): pobrano część {postep['czesci']}/{len(czesci)} "
+					f"({ksef_paczka._rozmiar(postep['rozmiar'])}), {int(paczka.get('invoiceCount') or 0)} faktur"),
+				"context_updates": context_updates,
+			}
+
+		if not postep.get('sprawdzona'):
+			try:
+				kontrola = ksef_paczka.kontrola_zip(plik, paczka)
+			except ksef_paczka.PaczkaBlad as e:
+				return self._ksef_paczka_koniec_bledem(str(e), context_updates)
+			brak = ksef_paczka.braki_po_zlozeniu(kontrola['rozmiar_xml'], filestore)
+			if brak:
+				return self._ksef_paczka_koniec_bledem(brak, context_updates)
+			postep['sprawdzona'] = True
+			ksef_paczka.zapisz_postep(kat, postep)
+			return {
+				"success": True,
+				"odloz_do": fields.Datetime.now(),
+				"komunikat": (f"Paczka (nr {numer}) pobrana i sprawdzona: {len(kontrola['faktury'])} faktur – "
+					f"tworzenie zleceń"),
+				"context_updates": context_updates,
+			}
+
+		return self._ksef_paczka_zlecenia(numer, paczka, plik, params, context_updates)
+
+	def _ksef_paczka_zlecenia(self, numer, paczka, plik, params, context_updates):
+		"""
+		Etap 4: zlecenia odtworzenia faktur z paczki porcjami (ksef_paczka.PORCJA_ZLECEN na wykonanie), XML z archiwum
+		w zleceniu (`restore_invoice`). Postęp w `payload_context` – zapisywany w tej samej transakcji co zlecenia;
+		utracony postęp: porcje od początku, utworzone już zlecenia pomija deduplikacja.
+		Etap 5 (po ostatniej porcji): znacznik pobrania (paczka ucięta – data ostatniej faktury i kontynuacja przy
+		następnym imporcie), usunięcie plików i klucza; zadanie kończy się jak import listy.
+		"""
+		faktury = ksef_paczka.metadane(plik)
+		stan = self._ksef_paczka_stan()
+		zlecenia = stan.get('zlecenia') if isinstance(stan.get('zlecenia'), dict) else {}
+		if zlecenia.get('numer') != numer:
+			zlecenia = {'numer': numer, 'pozycja': 0, 'utworzone': 0, 'pominiete': 0, 'powody': {}}
+		pozycja = int(zlecenia.get('pozycja') or 0)
+
+		if pozycja < len(faktury):
+			porcja = faktury[pozycja:pozycja + ksef_paczka.PORCJA_ZLECEN]
+			with zipfile.ZipFile(plik) as archiwum:
+				utworzone, pominiete, powody = self._ksef_utworz_zlecenia_importu(
+					porcja, xml=lambda nr: ksef_paczka.czytaj_xml(archiwum, nr))
+			zlecenia['pozycja'] = pozycja + len(porcja)
+			zlecenia['utworzone'] = int(zlecenia.get('utworzone') or 0) + utworzone
+			zlecenia['pominiete'] = int(zlecenia.get('pominiete') or 0) + pominiete
+			for powod, ile in powody.items():
+				zlecenia['powody'][powod] = zlecenia['powody'].get(powod, 0) + ile
+			stan['zlecenia'] = zlecenia
+			context_updates['payload_context'] = self._ksef_paczka_kontekst(stan)
+			return {
+				"success": True,
+				"odloz_do": fields.Datetime.now(),
+				"komunikat": (f"Paczka (nr {numer}): zlecenia {zlecenia['pozycja']}/{len(faktury)} faktur – "
+					f"{zlecenia['utworzone']} nowych, {zlecenia['pominiete']} pominiętych"),
+				"context_updates": context_updates,
+			}
+
+		# Zamknięcie: znacznik i kontynuacja jak przy liście faktur
+		ucieta = bool(paczka.get('isTruncated'))
+		if ucieta:
+			znacznik = _ksef_data_utc_odoo(paczka.get('lastPermanentStorageDate'))
+		else:
+			znacznik = _ksef_data_utc_odoo(paczka.get('permanentStorageHwmDate'))
+		self._ksef_zapisz_stan_importu(self.provider_id._get_ksef_config(), params['date_type'], znacznik, ucieta)
+		ksef_paczka.usun(self.env.cr.dbname, self.id)
+
+		komunikat = (f"Paczka (nr {numer}): {len(faktury)} faktur, {zlecenia['utworzone']} nowych, "
+			f"{zlecenia['pominiete']} pominiętych")
+		if zlecenia['powody']:
+			komunikat += " (" + ", ".join(f"{powod}: {ile}" for powod, ile in zlecenia['powody'].items()) + ")"
+		if ucieta:
+			komunikat += (". Paczka ucięta przez KSeF (limit liczby faktur albo rozmiaru) – pozostałe faktury "
+				"zostaną pobrane przy następnym imporcie")
+		context_updates.update({
+			'ksef_session_key': False,
+			'ksef_session_iv': False,
+			'ksef_discovered_count': len(faktury),
+			'ksef_created_jobs': zlecenia['utworzone'],
+			'provider_message': komunikat,
+		})
+		return {"success": True, "data": {"invoice_count": len(faktury), "created": zlecenia['utworzone'],
+			"skipped": zlecenia['pominiete']}, "context_updates": context_updates}
+
+	def _ksef_paczka_sprawdz(self, service, params):
+		"""
+		Etap 2: status paczki (`GET /invoices/exports/{numer}`, ksef-docs):
+		- 100 – w przygotowaniu: odłożenie, odstępy KSEF_PACZKA_ODSTEPY_MIN (1 → 10 min);
+		- 200 – gotowa: paczka bez faktur kończy zadanie (znacznik pobrania); z fakturami – pobieranie
+		  (`_ksef_paczka_pobierz`, adresy części z tego odczytu statusu);
+		- 420 – początek zakresu późniejszy niż data kompletności danych KSeF: brak nowych faktur, koniec bez błędu,
+		  znacznik bez zmian;
+		- 210, 415, 500, 550 – nowe zlecenie z nowym kluczem, najwyżej KSEF_PACZKA_PONOWNE_ZLECENIA razy.
+		"""
+		numer = self.ksef_reference_number
+		wynik = service.status_paczki_faktur(numer)
+		context_updates = {}
+		if wynik.get('status_code'):
+			context_updates['ksef_http_status'] = wynik['status_code']
+		if not wynik.get('success'):
+			blad = wynik.get('error') or "Błąd odczytu statusu paczki"
+			context_updates['provider_message'] = blad
+			return {"success": False, "error": blad, "context_updates": context_updates}
+
+		data = wynik.get('data') or {}
+		status = data.get('status') or {}
+		kod = status.get('code')
+		opis = status.get('description') or ''
+		context_updates.update({
+			'ksef_api_status_code': kod,
+			'ksef_api_status_message': opis,
+			'payload_response': json.dumps(self._ksef_paczka_bez_adresow(data), ensure_ascii=False),
+		})
+		stan = self._ksef_paczka_stan()
+		teraz = fields.Datetime.now()
+		bez_klucza = {'ksef_session_key': False, 'ksef_session_iv': False}
+
+		if kod == 100:
+			n = int(stan.get('sprawdzenia') or 0)
+			termin = teraz + timedelta(minutes=KSEF_PACZKA_ODSTEPY_MIN[min(n, len(KSEF_PACZKA_ODSTEPY_MIN) - 1)])
+			stan['sprawdzenia'] = n + 1
+			context_updates['payload_context'] = self._ksef_paczka_kontekst(stan)
+			return {
+				"success": True,
+				"odloz_do": termin,
+				"komunikat": f"Paczka w przygotowaniu w KSeF (nr {numer}) – kolejne sprawdzenie "
+					f"o {self._ksef_paczka_godzina(termin)}",
+				"context_updates": context_updates,
+			}
+
+		if kod in KSEF_PACZKA_KODY_NOWE_ZLECENIE:
+			n = int(stan.get('ponowne_zlecenia') or 0)
+			if n >= KSEF_PACZKA_PONOWNE_ZLECENIA:
+				blad = (f"Paczka nieprzygotowana w KSeF ({kod}: {opis}) – wyczerpany limit ponownych zleceń "
+					f"({KSEF_PACZKA_PONOWNE_ZLECENIA})")
+				context_updates['provider_message'] = blad
+				return {"success": False, "error": blad, "context_updates": context_updates}
+			stan.update({'ponowne_zlecenia': n + 1, 'sprawdzenia': 0})
+			ksef_paczka.usun(self.env.cr.dbname, self.id)
+			context_updates.update(bez_klucza)
+			context_updates.update({
+				'ksef_reference_number': False,
+				'payload_context': self._ksef_paczka_kontekst(stan),
+			})
+			return {
+				"success": True,
+				"odloz_do": teraz,
+				"komunikat": f"Paczka nieprzygotowana w KSeF ({kod}: {opis}) – nowe zlecenie "
+					f"({n + 1}/{KSEF_PACZKA_PONOWNE_ZLECENIA})",
+				"context_updates": context_updates,
+			}
+
+		ksef_config = self.provider_id._get_ksef_config()
+		if kod == 420:
+			self._ksef_zapisz_stan_importu(ksef_config, params['date_type'], None, False)
+			context_updates.update(bez_klucza)
+			context_updates.update({
+				'ksef_discovered_count': 0,
+				'ksef_created_jobs': 0,
+				'provider_message': "Paczka: brak nowych faktur – początek zakresu jest późniejszy niż data "
+					"kompletności danych KSeF (420)",
+			})
+			return {"success": True, "data": {"invoice_count": 0, "created": 0, "skipped": 0},
+				"context_updates": context_updates}
+
+		if kod == 200:
+			paczka = data.get('package') or {}
+			liczba = int(paczka.get('invoiceCount') or 0)
+			if not liczba and not paczka.get('isTruncated'):
+				znacznik = _ksef_data_utc_odoo(paczka.get('permanentStorageHwmDate'))
+				self._ksef_zapisz_stan_importu(ksef_config, params['date_type'], znacznik, False)
+				context_updates.update(bez_klucza)
+				context_updates.update({
+					'ksef_discovered_count': 0,
+					'ksef_created_jobs': 0,
+					'provider_message': f"Paczka (nr {numer}): 0 faktur",
+				})
+				return {"success": True, "data": {"invoice_count": 0, "created": 0, "skipped": 0},
+					"context_updates": context_updates}
+			return self._ksef_paczka_pobierz(service, numer, paczka, context_updates, params)
+
+		blad = f"Nieznany status paczki w KSeF: {kod} {opis}".strip()
+		context_updates['provider_message'] = blad
+		return {"success": False, "error": blad, "context_updates": context_updates}
 
 	def _process_import_list(self, service):
 		"""
@@ -1775,54 +2213,8 @@ class CommunicationLog(models.Model):
 			}, ensure_ascii=False),
 		}
 
-		# 7. Utwórz child logi dla nowych faktur
-		created_count = 0
-		skipped_count = 0
-		skipped_reasons = {}
-
-		for invoice in invoices:
-			ksef_number = invoice.get('ksefNumber')
-			if not ksef_number:
-				continue
-
-			# Najpierw log importu tego numeru w firmie, potem faktura w Odoo:
-			#  - log z odtworzoną fakturą albo w toku – pominięcie,
-			#  - log z błędem odtwarzania (XML pobrany, faktura nieutworzona, np. faktura własna) – pominięcie;
-			#    ponowienie ręcznie z tego logu, bez nowego wpisu przy każdym imporcie listy,
-			#  - log z błędem pobrania (bez XML) – nowe zadanie pobrania,
-			#  - faktura z tym numerem w firmie (dowolny typ: zakup, korekta, własna sprzedaż) – pominięcie.
-			powod = self._ksef_powod_pominiecia_importu(ksef_number)
-			if powod:
-				_logger.debug("[KSeF] Pominięto %s: %s", ksef_number, powod)
-				skipped_count += 1
-				skipped_reasons[powod] = skipped_reasons.get(powod, 0) + 1
-				continue
-
-			# Utwórz child log
-			child_vals = {
-				'provider_id': self.provider_id.id,
-				'direction': 'import',
-				'document_model': 'account.move',
-				'state': 'draft',
-				'ksef_operation': 'import_invoice',
-				'ksef_next_operation': 'restore_invoice',
-				'ksef_invoice_number': ksef_number,
-				'ksef_status': 'pending',
-				'ksef_next_execution': fields.Datetime.now(),
-				'parent_id': self.id,
-				'provider_message': f"Import faktury {invoice.get('invoiceNumber', '')} (KSeF: {ksef_number})",
-				# Przekaż zakres dat do childa
-				'ksef_import_days_back': self.ksef_import_days_back,
-				'company_id': self.company_id.id,
-			}
-
-			# Jeśli nie mamy tokenów, najpierw auth
-			if not self.ksef_access_token:
-				child_vals['ksef_operation'] = 'auth'
-				child_vals['ksef_next_operation'] = 'import_invoice'
-
-			self.env['communication.log'].with_company(self.company_id).create(child_vals)
-			created_count += 1
+		# 7. Zlecenia (logi podrzędne) dla nowych faktur – metoda wspólna z importem paczkami (#32)
+		created_count, skipped_count, skipped_reasons = self._ksef_utworz_zlecenia_importu(invoices)
 
 		# 8. Dodaj statystyki do aktualizacji
 		message = (f"Lista faktur: {invoice_count} znaleziono ({pages} str.), "
@@ -1839,21 +2231,8 @@ class CommunicationLog(models.Model):
 			'provider_message': message,
 		})
 
-		# 9. Stan importu w konfiguracji:
-		#    - data ostatniego udanego importu = chwila zaplanowania zadania (harmonogram, częstotliwość),
-		#    - znacznik pobrania listy - tylko do przodu, tylko dla daty trwałego zapisu,
-		#    - kontynuacja po limicie stron: miejsce przerwania; po pełnej liście czyszczona.
-		config_vals = {}
-		if 'import_last_success_date' in ksef_config._fields:
-			config_vals['import_last_success_date'] = self.create_date or fields.Datetime.now()
-		if date_type == 'PermanentStorage' and 'import_ksef_hwm_date' in ksef_config._fields:
-			current = ksef_config.import_ksef_hwm_date
-			if new_marker and (not current or new_marker > current):
-				config_vals['import_ksef_hwm_date'] = new_marker
-			if 'import_ksef_resume_date' in ksef_config._fields:
-				config_vals['import_ksef_resume_date'] = new_marker if limit_reached else False
-		if config_vals:
-			ksef_config.sudo().write(config_vals)
+		# 9. Stan importu w konfiguracji – metoda wspólna z importem paczkami (#32)
+		self._ksef_zapisz_stan_importu(ksef_config, date_type, new_marker, limit_reached)
 
 		_logger.info("[KSeF] Utworzono %s child logów", created_count)
 
@@ -1942,7 +2321,8 @@ class CommunicationLog(models.Model):
 		# Wykonaj bieżącą operację
 		result = self._execute_import_operation(operation)
 		
-		if not result.get('success'):
+		# Krok odłożony (etap importu paczkami, #32) – zadanie zostaje na bieżącej operacji
+		if not result.get('success') or result.get('deferred'):
 			return result
 		
 		# Ustaw następną operację
@@ -2306,7 +2686,9 @@ class CommunicationLog(models.Model):
 				'import_invoice', 'restore_invoice'
 			]
 			
-			if operation in operations_requiring_tokens:
+			# Odtworzenie z pobranym już XML (lista albo paczka, #32) – bez logowania do KSeF
+			bez_tokenu = operation == 'restore_invoice' and bool(self.file_data)
+			if operation in operations_requiring_tokens and not bez_tokenu:
 				token_status = self._check_and_refresh_tokens_if_needed(config)
 				
 				if token_status == 'reauth_required':
@@ -2354,7 +2736,32 @@ class CommunicationLog(models.Model):
 			# ============================================================
 
 			elif operation == "import_list":
-				result = self._process_import_list(service)
+				if self._ksef_import_paczkami():
+					result = self._process_import_export(service)
+					# Tryb paczek: odpowiedź KSeF i status paczki w logu także przy błędzie
+					if not result.get('success') and result.get('context_updates'):
+						self.write(result['context_updates'])
+					# Paczka nie do użycia albo brak miejsca: koniec bez ponawiania (decyzja użytkownika)
+					if result.get('zakoncz'):
+						self.write({
+							'state': 'error',
+							'ksef_status': 'failed',
+							'ksef_operation': 'failed',
+							'is_processing': False,
+							'provider_message': result.get('error'),
+						})
+						self.env.cr.commit()
+						return result
+				else:
+					result = self._process_import_list(service)
+
+				# Etap importu paczkami (#32): kolejny etap w późniejszym wykonaniu tego samego logu
+				if result.get('odloz_do'):
+					if result.get('context_updates'):
+						self.write(result['context_updates'])
+					self._odloz(result['odloz_do'], result.get('komunikat'))
+					self.env.cr.commit()
+					return {"success": True, "deferred": True}
 				
 				# Obsługa wyniku podobna jak dla innych operacji
 				if result.get('success'):
@@ -4628,6 +5035,24 @@ class CommunicationLog(models.Model):
 	# Cron główny dla importu listy
 	# ====================================================================================
 	@api.model
+	def _ksef_paczki_sprzatnij(self):
+		"""Usuwa katalogi paczek (#32) zadań zakończonych (completed/failed) albo nieistniejących. Zwraca liczbę."""
+		katalogi = ksef_paczka.katalogi_logow(self.env.cr.dbname)
+		if not katalogi:
+			return 0
+		aktywne = set(self.sudo().with_context(active_test=False).search([
+			('id', 'in', list(katalogi)),
+			('ksef_operation', 'not in', list(self._KSEF_OPERACJE_KONCOWE)),
+		]).ids)
+		usuniete = 0
+		for log_id, sciezka in katalogi.items():
+			if log_id not in aktywne:
+				shutil.rmtree(sciezka, ignore_errors=True)
+				usuniete += 1
+		if usuniete:
+			_logger.info("[KSeF Import] Usunięto %s katalogów paczek zakończonych zadań", usuniete)
+		return usuniete
+
 	def _cron_ksef_schedule_import_list(self):
 		"""
 		Cron uruchamiany co godzinę, który sprawdza czy trzeba stworzyć 
@@ -4640,6 +5065,12 @@ class CommunicationLog(models.Model):
 		4. Główny cron (_cron_process_ksef_queue) przetworzy ten rekord
 		"""
 		_logger.debug("[KSeF Import Cron] Starting import list scheduler")
+
+		# Pozostałości importu paczkami (#32): katalogi paczek zakończonych albo usuniętych zadań
+		try:
+			self._ksef_paczki_sprzatnij()
+		except Exception as e:
+			_logger.warning("[KSeF Import] Sprzątanie katalogów paczek nieudane: %s", e)
 		
 		# 1. Znajdź aktywnych providerów KSeF
 		ksef_providers = self.env['communication.provider'].search([
@@ -4863,6 +5294,7 @@ class CommunicationLog(models.Model):
 			'page_size': min(max(page_size, KSEF_IMPORT_PAGE_SIZE_MIN), KSEF_IMPORT_PAGE_SIZE_MAX),
 			'max_pages': max(getattr(ksef_config, 'import_max_pages', 0) or 10, 1),
 			'days_back': max(getattr(ksef_config, 'import_days_back', 0) or 0, 0),
+			**({'mode': 'package'} if getattr(ksef_config, 'import_mode', None) == 'package' else {}),
 		}
 
 	@staticmethod
@@ -5079,6 +5511,18 @@ class CommunicationProviderKsef(models.Model):
 		string="Typ faktur do importu",
 		default='SUBJECT2',
 		help="SUBJECT2 = faktury które do nas przyszły (odebrane)"
+	)
+
+	import_mode = fields.Selection([
+		('interactive', 'Interaktywny (lista faktur)'),
+		('package', 'Paczki do pobrania'),
+	],
+		string="Tryb importu",
+		default='interactive',
+		required=True,
+		help="Interaktywny – lista faktur stronami, każda faktura pobierana osobno. "
+			 "Paczki do pobrania – KSeF przygotowuje paczkę z fakturami z zakresu importu (ZIP, "
+			 "zaszyfrowany), moduł pobiera ją etapami i tworzy zlecenia odtworzenia faktur (#32)."
 	)
 
 	import_page_size = fields.Integer(

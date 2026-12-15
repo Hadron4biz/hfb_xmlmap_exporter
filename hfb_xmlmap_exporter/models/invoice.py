@@ -397,7 +397,7 @@ class AccountMove(models.Model):
 
 	def _ksef_export_file_name(self):
 		"""Nazwa pliku XML eksportu: NIP sprzedawcy, rodzaj faktury, numer faktury,
-		np. 7773189641_VAT_FV_2026_00003.xml. Znaki spoza [A-Za-z0-9.-] -> "_";
+		np. 3313130851_VAT_FV_2026_00003.xml. Znaki spoza [A-Za-z0-9.-] -> "_";
 		faktura bez numeru -> ID rekordu."""
 		self.ensure_one()
 		number = self.name if self.name and self.name != "/" else str(self.id)

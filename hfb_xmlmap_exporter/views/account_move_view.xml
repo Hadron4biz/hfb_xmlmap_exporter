@@ -239,19 +239,6 @@
 								   placeholder="Zaznacz, jeśli dotyczy"/>
 						</group>
 						
-						<!-- Grupa 5: Podmiot 3 (JST) -->
-						<group string="Podmiot 3 (JST lub inny)">
-							<field name="ksef_podmiot3_partner_id"
-								   help="Podmiot trzeci na fakturze (najczęściej JST – Jednostka Samorządu Terytorialnego)."
-								   placeholder="Wybierz partnera"/>
-							<field name="ksef_podmiot3_role"
-								   help="Rola podmiotu trzeciego. Dla JST: 8. Możliwe wartości: 1-Faktor, 2-Odbiorca, 3-Podmiot pierwotny, 4-Dodatkowy nabywca, 5-Wystawca, 6-Płatnik, 7-JST wystawca, 8-JST odbiorca, 9-Członek grupy VAT wystawca, 10-Członek grupy VAT odbiorca, 11-Pracownik"
-								   placeholder="Wybierz rolę"/>
-							<field name="ksef_podmiot3_address_line"
-								   readonly="1"
-								   help="Adres podmiotu trzeciego. Pole generowane automatycznie na podstawie partnera."
-								   placeholder="ul. Adres, 00-000 Miasto"/>
-						</group>
 						
 						<!-- Grupa 6: Referencje i wartości -->
 						<group string="Referencje i wartości">
@@ -273,6 +260,21 @@
 								   placeholder="Warszawa"/>
 						</group>
 					</group>
+					<!-- Podmiot3 (#35): podmioty trzecie, najwyżej 100 -->
+					<separator string="Podmioty trzecie (Podmiot3)"/>
+					<field name="ksef_podmiot3_ids" nolabel="1"
+						   help="Podmioty trzecie na fakturze (FA(3) Podmiot3, najwyżej 100): np. JST – odbiorca, faktor, dodatkowy nabywca z udziałem.">
+						<list editable="bottom">
+							<field name="sequence" widget="handle"/>
+							<field name="partner_id"/>
+							<field name="role"/>
+							<field name="role_description" required="role == 'inna'" invisible="role != 'inna'"/>
+							<field name="share" optional="show"/>
+							<field name="customer_number" optional="hide"/>
+							<field name="buyer_id" optional="hide"/>
+							<field name="address_line" optional="show"/>
+						</list>
+					</field>
 				</page>
 
 				<page string="Zaliczki KSeF" name="ksef_tab_zal" id="ksef_tab_zal" invisible="ksef_rodzaj_faktury in ['VAT','KOR','ZAL','KOR_ZAL']"   >

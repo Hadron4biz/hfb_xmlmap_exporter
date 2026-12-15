@@ -112,11 +112,12 @@ elementów XML zgodnych ze schematem XSD. Menu: **XET Base → Szablony**.
 
 ### 4.1. Szablony dostarczone z modułem
 
-W katalogu `templates/` jest szablon objęty testami automatycznymi:
+W katalogu `templates/` są szablony objęte testami automatycznymi:
 
 | Plik | Przeznaczenie |
 |---|---|
-| `ksef-fa3-uniwersalny.xet.json` | KSeF FA(3): eksport VAT, KOR, ZAL, ROZ (także KOR_ZAL, KOR_ROZ) i import faktur zakupowych |
+| `ksef-fa3-uniwersalny.xet.json` | KSeF FA(3): eksport VAT, KOR, ZAL, ROZ (także KOR_ZAL, KOR_ROZ) i import faktur zakupowych; z podmiotów trzecich (Podmiot3) wysyła pierwszy |
+| `ksef-fa3-uniwersalny-podmiot3.xet.json` | To samo, z listą podmiotów trzecich: wysyła wszystkie Podmiot3 z faktury (do 100) |
 
 Ten sam szablon wybiera się na fakturze (zakładka **Szablon Eksportu**) i jako szablon importu
 w konfiguracji providera. Szczegóły: [templates/README.md](templates/README.md).

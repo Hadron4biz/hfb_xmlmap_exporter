@@ -1,5 +1,174 @@
 # Historia zmian
 
+## [2.89] – 2026-12-15
+
+Wersja modułu: `20.0.2.89`. Porządki w dokumentacji.
+
+- Przykład nazwy pliku XML eksportu (opis `_ksef_export_file_name` i wpis w changelogu) z NIP-em fikcyjnej firmy
+  ACME zamiast NIP-u rzeczywistego podmiotu. Bez zmian w działaniu.
+
+## [2.88] – 2026-12-15
+
+Wersja modułu: `20.0.2.88`. Import paczkami: rozmiar w komunikatach (#32).
+
+- Rozmiar części i paczki w komunikatach (np. „pobrano część 1/1 (…)”, brak miejsca na dysku): poniżej 1 MB
+  w kB, poniżej 1 kB w bajtach. Dotąd każdy rozmiar poniżej 1 MB był opisany jako „1 MB” (na KSeF TE część
+  z dwiema fakturami). MB i GB bez zmian.
+
+## [2.87] – 2026-12-15
+
+Wersja modułu: `20.0.2.87`. Import paczkami: pobranie części bez tokenu (#32).
+
+- Pobranie części paczki zawsze bez tokenu dostępu i poza limitami API, niezależnie od hosta adresu
+  (`_make_request(..., poza_limitami=True)`). Dotąd „poza API” rozpoznawane było po hoście – na KSeF TE link
+  do części był na hoście API, więc moduł doklejał token i liczył wywołanie w limitach, a magazyn odpowiadał
+  HTTP 403 (import paczkami nie kończył się). Dokumentacja KSeF: link do części „nie wymaga przesyłania tokenu”
+  i „nie podlega limitom API”.
+
+## [2.86] – 2026-12-15
+
+Wersja modułu: `20.0.2.86`. Poprawka układu Podmiot3 na wydruku (#35).
+
+- Wydruk **Faktura KSeF**: sekcja „Podmioty trzecie” z 2.85 w PDF (wkhtmltopdf) była w jednym wierszu – nagłówek
+  pod wystawcą, podmioty wypchnięte za prawy margines i obcięte, drugi poza stroną. wkhtmltopdf nie zawija kolumn;
+  teraz nagłówek w osobnym wierszu, podmioty po dwa w wierszu (jak Wystawca / Nabywca). Sprawdzone na PDF
+  z faktury z dwoma Podmiot3 z KSeF TE.
+- Wydruk utworzony w 2.85 (załącznik `KSeF-<numer>.pdf`) trzeba usunąć, żeby powstał ponownie.
+
+## [2.85] – 2026-12-15
+
+Wersja modułu: `20.0.2.85`. Podmiot3 na wydruku i partner bez identyfikatora (#35).
+
+- Wydruk **Faktura KSeF** z XML (`action_preview_ksef_pdf`, sprzedaż i zakup): nowa sekcja „Podmioty trzecie” –
+  każdy Podmiot3 z XML z nazwą, rolą (kod i opis albo opis roli innej), udziałem, identyfikatorem (NIP / VAT UE /
+  NrID / brak), EORI, nr klienta, ID nabywcy, adresem i danymi kontaktowymi. Dotąd Podmiot3 nie był drukowany.
+  Wydruk utworzony wcześniej (załącznik `KSeF-<numer>.pdf`) jest otwierany bez ponownego generowania – nowa
+  sekcja pojawi się po usunięciu tego załącznika.
+
+- Podmiot bez identyfikatora w XML (`BrakID` – np. Podmiot3 pracownik, osoba fizyczna) – przy imporcie zawsze nowy
+  partner z danych XML; dotąd wyszukiwany po samej nazwie, przez co trafiał przypadkowy kontakt o tej samej nazwie
+  (np. użytkownik). Podmioty z NIP / VAT UE / NrID – wyszukiwanie po identyfikatorze bez zmian.
+
+## [2.84] – 2026-12-15
+
+Wersja modułu: `20.0.2.84`. Szablon z listą Podmiot3 (#35).
+
+- Nowy szablon `templates/ksef-fa3-uniwersalny-podmiot3.xet.json`: kopia szablonu uniwersalnego 20.0.1, w której
+  `Podmiot3` jest pętlą po `ksef_podmiot3_ids` – w XML wszystkie podmioty trzecie z faktury (do 100), także rola
+  inna z opisem, udział (rola 4), nr klienta, ID nabywcy, linia adresu z wiersza. Poza Podmiot3 bez zmian.
+- Szablon uniwersalny bez zmian (wysyła pierwszy Podmiot3).
+- Testy `TestSzablonPodmiot3`: zmiany tylko w poddrzewie Podmiot3, wzorce XML jak z szablonu uniwersalnego,
+  trzy Podmiot3 zgodne z XSD, wysyłka i import tych samych wierszy.
+
+## [2.83] – 2026-12-15
+
+Wersja modułu: `20.0.2.83`. Podmiot3 – wiele podmiotów trzecich na fakturze (#35).
+
+- Nowy model `account.move.ksef.podmiot3` i pole faktury `ksef_podmiot3_ids` (zakładka KSeF – lista
+  „Podmioty trzecie (Podmiot3)”): partner, rola 1–11 albo rola inna z opisem, udział, nr klienta, ID nabywcy,
+  linia adresu (domyślnie z partnera). Kontrole: najwyżej 100 podmiotów, suma udziałów do 100%, opis roli
+  innej, udział 0–100%.
+- Dotychczasowe pola `ksef_podmiot3_partner_id`, `ksef_podmiot3_role`, `ksef_podmiot3_address_line` – wyliczane
+  z pierwszego wiersza; zapis tworzy albo zmienia pierwszy wiersz. Obecny szablon FA(3) działa bez zmian
+  (wysyła pierwszy Podmiot3); wysyłka wszystkich wymaga pętli po `ksef_podmiot3_ids` w szablonie.
+- Import faktur: wszystkie Podmiot3 z XML jako wiersze (rola, rola inna z opisem, udział, nr klienta,
+  ID nabywcy, adres); partner wyszukiwany po NIP / VAT UE, a gdy go nie ma – odtwarzany z danych XML.
+  Do 2.82 Podmiot3 nie był odczytywany.
+- Migracja 20.0.2.83: faktury z Podmiot3 dostają jeden wiersz z dotychczasowych danych.
+
+## [2.82] – 2026-12-15
+
+Wersja modułu: `20.0.2.82`. Podmiot3 (#35) – testy utrwalające przed obsługą wielu podmiotów trzecich; bez zmian w działaniu.
+
+- Nowy wzorzec XML `vat_podmiot3_jst` (jeden Podmiot3 – JST, odbiorca) i testy `TestPodmiot3`: dane, rola,
+  adres tylko dla ról 2 i 8, `BrakID` bez NIP, linia adresu z partnera.
+- Import utrwalony w obecnym stanie: Podmiot3 nie jest odczytywany (rola domyślna, partner pusty), kolejne
+  wystąpienia giną – do zmiany w #35.
+
+## [2.81] – 2026-12-15
+
+Wersja modułu: `20.0.2.81`. Import faktur paczkami (#32) – poprawka z testu na KSeF TE.
+
+- Kolejka KSeF nie kończy już zadania importu paczkami po zleceniu paczki: etap odłożony (oczekiwanie na
+  przygotowanie, kolejna część, porcja zleceń) zostaje na bieżącej operacji zamiast przejść do „zakończone”.
+
+## [2.80] – 2026-12-15
+
+Wersja modułu: `20.0.2.80`. Import faktur paczkami (#32) – krok 6: zlecenia z paczki i zamknięcie importu.
+
+- Po kontroli paczki zadanie tworzy zlecenia odtworzenia faktur porcjami (do 200 na wykonanie); zlecenie zawiera
+  od razu XML z paczki – bez pobierania faktury i bez logowania. Faktury już importowane albo w toku – pominięte
+  (jak przy liście faktur). Przerwanie w trakcie – wznowienie bez podwójnych zleceń.
+- Zamknięcie: znacznik „Lista pobrana do” przesuwany po ostatniej porcji; paczka ucięta przez KSeF – kontynuacja
+  przy następnym imporcie (jak po limicie stron listy); pliki paczki i klucz usuwane; komunikat z liczbą faktur,
+  nowych i pominiętych.
+- Odtworzenie faktury z pobranym już XML (lista albo paczka) bez logowania do KSeF.
+- Kolejka KSeF: pierwszeństwo wysyłki i pozostałych kroków – odtworzenia faktur z importu tylko na wolne miejsca
+  przebiegu (najwyżej 10 kandydatów).
+- Zadanie planujące import usuwa katalogi paczek zadań zakończonych.
+
+## [2.79] – 2026-12-15
+
+Wersja modułu: `20.0.2.79`. Import faktur paczkami (#32) – krok 5: pobranie paczki.
+
+- Gotowa paczka z fakturami pobierana etapami – jedna część (do 50 MB) na wykonanie zadania, odszyfrowanie
+  strumieniowe do jednego archiwum ZIP w katalogu danych Odoo (`ksef_paczki/<baza>/<log>/`); sprawdzenie
+  rozmiarów i skrótów części; przerwanie w połowie części – wznowienie od tej części.
+- Wolne miejsce sprawdzane przed pobraniem (szacunek) i po złożeniu paczki (dokładnie). Brak miejsca kończy import
+  bez ponawiania, z komunikatem ile miejsca potrzeba i ile jest dostępne oraz wskazówką: zmniejsz zakres importu
+  albo zwolnij miejsce; znacznik „Lista pobrana do” bez zmian.
+- Kontrola archiwum przed użyciem: nazwy i typy plików, liczba plików, stopień kompresji, zgodność `_metadata.json`
+  z plikami XML. Archiwum nie do użycia kończy import bez ponawiania.
+- Części paczki pobierane bez tokenu dostępu i poza limitami API (adres spoza API KSeF – ksef-docs).
+- Tworzenie zleceń odtworzenia faktur z paczki – w następnej wersji; do tego czasu zadanie po kontroli paczki
+  kończy się komunikatem o braku obsługi kolejnego etapu.
+
+## [2.78] – 2026-12-15
+
+Wersja modułu: `20.0.2.78`. Import faktur paczkami (#32) – krok 4: sprawdzanie przygotowania paczki.
+
+- Zadanie importu z numerem paczki sprawdza jej status w KSeF (`GET /invoices/exports/{numer}`):
+  - w przygotowaniu (100) – kolejne sprawdzenie po 1, 2, 4, 8, a dalej co 10 minut;
+  - gotowa bez faktur (200) – zadanie kończy się, znacznik „Lista pobrana do” przesuwa się;
+  - brak nowych danych (420) – zadanie kończy się bez błędu, znacznik bez zmian;
+  - paczka wygasła, błąd klucza, błąd albo anulowanie po stronie KSeF (210, 415, 500, 550) – nowe zlecenie
+    z nowym kluczem, najwyżej 3 razy.
+- Odpowiedź KSeF w logu bez adresów części paczki (podpisane linki); w trybie paczek odpowiedź i status zapisywane
+  także przy błędzie.
+- Klucz paczki usuwany z logu po zakończeniu zadania.
+- Pobieranie paczki z fakturami – w następnej wersji; do tego czasu zadanie kończy się komunikatem o braku
+  obsługi kolejnego etapu.
+
+## [2.77] – 2026-12-15
+
+Wersja modułu: `20.0.2.77`. Import faktur paczkami (#32) – krok 3: tryb importu i zlecenie paczki.
+
+- Konfiguracja KSeF, karta „Konfiguracja importu”: nowe ustawienie „Tryb importu” – „Interaktywny (lista faktur)”
+  (domyślnie, bez zmian w działaniu) albo „Paczki do pobrania”. Tryb zapisywany w parametrach zadania importu.
+- Tryb paczek: zadanie importu zleca w KSeF przygotowanie paczki faktur (`POST /invoices/exports`, filtr jak dla
+  listy, paczka szyfrowana nowym kluczem AES-256), zapisuje numer paczki i klucz (pola dostępne tylko dla
+  administratora; żądanie w logu bez klucza) i czeka minutę na kolejny etap.
+- Kolejne etapy (sprawdzenie przygotowania, pobranie, zlecenia odtworzenia) – w następnych wersjach; do tego
+  czasu zadanie z numerem paczki kończy się komunikatem o braku obsługi kolejnego etapu.
+
+## [2.76] – 2026-12-15
+
+Wersja modułu: `20.0.2.76`. Wydzielenie metod wspólnych przed importem faktur paczkami (#32) – bez zmian w działaniu modułu.
+
+- Zlecenia importu z metadanych faktur: `_ksef_wartosci_zlecenia_importu`, `_ksef_utworz_zlecenia_importu`
+  (dotąd krok 7 importu listy).
+- Stan importu w konfiguracji (data ostatniego importu, znacznik pobrania, kontynuacja): `_ksef_zapisz_stan_importu`
+  (dotąd krok 9 importu listy).
+- Klucz AES i IV z kluczem zaszyfrowanym kluczem MF: `_nowy_klucz_symetryczny` (dotąd w `open_session`).
+
+## [2.75] – 2026-12-15
+
+Wersja modułu: `20.0.2.75`. Testy utrwalające przed importem faktur paczkami (#32) – bez zmian w działaniu modułu.
+
+- Utrwalone: pola zleceń importu tworzonych z listy faktur, szyfrowanie klucza sesji (`open_session`),
+  wymaganie tokenu przy odtworzeniu faktury, kolejność i liczba logów w przebiegu kolejki, żądanie do innego
+  hosta przez `_make_request`.
+
 ## [2.74] – 2026-12-14
 
 Wersja modułu: `20.0.2.74`. Import faktur z KSeF bez zdublowanych zadań.
@@ -1359,7 +1528,7 @@ Wersja modułu: `20.0.2.1`. Aktualizacja nie wymaga migracji danych.
 - Przycisk „Sprawdź status LocalDir” pojawia się po wysyłce (warunek widoczności był
   zapisany starą składnią domeny i przycisk był zawsze ukryty).
 - Nazwa pliku XML eksportu w logu komunikacji: NIP sprzedawcy, rodzaj faktury i numer
-  faktury, np. `7773189641_VAT_FV_2026_00003.xml` (wcześniej nazwa szablonu i ID
+  faktury, np. `3313130851_VAT_FV_2026_00003.xml` (wcześniej nazwa szablonu i ID
   faktury). Znaki spoza `A-Z a-z 0-9 . -` są zamieniane na `_`.
 - Po zapisie log dostaje faktyczną nazwę pliku z katalogu (wg „Nazewnictwa plików”)
   i pełną ścieżkę – także gdy przy istniejącym pliku dopisano sufiks `_1`, `_2`
