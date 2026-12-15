@@ -43,6 +43,8 @@ _JSON_PAIR_RE = re.compile(
 	re.IGNORECASE,
 )
 _BEARER_RE = re.compile(r'(Bearer\s+)[A-Za-z0-9._~+/=-]+', re.IGNORECASE)
+# Podpis w adresie z dostępem bez logowania (np. upoDownloadUrl – link SAS do magazynu MF, parametr `sig`)
+_SIG_RE = re.compile(r'([?&](?:sig|signature|x-amz-signature)=)[^&"\s\\]+', re.IGNORECASE)
 
 
 def _is_secret_key(key):
@@ -89,6 +91,7 @@ def mask_text(text):
 		return text
 	text = _JSON_PAIR_RE.sub(lambda m: m.group(1) + f'"{MASK}"', text)
 	text = _BEARER_RE.sub(lambda m: m.group(1) + MASK, text)
+	text = _SIG_RE.sub(lambda m: m.group(1) + MASK, text)
 	return _JWT_RE.sub(MASK, text)
 
 
@@ -101,6 +104,11 @@ def _preview_value(key, value):
 	if 'token' in str(key).lower() and len(tekst) >= 24:
 		return f"{tekst[:4]}…{tekst[-4:]} ({len(tekst)} zn.)"
 	return _mask_value(value)
+
+
+def token_preview(value):
+	"""Token skrócony do początku i końca z długością – do rozpoznania, który to token, bez ujawniania."""
+	return _preview_value("token", value)
 
 
 def _preview_secrets(data):

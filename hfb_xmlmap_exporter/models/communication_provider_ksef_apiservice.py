@@ -52,6 +52,7 @@ import json, ast
 # ============================================================
 
 import requests
+from urllib.parse import urlparse
 from lxml import etree
 
 from cryptography import x509
@@ -84,9 +85,21 @@ class TokenExpiredException(Exception):
 	"""Wyrzucany gdy token wygasł ale refresh token jest ważny"""
 	pass
 
+
+class KsefLimitException(UserError):
+	"""Limit API KSeF (#33): HTTP 429 albo trwająca blokada po 429. Operację odłożyć do `do`
+	(UTC, bez strefy), bez zwiększania licznika prób. Dziedziczy po UserError – w oknie użytkownika
+	pokazuje się jako zwykły komunikat."""
+
+	def __init__(self, message, do, przyczyna):
+		super().__init__(message)
+		self.do = do
+		self.przyczyna = przyczyna
+
 from .ksef_secrets import log_error
 _logger = logging.getLogger(__name__)
 TIMEOUT = 10
+TOKEN_Z_LOGU = object()		# _make_request: domyślnie token dostępu z logu w nagłówku Authorization
 
 def ksef_utc_iso(value):
 	"""Datetime (naiwny = UTC, jak w Odoo, albo ze strefą) jako ISO 8601 w UTC z sufiksem Z."""
@@ -220,8 +233,8 @@ class ProviderKsefApiService:
 					'Accept': 'application/json'
 				}
 			
-				response = requests.post(
-					endpoint,
+				response = self._make_request(
+					'POST', endpoint, bearer=None, surowa=True,
 					data=signed_xml.encode('utf-8'),
 					headers=headers,
 					timeout=TIMEOUT
@@ -329,6 +342,8 @@ class ProviderKsefApiService:
 				"message": "New tokens obtained and saved to log"
 			}
 		
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			_logger.error("[KSeF] Auth failed: %s", e, exc_info=True)
 			return {
@@ -379,7 +394,7 @@ class ProviderKsefApiService:
 			"contextIdentifier": {"type": "Nip", "value": nip},
 			"encryptedToken": base64.b64encode(zaszyfrowany).decode('ascii'),
 		}
-		response = requests.post(f"{self.api_url}/auth/ksef-token", json=body,
+		response = self._make_request('POST', "/auth/ksef-token", bearer=None, surowa=True, json=body,
 			headers={'Content-Type': 'application/json', 'Accept': 'application/json'}, timeout=TIMEOUT)
 		if response.status_code >= 400:
 			raise UserError(f"KSeF odrzucił logowanie tokenem (HTTP {response.status_code}): {mask_text(response.text)[:500]}")
@@ -397,9 +412,9 @@ class ProviderKsefApiService:
 		if not ref:
 			raise UserError("Nie można odczytać numeru referencyjnego z tokenu KSeF – sprawdź, czy token jest "
 				"wklejony w całości.")
-		headers = {'Authorization': f'Bearer {access_token}', 'Accept': 'application/json'}
 		for sciezka in (f"/tokens/rev2/{ref}", f"/tokens/{ref}"):
-			response = requests.get(f"{self.api_url}{sciezka}", headers=headers, timeout=TIMEOUT)
+			response = self._make_request('GET', sciezka, bearer=access_token, surowa=True,
+				headers={'Accept': 'application/json'}, timeout=TIMEOUT)
 			if response.status_code < 400:
 				return response.json()
 			_logger.info("[KSeF] %s: HTTP %s", sciezka, response.status_code)
@@ -431,16 +446,12 @@ class ProviderKsefApiService:
 			auth_token: Tymczasowy token autoryzacji (do nagłówka)
 		"""
 		endpoint = f"{self.api_url}/auth/{reference_number}"
-		headers = {
-			'Authorization': f'Bearer {auth_token}',
-			'Accept': 'application/json'
-		}
-		
+
 		for attempt in range(max_attempts):
 			try:
-				response = requests.get(
-					endpoint,
-					headers=headers,
+				response = self._make_request(
+					'GET', endpoint, bearer=auth_token, surowa=True,
+					headers={'Accept': 'application/json'},
 					timeout=TIMEOUT
 				)
 				response.raise_for_status()
@@ -474,13 +485,10 @@ class ProviderKsefApiService:
 			auth_token: Tymczasowy token autoryzacji
 		"""
 		endpoint = f"{self.api_url}/auth/token/redeem"
-		headers = {
-			'Authorization': f'Bearer {auth_token}',
-			'Accept': 'application/json'
-		}
-		
+
 		try:
-			response = requests.post(endpoint, headers=headers, timeout=TIMEOUT)
+			response = self._make_request('POST', endpoint, bearer=auth_token, surowa=True,
+				headers={'Accept': 'application/json'}, timeout=TIMEOUT)
 			response.raise_for_status()
 			return response.json()
 		except requests.exceptions.RequestException as e:
@@ -504,10 +512,9 @@ class ProviderKsefApiService:
 			}
 
 		endpoint = f"{self.api_url}/auth/token/refresh"
-		headers = self._make_headers(self.log.ksef_refresh_token)
-
 		try:
-			response = requests.post(endpoint, headers=headers, timeout=30)
+			response = self._make_request('POST', endpoint, bearer=self.log.ksef_refresh_token, surowa=True,
+				headers={'Content-Type': 'application/json'}, timeout=30)
 			response.raise_for_status()
 			response_data = response.json()
 
@@ -748,6 +755,8 @@ class ProviderKsefApiService:
 				"message": "Session opened and saved to log"
 			}
 			
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			_logger.error("[KSeF] Open session failed: %s", e, exc_info=True)
 			return {
@@ -905,6 +914,8 @@ class ProviderKsefApiService:
 					'requires_auth': True,
 				}
 			
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			_logger.error("[KSeF] Send invoice failed: %s", e, exc_info=True)
 			# aktualizacja timeline
@@ -954,6 +965,8 @@ class ProviderKsefApiService:
 				"data": data
 			}
 			
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			# timeline
 			move.ksef_accepted_state = "error"
@@ -1002,6 +1015,8 @@ class ProviderKsefApiService:
 				"upo_binary": upo_content  # dla _process_python_flow
 			}
 			
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			return {
 				"success": False,
@@ -1037,6 +1052,8 @@ class ProviderKsefApiService:
 				"data": response.json() if response.content else {}
 			}
 			
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			# Nawet przy błędzie API - sesja i tak może być zamknięta
 			# Wyczyść dane sesji z logu
@@ -1095,6 +1112,8 @@ class ProviderKsefApiService:
 				"data": response.json(),
 				"status_code": response.status_code,
 			}
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			return {
 				"success": False,
@@ -1128,6 +1147,8 @@ class ProviderKsefApiService:
 				},
 				"status_code": response.status_code,
 			}
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			_logger.debug("ERROR %s", e)
 			return {
@@ -1150,39 +1171,99 @@ class ProviderKsefApiService:
 		base_url = self.provider.base_url.rstrip('/')
 		return base_url	
 	
-	def _make_headers(self, token=None):
-		"""Tworzy nagłówki z tokenem Z LOGU jeśli nie podano innego"""
-		token = token or self.log.ksef_access_token
-		result = {
-			'Authorization': f'Bearer {token}',
-			'Content-Type': 'application/json',
-		}
-		#if self.log.headers:
-		#	result.extend( self.log.headers )
-		return result
-	
-	def _make_request(self, method, endpoint, operation_context=None, **kwargs):
+	# --------------------- LIMITY API (#33) ---------------------
+
+	def _klucz_limitu(self):
+		"""KSeF nalicza limity dla pary kontekst (NIP) i adres IP, osobno na każdym środowisku."""
+		return (self.environment or "", (self.company_nip or "").strip())
+
+	def _limit(self, do, przyczyna):
+		"""Wyjątek „odłóż do”; czas w komunikacie w strefie użytkownika."""
+		lokalnie = fields.Datetime.context_timestamp(self.provider, do)
+		teraz = fields.Datetime.context_timestamp(self.provider, fields.Datetime.now())
+		kiedy = lokalnie.strftime("%H:%M" if lokalnie.date() == teraz.date() else "%Y-%m-%d %H:%M")
+		return KsefLimitException(f"Limit KSeF – spróbuj po {kiedy} ({przyczyna})", do, przyczyna)
+
+	def _sprawdz_blokade(self, grupa=None):
+		blokada = self.provider.env["ksef.api.blokada"]._aktywna(*self._klucz_limitu(), grupa)
+		if blokada:
+			raise self._limit(blokada.do, f"blokada po HTTP 429: {blokada.przyczyna or ''}".strip())
+
+	def _czy_import(self):
+		"""Wywołanie w ramach importu (udział importu w puli – #33)."""
+		log = self.log
+		return bool(log) and (log.direction == "import" or (log.ksef_operation or "").startswith(("import", "restore")))
+
+	def _zarezerwuj_limit(self, method, url):
+		"""Limit API (#33): blokada po 429 dla grupy endpointu, potem rezerwacja w liczniku (okna 1 s/60 s/60 min
+		z zapasem); brak miejsca – wyjątek „odłóż do”. Zasoby publiczne – bez licznika. Zwraca grupę."""
+		from .ksef_api_limity import klasyfikuj		# tu, nie na górze: moduł z modelami ładuje się po konfiguracji KSeF
+		grupa, klucz = klasyfikuj(method, urlparse(url).path)
+		self._sprawdz_blokade(grupa)		# zasób publiczny – tylko blokada całego NIP-u
+		if not grupa:
+			return None
+		srodowisko, nip = self._klucz_limitu()
+		brak = self.provider.env["ksef.api.wywolanie"]._zarezerwuj(srodowisko, nip, grupa, klucz, self._czy_import())
+		if brak:
+			raise self._limit(*brak)
+		return grupa
+
+	@staticmethod
+	def _retry_after(response, domyslnie=60):
+		"""Sekundy z nagłówka Retry-After (ksef-docs: liczba sekund); brak albo inny format – domyślnie."""
+		try:
+			return max(1, int(str((response.headers or {}).get("Retry-After", "")).strip()))
+		except (TypeError, ValueError):
+			return domyslnie
+
+	def _obsluz_429(self, response, method, url, grupa=None):
+		"""HTTP 429: blokada (środowisko, NIP, grupa endpointu) do terminu z Retry-After i wyjątek „odłóż do”."""
+		if response.status_code != 429:
+			return
+		sekundy = self._retry_after(response)
+		do = fields.Datetime.now() + timedelta(seconds=sekundy)
+		przyczyna = f"HTTP 429 {method.upper()} {urlparse(url).path}"
+		self.provider.env["ksef.api.blokada"]._zapisz(*self._klucz_limitu(), do, przyczyna, grupa)
+		raise self._limit(do, przyczyna)
+
+	def _make_request(self, method, endpoint, operation_context=None, bearer=TOKEN_Z_LOGU, surowa=False, **kwargs):
 		"""
-		Wykonuje zapytanie HTTP z obsługą tokenów.
-		
+		Wykonuje zapytanie HTTP z obsługą tokenów. Jedyne miejsce wysyłania żądań do API KSeF
+		(miejsce na kontrolę limitów API, #33).
+
 		:param method: metoda HTTP (GET, POST, etc.)
 		:param endpoint: endpoint API
 		:param operation_context: kontekst operacji (np. 'send_invoice') do logowania
+		:param bearer: token do nagłówka Authorization – domyślnie token dostępu z logu;
+			None – bez nagłówka (np. challenge, klucze publiczne)
+		:param surowa: True – odpowiedź bez obsługi błędów (401, raise_for_status, UserError);
+			błędy obsługuje wywołujący (logowanie, odświeżanie tokenu)
 		:param kwargs: dodatkowe argumenty dla requests
 		:return: response object
 		:raises: UserError gdy autoryzacja jest niemożliwa
 		"""
 		kwargs.setdefault('headers', {})
 		kwargs.setdefault('timeout', TIMEOUT)
-		
+
 		# Dodaj token do nagłówka
-		if self.log.ksef_access_token:
-			kwargs['headers']['Authorization'] = f'Bearer {self.log.ksef_access_token}'
-		
+		if bearer is TOKEN_Z_LOGU:
+			bearer = self.log.ksef_access_token
+		if bearer:
+			kwargs['headers']['Authorization'] = f'Bearer {bearer}'
+
 		full_url = endpoint if endpoint.startswith('http') else f"{self.api_url}{endpoint}"
-		
+
+		# Limit API (#33): blokada po 429 i rezerwacja w liczniku – bez miejsca żądanie nie wychodzi
+		grupa = self._zarezerwuj_limit(method, full_url)
+
+		if surowa:
+			response = requests.request(method, full_url, **kwargs)
+			self._obsluz_429(response, method, full_url, grupa)
+			return response
+
 		try:
 			response = requests.request(method, full_url, **kwargs)
+			self._obsluz_429(response, method, full_url, grupa)
 			
 			# Jeśli 401 - token wygasł
 			if response.status_code == 401:
@@ -1237,7 +1318,7 @@ class ProviderKsefApiService:
 		headers = {'Accept': 'application/json'}
 		
 		try:
-			response = requests.get(endpoint, headers=headers, timeout=TIMEOUT)
+			response = self._make_request('GET', endpoint, bearer=None, surowa=True, headers=headers, timeout=TIMEOUT)
 			response.raise_for_status()
 			certs_data = response.json()
 			
@@ -1268,6 +1349,8 @@ class ProviderKsefApiService:
 			
 			return public_keys
 			
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			raise UserError(f"Could not fetch KSeF public keys: {e}")
 	
@@ -1275,9 +1358,11 @@ class ProviderKsefApiService:
 		"""Pobiera challenge (niezmienione)"""
 		endpoint = f"{self.api_url}/auth/challenge"
 		try:
-			response = requests.post(endpoint, timeout=TIMEOUT)
+			response = self._make_request('POST', endpoint, bearer=None, surowa=True, timeout=TIMEOUT)
 			response.raise_for_status()
 			return response.json()
+		except KsefLimitException:
+			raise
 		except Exception as e:
 			raise UserError(f"Failed to get challenge: {e}")
 

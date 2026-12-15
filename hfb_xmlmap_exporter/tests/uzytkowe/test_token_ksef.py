@@ -8,6 +8,7 @@ Wartości tokenów i haseł są testowe.
 """
 import base64
 import datetime
+from contextlib import contextmanager
 from unittest.mock import patch
 from urllib.parse import urlparse
 
@@ -116,6 +117,19 @@ class AtrapaKsef:
 		return [(m, s) for m, s, _ in self.wywolania]
 
 
+@contextmanager
+def siec(atrapa):
+	"""Atrapa zamiast sieci: każde wywołanie `requests` (get, post, request) przechodzi przez
+	`Session.request` i trafia do `atrapa.post` albo `atrapa.get`; bez czekania między próbami."""
+	def zadanie(_sesja, method, url, **kw):
+		if method.upper() == "POST":
+			return atrapa.post(url, data=kw.get("data"), json=kw.get("json"), headers=kw.get("headers"),
+				timeout=kw.get("timeout"))
+		return atrapa.get(url, headers=kw.get("headers"), timeout=kw.get("timeout"))
+	with patch("requests.sessions.Session.request", new=zadanie), \
+		patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef_apiservice.time.sleep"):
+		yield
+
 @tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_token")
 class TestUwierzytelnianieCertyfikatem(KsefTestCommon):
 	"""Utrwalenie logowania certyfikatem (stan przed #30) – nie może się zmienić po dodaniu tokenu."""
@@ -144,11 +158,7 @@ class TestUwierzytelnianieCertyfikatem(KsefTestCommon):
 		return ProviderKsefApiService(self.konfiguracja, self.log)
 
 	def _zaloguj(self, atrapa):
-		with patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef_apiservice.requests.post",
-				side_effect=atrapa.post), \
-			patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef_apiservice.requests.get",
-				side_effect=atrapa.get), \
-			patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef_apiservice.time.sleep"):
+		with siec(atrapa):
 			return self._serwis().auth()
 
 	def test_logowanie_certyfikatem(self):
@@ -252,11 +262,7 @@ class TestUwierzytelnianieTokenem(TestUwierzytelnianieCertyfikatem):
 
 	def test_przycisk_sprawdz_token(self):
 		atrapa = AtrapaKsef(uprawnienia=("InvoiceRead",))
-		with patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef_apiservice.requests.post",
-				side_effect=atrapa.post), \
-			patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef_apiservice.requests.get",
-				side_effect=atrapa.get), \
-			patch("odoo.addons.hfb_xmlmap_exporter.models.communication_provider_ksef_apiservice.time.sleep"):
+		with siec(atrapa):
 			akcja = self.konfiguracja.action_ksef_token_sprawdz()
 		self.assertEqual(akcja["params"]["type"], "danger")
 		self.assertIn("wystawianie faktur", akcja["params"]["message"])

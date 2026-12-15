@@ -77,4 +77,5 @@ from . import ksef_timeline_helpers					# Wizualizacja Timeline
 from . import ksef_podatki							# Podatki o nazwach z TStawkaPodatku (#9)
 from . import ksef_korekta_ustawienia				# Korekta KSeF: nota techniczna, dzienniki (#24)
 from . import ksef_biala_lista						# Biała lista VAT (API MF) i ostrzeżenia MPP (2.62)
+from . import ksef_api_limity						# Limity API KSeF: blokada po HTTP 429 (#33)
 #EoF

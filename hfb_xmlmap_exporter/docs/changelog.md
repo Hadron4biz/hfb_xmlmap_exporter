@@ -1,5 +1,35 @@
 # Historia zmian
 
+## [2.68] – 2026-12-15
+
+Wersja modułu: `19.0.2.68`. Limity API KSeF (#33) i dane wrażliwe w logu – port z 20.0.2.70–2.73. Nowe modele, dane,
+widoki i migracja – wymaga aktualizacji modułu.
+
+- Żądania do API KSeF przez jedną metodę (`_make_request`), także logowanie; testy wywołań HTTP.
+- HTTP 429: blokada grupy endpointu dla pary środowisko + NIP do terminu z `Retry-After` (domyślnie 60 s; 429 na
+  zasobie publicznym – cały NIP). Log w kolejce odkładany (status „Oczekuje na opóźnienie MF”), bez błędu i bez
+  licznika prób; logowanie bez ponowień co 2 s; przyciski – „Limit KSeF – spróbuj po HH:MM”.
+- Zakładka „Limity API” w konfiguracji KSeF (administrator): limity MF dla środowiska (zapas %, udział importu %,
+  kontrola), „Wykorzystanie (60 min)” z kolorami, „Zablokowane do”, przycisk „Przywróć limity MF”.
+- Licznik wywołań z rezerwacją przed każdym żądaniem (okna 1 s / 60 s / 60 min); brak miejsca – żądanie nie wychodzi,
+  log czeka do zwolnienia miejsca.
+- Log komunikacji: token dostępu tylko jako skrót; podpis w linku do pobrania UPO (`sig`) ukryty w podglądzie
+  i w logu serwera; tokeny usuwane z logu po zakończeniu – migracja czyści istniejące zakończone logi.
+- Testy: wywołania HTTP, limity API, dane wrażliwe w logu.
+
+## [2.67] – 2026-12-14
+
+Wersja modułu: `19.0.2.67`. Import faktur z KSeF bez zdublowanych zadań (#34, port z 20.0.2.74).
+
+- Import listy faktur: najpierw sprawdzane są logi importu numeru KSeF w firmie, potem faktury w Odoo. Bez nowego
+  zadania, gdy faktura jest już zaimportowana, import trwa albo odtworzenie faktury skończyło się błędem (XML pobrany,
+  np. faktura własna w liście) – ponowienie ręcznie z istniejącego logu. Nowe zadanie tylko po błędzie pobrania
+  (log bez XML). Wcześniej każdy import listy tworzył nowy wpis z błędem dla takiej faktury.
+- Sprawdzenie faktury w Odoo: każdy typ dokumentu (zakup, korekta, sprzedaż własna) w firmie importu – wcześniej
+  tylko faktura zakupu, bez podziału na firmy.
+- Komunikat importu listy podaje powody pominięcia.
+- Testy: import listy bez zdublowanych zadań.
+
 ## [2.66] – 2026-12-13
 
 Wersja modułu: `19.0.2.66`.
