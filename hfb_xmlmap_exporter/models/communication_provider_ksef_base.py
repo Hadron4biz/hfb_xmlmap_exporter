@@ -46,6 +46,8 @@ import logging
 from markupsafe import Markup, escape
 from lxml import etree
 
+from .ksef_podmiot3 import ROLA_INNA, ROLE_PODMIOTU3, linia_adresu
+
 _logger = logging.getLogger(__name__)
 
 
@@ -987,57 +989,28 @@ class AccountMoveKsef(models.Model):
 		"""
 	)
 
+	# Podmiot3 (#35): pierwszy wiersz ksef_podmiot3_ids – zgodność z szablonami mapującymi jeden Podmiot3;
+	# zapis tworzy albo zmienia pierwszy wiersz (models/ksef_podmiot3.py)
 	ksef_podmiot3_partner_id = fields.Many2one(
 		'res.partner',
 		string="Podmiot trzeci (Podmiot3)",
-		copy=False,
-		help="""
-		Pole odpowiada elementowi Podmiot3 w strukturze faktury FA(3) KSeF.
-
-		Wskazuje podmiot trzeci uczestniczący w transakcji, inny niż sprzedawca
-		(Podmiot1) i nabywca (Podmiot2). Może to być np. podmiot pośredniczący
-		w transakcji, podmiot rozliczający płatność lub inna jednostka wskazana
-		w strukturze faktury.
-
-		Wartości:
-		• partner – rekord kontrahenta z bazy Odoo wskazany jako Podmiot3
-
-		Dane wybranego partnera są wykorzystywane do wypełnienia sekcji Podmiot3
-		w strukturze XML faktury przekazywanej do KSeF.
-		"""
+		compute="_compute_ksef_podmiot3_pierwszy",
+		inverse="_inverse_ksef_podmiot3_pierwszy",
+		help="Pierwszy podmiot trzeci (Podmiot3) faktury – pełna lista w polu Podmioty trzecie.",
 	)
 
-	ksef_podmiot3_role = fields.Selection([
-		('1', '1 - Faktor'),
-		('2', '2 - Odbiorca (jednostka wewnętrzna)'),
-		('3', '3 - Podmiot pierwotny'),
-		('4', '4 - Dodatkowy nabywca'),
-		('5', '5 - Wystawca faktury'),
-		('6', '6 - Dokonujący płatności'),
-		('7', '7 - JST wystawca'),
-		('8', '8 - JST odbiorca'),
-		('9', '9 - Członek grupy VAT wystawca'),
-		('10', '10 - Członek grupy VAT odbiorca'),
-		('11', '11 - Pracownik')
-	], string='Rola Podmiotu3', default='2', copy=False,)
+	ksef_podmiot3_role = fields.Selection(
+		ROLE_PODMIOTU3, string='Rola Podmiotu3',
+		compute="_compute_ksef_podmiot3_pierwszy",
+		inverse="_inverse_ksef_podmiot3_pierwszy",
+		help="Rola pierwszego podmiotu trzeciego (Podmiot3).",
+	)
 
 	ksef_podmiot3_address_line = fields.Char(
 		string="Podmiot trzeci – adres (linia adresowa)",
-		copy=False,
-		help="""
-		Pole odpowiada elementowi adresu w sekcji Podmiot3 struktury faktury FA(3) KSeF.
-
-		Określa linię adresową podmiotu trzeciego uczestniczącego w transakcji,
-		wskazanego w sekcji Podmiot3 dokumentu.
-
-		Wartości:
-		• tekst – linia adresowa (np. ulica, numer budynku i lokalu)
-
-		Dane z tego pola są wykorzystywane do wypełnienia części adresowej
-		podmiotu trzeciego w strukturze XML faktury przekazywanej do KSeF.
-		Pole stosowane jest w przypadku, gdy w fakturze wskazano dodatkowy
-		podmiot uczestniczący w transakcji.
-		"""
+		compute="_compute_ksef_podmiot3_pierwszy",
+		inverse="_inverse_ksef_podmiot3_pierwszy",
+		help="Linia adresu pierwszego podmiotu trzeciego (Podmiot3).",
 	)
 
 	# 🔧 NOWE POLA 
@@ -1205,8 +1178,41 @@ class AccountMoveKsef(models.Model):
 	def _onchange_podmiot3_address(self):
 		p = self.ksef_podmiot3_partner_id
 		if p:
-			parts = filter(None, [p.street, p.street2, f"{p.zip} {p.city}"])
-			self.ksef_podmiot3_address_line = ", ".join(parts)
+			self.ksef_podmiot3_address_line = linia_adresu(p)
+
+	@api.depends("ksef_podmiot3_ids.partner_id", "ksef_podmiot3_ids.role", "ksef_podmiot3_ids.address_line",
+		"ksef_podmiot3_ids.sequence")
+	def _compute_ksef_podmiot3_pierwszy(self):
+		for move in self:
+			pierwszy = move._ksef_podmiot3_pierwszy()
+			move.ksef_podmiot3_partner_id = pierwszy.partner_id
+			move.ksef_podmiot3_role = pierwszy.role if pierwszy.role != ROLA_INNA else False
+			move.ksef_podmiot3_address_line = pierwszy.address_line
+
+	def _inverse_ksef_podmiot3_pierwszy(self):
+		"""Zapis starych pól (szablony, import, inne moduły) – pierwszy wiersz Podmiot3."""
+		for move in self:
+			pierwszy = move._ksef_podmiot3_pierwszy()
+			if not move.ksef_podmiot3_partner_id:
+				pierwszy.unlink()
+				continue
+			wartosci = {
+				"partner_id": move.ksef_podmiot3_partner_id.id,
+				"role": move.ksef_podmiot3_role or pierwszy.role or '2',
+			}
+			# linia adresu tylko zmieniona – inaczej wyliczana z (nowego) partnera
+			if move.ksef_podmiot3_address_line and move.ksef_podmiot3_address_line != pierwszy.address_line:
+				wartosci["address_line"] = move.ksef_podmiot3_address_line
+			if pierwszy:
+				pierwszy.write(wartosci)
+			else:
+				move.ksef_podmiot3_ids = [(0, 0, wartosci)]
+		# wartości z zapisu w pamięci podręcznej – odczyt ponownie z wierszy (np. adres z nowego partnera)
+		self.invalidate_recordset(["ksef_podmiot3_partner_id", "ksef_podmiot3_role", "ksef_podmiot3_address_line"])
+
+	def _ksef_podmiot3_pierwszy(self):
+		self.ensure_one()
+		return self.ksef_podmiot3_ids.sorted(lambda w: (w.sequence, w.id or 0))[:1]
 
 
 	# ---------------------------------------------------------------------------

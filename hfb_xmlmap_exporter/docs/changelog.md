@@ -1,5 +1,61 @@
 # Historia zmian
 
+## [2.73] – 2026-12-15
+
+Wersja modułu: `18.0.2.73`. Porządki w dokumentacji.
+
+- Przykład nazwy pliku XML eksportu (opis `_ksef_export_file_name` i wpis w changelogu) z NIP-em fikcyjnej firmy
+  ACME zamiast NIP-u rzeczywistego podmiotu. Bez zmian w działaniu.
+
+## [2.72] – 2026-12-15
+
+Wersja modułu: `18.0.2.72`. Poprawka układu Podmiot3 na wydruku (#35, port z 20.0.2.86).
+
+- Wydruk **Faktura KSeF**: sekcja „Podmioty trzecie” z 2.71 w PDF (wkhtmltopdf) była w jednym wierszu – nagłówek
+  pod wystawcą, podmioty wypchnięte za prawy margines i obcięte, drugi poza stroną. wkhtmltopdf nie zawija kolumn;
+  teraz nagłówek w osobnym wierszu, podmioty po dwa w wierszu (jak Wystawca / Nabywca).
+- Wydruk utworzony w 2.71 (załącznik `KSeF-<numer>.pdf`) trzeba usunąć, żeby powstał ponownie.
+
+## [2.71] – 2026-12-15
+
+Wersja modułu: `18.0.2.71`. Podmiot3 na wydruku, partner z XML bez polskiego NIP (#35, port z 20.0.2.85).
+
+- Wydruk **Faktura KSeF** z XML (`action_preview_ksef_pdf`, sprzedaż i zakup): nowa sekcja „Podmioty trzecie” –
+  każdy Podmiot3 z XML z nazwą, rolą (kod i opis albo opis roli innej), udziałem, identyfikatorem (NIP / VAT UE /
+  NrID / brak), EORI, nr klienta, ID nabywcy, adresem i danymi kontaktowymi. Dotąd Podmiot3 nie był drukowany.
+  Wydruk utworzony wcześniej (załącznik `KSeF-<numer>.pdf`) jest otwierany bez ponownego generowania – nowa
+  sekcja pojawi się po usunięciu tego załącznika.
+- Import – partner z XML (sprzedawca, Podmiot3) jak w 20.0: identyfikator NIP, KodUE + NrVatUE albo NrID,
+  wyszukiwanie po identyfikatorze, tworzenie w kilku próbach (pełne dane, minimalne, bez NIP w polu VAT, sama
+  nazwa) – import nie jest blokowany. Dotąd podmiot bez polskiego NIP był pomijany (Podmiot3 bez wiersza).
+  Podmiot bez identyfikatora (`BrakID`) – zawsze nowy partner, bez wyszukiwania po nazwie.
+
+## [2.70] – 2026-12-15
+
+Wersja modułu: `18.0.2.70`. Szablon z listą Podmiot3 (#35, port z 20.0.2.84).
+
+- Nowy szablon `templates/ksef-fa3-uniwersalny-podmiot3.xet.json`: kopia szablonu uniwersalnego 18.0.1, w której
+  `Podmiot3` jest pętlą po `ksef_podmiot3_ids` – w XML wszystkie podmioty trzecie z faktury (do 100), także rola
+  inna z opisem, udział (rola 4), nr klienta, ID nabywcy, linia adresu z wiersza. Poza Podmiot3 bez zmian.
+- Szablon uniwersalny bez zmian (wysyła pierwszy Podmiot3).
+- Testy `TestSzablonPodmiot3`.
+
+## [2.69] – 2026-12-15
+
+Wersja modułu: `18.0.2.69`. Podmiot3 – wiele podmiotów trzecich na fakturze (#35, port z 20.0.2.82–2.83).
+
+- Nowy model `account.move.ksef.podmiot3` i pole faktury `ksef_podmiot3_ids` (zakładka KSeF – lista
+  „Podmioty trzecie (Podmiot3)”): partner, rola 1–11 albo rola inna z opisem, udział, nr klienta, ID nabywcy,
+  linia adresu (domyślnie z partnera). Kontrole: najwyżej 100 podmiotów, suma udziałów do 100%, opis roli
+  innej, udział 0–100%.
+- Dotychczasowe pola `ksef_podmiot3_partner_id`, `ksef_podmiot3_role`, `ksef_podmiot3_address_line` – wyliczane
+  z pierwszego wiersza; zapis tworzy albo zmienia pierwszy wiersz. Obecny szablon FA(3) działa bez zmian
+  (wysyła pierwszy Podmiot3); wysyłka wszystkich wymaga pętli po `ksef_podmiot3_ids` w szablonie.
+- Import faktur: wszystkie Podmiot3 z XML jako wiersze; partner wyszukiwany po NIP / VAT UE, a gdy go nie ma –
+  odtwarzany z danych XML. Do 2.68 Podmiot3 nie był odczytywany.
+- Migracja 18.0.2.69: faktury z Podmiot3 dostają jeden wiersz z dotychczasowych danych.
+- Testy `TestPodmiot3` (wzorzec `vat_podmiot3_jst`) i `TestPodmiot3Wiersze`.
+
 ## [2.68] – 2026-12-15
 
 Wersja modułu: `18.0.2.68`. Limity API KSeF (#33) i dane wrażliwe w logu – port z 20.0.2.70–2.73. Nowe modele, dane,
@@ -1270,7 +1326,7 @@ z pola `mobile` kontaktu.
 - Przycisk „Sprawdź status LocalDir” pojawia się po wysyłce (warunek widoczności był
   zapisany starą składnią domeny i przycisk był zawsze ukryty).
 - Nazwa pliku XML eksportu w logu komunikacji: NIP sprzedawcy, rodzaj faktury i numer
-  faktury, np. `7773189641_VAT_FV_2026_00003.xml` (wcześniej nazwa szablonu i ID
+  faktury, np. `3313130851_VAT_FV_2026_00003.xml` (wcześniej nazwa szablonu i ID
   faktury). Znaki spoza `A-Z a-z 0-9 . -` są zamieniane na `_`.
 - Po zapisie log dostaje faktyczną nazwę pliku z katalogu (wg „Nazewnictwa plików”)
   i pełną ścieżkę – także gdy przy istniejącym pliku dopisano sufiks `_1`, `_2`
