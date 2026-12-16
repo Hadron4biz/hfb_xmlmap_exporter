@@ -1,5 +1,17 @@
 # Historia zmian
 
+## [2.82] – 2026-12-16
+
+Wersja modułu: `19.0.2.82`. Szablon z listą Podmiot3: adres dla każdej roli (#35, port z 20.0.2.99).
+
+- `templates/ksef-fa3-uniwersalny-podmiot3.xet.json`: element `Podmiot3/Adres` wysyłany dla każdej roli, gdy
+  podmiot ma adres (linia adresu wiersza albo adres partnera) i kraj. Dotąd tylko dla roli 2 (odbiorca) i 8 (JST
+  odbiorca) – m.in. dodatkowy nabywca (rola 4), faktor (1) i dokonujący płatności (6) trafiali do KSeF bez adresu
+  (Podręcznik KSeF 2.0 cz. II, rozdz. 2.2). Podmiot bez adresu albo kraju – bez elementu `Adres` (XSD: opcjonalny).
+- Szablony już wczytane do bazy nie zmieniają się przy aktualizacji modułu. Aby wysyłać adres dla każdej roli:
+  wczytaj plik ponownie (**Importuj JSON** – tworzy nowy szablon) i wskaż go w konfiguracji KSeF / na fakturach
+  zamiast poprzedniego. Szablon uniwersalny bez zmian (rozwijany osobno).
+
 ## [2.81] – 2026-12-16
 
 Wersja modułu: `19.0.2.81`. Import faktur paczkami (#32, port z 20.0.2.75–2.81, 2.87, 2.88, 2.98).
