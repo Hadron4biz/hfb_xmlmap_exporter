@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+	<!-- „Odnów token” (#30, etap B, 2.91) -->
+	<record id="view_ksef_token_odnow_wizard_form" model="ir.ui.view">
+		<field name="name">ksef.token.odnow.wizard.form</field>
+		<field name="model">ksef.token.odnow.wizard</field>
+		<field name="arch" type="xml">
+			<form string="Odnów token KSeF">
+				<field name="konfiguracja_id" invisible="1"/>
+				<p>
+					Moduł zaloguje się w KSeF bieżącym tokenem i wygeneruje nowy token z tymi samymi uprawnieniami.
+					Nowy token wygenerowany po logowaniu tokenem trzeba <strong>zatwierdzić w Aplikacji Podatnika KSeF
+					w ciągu 24 godzin</strong> (po zalogowaniu podpisem albo profilem zaufanym). Po pierwszym udanym
+					logowaniu nowym tokenem moduł zapisze go w konfiguracji i unieważni poprzedni token.
+				</p>
+				<group>
+					<field name="dni"/>
+					<field name="opis"/>
+				</group>
+				<footer>
+					<button name="action_odnow" type="object" string="Wygeneruj nowy token" class="btn-primary"/>
+					<button string="Anuluj" special="cancel" class="btn-secondary"/>
+				</footer>
+			</form>
+		</field>
+	</record>
+</odoo>
