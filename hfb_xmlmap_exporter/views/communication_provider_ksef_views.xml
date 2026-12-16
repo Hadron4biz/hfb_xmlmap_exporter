@@ -134,12 +134,24 @@
 								<field name="auth_keystore_password" placeholder="Hasło do certyfikatu" password="1"/>
 
 							</group>
+							<div class="alert alert-info" role="status" invisible="not ksef_cert_wniosek_ref">
+								Wniosek o nowy certyfikat <field name="ksef_cert_wniosek_rodzaj" nolabel="1" readonly="1" class="d-inline"/>
+								w toku: <field name="ksef_cert_wniosek_ref" nolabel="1" readonly="1" class="d-inline"/>
+								(złożony <field name="ksef_cert_wniosek_utworzono" nolabel="1" readonly="1" class="d-inline"/>).
+								<button name="action_ksef_certyfikat_wniosek_sprawdz" type="object" string="Sprawdź wniosek"
+										class="btn-link" groups="base.group_system"/>
+							</div>
 							<!-- Dane certyfikatu AUTH - informacyjnie (2.58) -->
 							<group name="auth_certyfikat_dane" string="Dane certyfikatu AUTH">
 								<field name="auth_certyfikat_stan" invisible="1"/>
 								<field name="auth_certyfikat_info" nolabel="1" colspan="2" readonly="1"/>
 								<field name="auth_certyfikat_identyfikator" readonly="1"
 									   invisible="auth_certyfikat_stan == 'brak'"/>
+								<!-- Wniosek o nowy certyfikat (#36, 2.78) -->
+								<button name="action_ksef_certyfikat_wnioskuj_auth" type="object" string="Wnioskuj o nowy certyfikat"
+										class="btn-secondary text-nowrap" icon="fa-certificate" colspan="2" groups="base.group_system"
+										invisible="auth_type != 'certificate' or auth_certyfikat_stan not in ('ok', 'wygasa') or ksef_cert_wniosek_ref"
+										confirm="KSeF wystawi nowy certyfikat AUTH (ważny 2 lata) i zapisze go w konfiguracji jako plik .p12 z bieżącym hasłem. Poprzedni certyfikat pozostanie ważny. Kontynuować?"/>
 							</group>
 							<group name="keys_group" string="Klucze Publiczne MF">
 								<group>
@@ -177,6 +189,11 @@
 								<field name="sign_certyfikat_info" nolabel="1" colspan="2" readonly="1"/>
 								<field name="sign_certyfikat_identyfikator" readonly="1"
 									   invisible="sign_certyfikat_stan == 'brak'"/>
+								<!-- Wniosek o nowy certyfikat OFFLINE (#36, 2.78) -->
+								<button name="action_ksef_certyfikat_wnioskuj_sign" type="object" string="Wnioskuj o nowy certyfikat"
+										class="btn-secondary text-nowrap" icon="fa-certificate" colspan="2" groups="base.group_system"
+										invisible="auth_type != 'certificate' or auth_certyfikat_stan not in ('ok', 'wygasa') or ksef_cert_wniosek_ref"
+										confirm="KSeF wystawi nowy certyfikat OFFLINE (ważny 2 lata) – wniosek po logowaniu certyfikatem AUTH; zapis w konfiguracji jako plik .p12. Poprzedni certyfikat pozostanie ważny. Kontynuować?"/>
 							</group>
 							<div class="alert alert-warning" role="alert" invisible="sign_certyfikat_ok">
 								<strong>Bez ważnego certyfikatu Offline faktury offline nie da się wydrukować (KOD II).</strong>

@@ -1472,7 +1472,8 @@ class AccountMoveKsef(models.Model):
 				'ksef_is_before_correction': False,
 			})
 
-			orig_line.write({
+			# znacznik na pozycji faktury pierwotnej (zatwierdzonej) - zapis systemowy poza blokadą edycji (#37)
+			orig_line.with_context(ksef_bez_blokady=True).write({
 				'ksef_line_correction_type': 'before',
 				'ksef_is_before_correction': True,
 			})

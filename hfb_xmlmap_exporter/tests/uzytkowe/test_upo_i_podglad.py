@@ -39,7 +39,7 @@ class TestUpoIPodglad(KsefTestCommon):
 		faktura, log = self._wyslana()
 		numer = faktura.ksef_number
 		upo = self._upo(faktura)
-		faktura.ksef_number = False  # przed odpowiedzią KSeF faktura nie ma jeszcze numeru
+		faktura.with_context(ksef_bez_blokady=True).ksef_number = False  # przed odpowiedzią KSeF faktura nie ma jeszcze numeru (#37: poza blokadą)
 		log._store_upo_after_status({"ksefNumber": numer}, upo)
 		self.assertEqual(faktura.ksef_number, numer)
 		zalacznik = self.env["ir.attachment"].search([
@@ -115,7 +115,7 @@ class TestUpoIPodglad(KsefTestCommon):
 		from unittest.mock import MagicMock, patch
 		faktura, log = self._wyslana()
 		numer = faktura.ksef_number
-		faktura.ksef_number = False
+		faktura.with_context(ksef_bez_blokady=True).ksef_number = False  # stan sprzed odpowiedzi KSeF (#37)
 		odpowiedz = MagicMock(content=UPO_XML.replace(b"{numer}", numer.encode()).replace(b"{faktura}", faktura.name.encode()))
 		dane = {"context": {"upo": {"url": "https://ksef.invalid/upo", "referenceNumber": numer}}}
 
