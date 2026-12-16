@@ -26,6 +26,17 @@
             <field name="code">model.cron_ksef_token_waznosc()</field>
             <field name="priority">20</field>
         </record>
+        <record id="ir_cron_ksef_certyfikat_waznosc" model="ir.cron">
+            <field name="name">📜 Provider KSeF – ważność certyfikatu KSeF</field>
+            <field name="active">True</field>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="model_id" ref="model_communication_provider_ksef"/>
+            <field name="state">code</field>
+            <field name="code">model.cron_ksef_certyfikat_waznosc()</field>
+            <field name="priority">20</field>
+        </record>
     </data>
 
     <data noupdate="1">

@@ -1,5 +1,53 @@
 # Historia zmian
 
+## [2.80] – 2026-12-16
+
+Wersja modułu: `19.0.2.80`. Blokada edycji zatwierdzonej faktury – także „Dokument źródłowy” (#37, port z 20.0.2.97).
+
+- „Dokument źródłowy” (`invoice_origin`) – pole tylko do odczytu w Odoo, do tej pory zmienne zapisem bezpośrednim –
+  po zatwierdzeniu odrzucane jak pozostałe dane faktury.
+
+## [2.79] – 2026-12-16
+
+Wersja modułu: `19.0.2.79`. Blokada edycji zatwierdzonej faktury (#37, port z 20.0.2.96).
+
+- **Faktura sprzedaży po zatwierdzeniu** (firma z krajem podatkowym PL): dane faktury tylko do odczytu – nagłówek
+  (m.in. uwagi, numer referencyjny, termin płatności, tytuł płatności, adnotacje i pozostałe pola KSeF), pozycje
+  (opis, produkt, ilość, cena, rabat, jednostka, VAT, kolejność, pola KSeF pozycji) i Podmiot3. Wcześniej po
+  zatwierdzeniu, a nawet po wysłaniu do KSeF, dało się je zmienić (cena i ilość pozycji bez zmiany sumy faktury).
+- **Lista dozwolonych, nie zabronionych:** po zatwierdzeniu można zmieniać tylko płatności i rozliczenia, sprzedawcę
+  i zespół, załączniki i wiadomości, dekretację pozycji (konto, analityka) oraz pola procesu KSeF zapisywane przez
+  moduł. Pozostałe pola Odoo (account) i modułu – odrzucane po stronie serwera i tylko do odczytu w formularzu;
+  nowe pola nie są otwarte. Pola innych modułów – bez zmian.
+- **Numer KSeF:** nadanie dozwolone, zmiana nadanego numeru – nie.
+- **„Przywróć do projektu” przed wysłaniem do KSeF** – dozwolone (wpis w historii faktury), poprawka i ponowne
+  zatwierdzenie. **Po wysłaniu** (numer KSeF), po wystawieniu offline i w trakcie wysyłki: przycisk ukryty,
+  przywrócenie do projektu i anulowanie odrzucone – zmiana tylko fakturą korygującą (Korekta KSeF).
+- **Faktura zakupu z numerem KSeF** (import z KSeF) po zatwierdzeniu: dane z faktury zablokowane; dekretacja
+  (konto, analityka, produkt, odliczenie), tytuł płatności i przywrócenie do projektu – dozwolone.
+- Zapis systemowy modułu poza blokadą: kontekst `ksef_bez_blokady` (np. oznaczenie pozycji faktury pierwotnej przy
+  tworzeniu korekty).
+
+## [2.78] – 2026-12-16
+
+Wersja modułu: `19.0.2.78`. Certyfikat KSeF: przypomnienie o końcu ważności i wniosek o nowy certyfikat z Odoo (#36, port z 20.0.2.94 i 2.95).
+
+- **Przypomnienie:** nowy harmonogram „ważność certyfikatu KSeF” (raz dziennie, bez połączenia z KSeF). Certyfikat
+  AUTH (konfiguracje z logowaniem certyfikatem) albo OFFLINE wygasa w ciągu 30 dni albo jest nieważny (np. złe hasło)
+  – zadanie dla administratora „Certyfikat KSeF AUTH/OFFLINE wygasa” / „… nieważny” (jedno na rodzaj, treść
+  aktualizowana); certyfikat ważny albo usunięty – zadanie zamknięte.
+- **„Wnioskuj o nowy certyfikat”** (administrator; zakładki „Certyfikat Podstawowy” i „Tryb Offline” – AUTH i OFFLINE
+  osobno): logowanie bieżącym certyfikatem AUTH, limity, dane do wniosku z KSeF, nowy klucz EC P-256, wniosek,
+  odczyt statusu (do 30 s; dłużej – ramka z przyciskiem „Sprawdź wniosek”), pobranie certyfikatu (ważny 2 lata).
+  Nowy certyfikat zapisany w konfiguracji jako plik .p12 z hasłem bieżącego pliku (OFFLINE bez hasła – hasło AUTH).
+- **Poprzedni certyfikat zostaje** – bez unieważniania w KSeF (ważny do końca), poprzedni plik .p12 w załącznikach.
+- Wniosek niedostępny przy logowaniu tokenem (KSeF przyjmuje wnioski tylko po logowaniu podpisem / certyfikatem).
+  Test na KSeF TE (ACME): wniosek po logowaniu certyfikatem KSeF – certyfikat wydany. Bez automatycznego odnawiania
+  (decyzja użytkownika).
+- ProviderKsefApiService: logowanie certyfikatem wydzielone do `_auth_xades()` (bez zmiany zachowania – testy
+  utrwalające), `zaloguj_certyfikatem`, metody `/certificates*`.
+- Wpis w historii po zapisaniu certyfikatu: zdanie o poprzednim pliku tylko, gdy był poprzedni plik (20.0.2.95).
+
 ## [2.77] – 2026-12-16
 
 Wersja modułu: `19.0.2.77`. Token KSeF: zadanie „Token KSeF wygasa” wstrzymane w czasie zatwierdzania (#30, port z 20.0.2.93).
