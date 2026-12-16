@@ -270,7 +270,9 @@ class CommunicationProviderKsefToken(models.Model):
 	def cron_ksef_token_waznosc(self):
 		"""Raz dziennie, bez połączenia z KSeF (dane z ostatniego logowania / „Sprawdź token”): token wygasa
 		w ciągu 30 dni albo nieważny – jedno zadanie na konfiguracji dla administratora (treść aktualizowana);
-		token znów ważny – zadanie zamknięte."""
+		token znów ważny – zadanie zamknięte.
+		Token wygasa, a nowy czeka na zatwierdzenie – zadanie „Token KSeF wygasa” wstrzymane (zamknięte; wraca,
+		gdy nowy token zostanie odrzucony). Token nieważny – zadanie bez wstrzymania."""
 		teraz = fields.Datetime.now()
 		konfiguracje = self.sudo().with_context(active_test=False).search([("auth_type", "=", "ksef_token")])
 		for rec in konfiguracje.filtered(lambda k: k.ksef_token_nowy_ref or k.ksef_token_poprzedni_ref):
@@ -291,6 +293,10 @@ class CommunicationProviderKsefToken(models.Model):
 			otwarte = rec.activity_ids.filtered(lambda a: a.summary in ZADANIE_TOKEN.values())
 			if stan == "ok":
 				otwarte.action_feedback(feedback=_("Token KSeF ważny."))
+				continue
+			if stan == "wygasa" and rec.ksef_token_nowy_ref:		# nowy token czeka na zatwierdzenie (#30, 2.93)
+				otwarte.action_feedback(feedback=_("Nowy token %s czeka na zatwierdzenie w Aplikacji Podatnika KSeF – "
+					"zadanie wstrzymane do podmiany albo odrzucenia nowego tokenu.") % rec.ksef_token_nowy_ref)
 				continue
 			tytul = ZADANIE_TOKEN[stan]
 			nota = Markup("<p>%s</p><p>%s</p>") % (komunikat, _(

@@ -1,5 +1,15 @@
 # Historia zmian
 
+## [2.93] – 2026-12-16
+
+Wersja modułu: `20.0.2.93`. Token KSeF: zadanie „Token KSeF wygasa” wstrzymane w czasie zatwierdzania (#30).
+
+- Gdy nowy token czeka na zatwierdzenie w Aplikacji Podatnika KSeF (automatyczne albo ręczne „Odnów token”),
+  harmonogram nie tworzy zadania „Token KSeF wygasa”, a otwarte zamyka z adnotacją – administrator ma jedno
+  zadanie: „Zatwierdź nowy token KSeF” (przy automacie). Nowy token odrzucony (niezatwierdzony w 24 godziny)
+  i brak kolejnej próby – zadanie „Token KSeF wygasa” wraca przy następnym uruchomieniu.
+- Zadanie „Token KSeF nieważny” – bez zmian (bez wstrzymania).
+
 ## [2.92] – 2026-12-16
 
 Wersja modułu: `20.0.2.92`. Token KSeF: automatyczne odnawianie (#30, etap C).
