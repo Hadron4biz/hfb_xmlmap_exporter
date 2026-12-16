@@ -366,11 +366,11 @@ class ProviderKsefApiService:
 		serwis.environment = provider.environment
 		return serwis
 
-	def _auth_ksef_token(self):
+	def _auth_ksef_token(self, token=None):
 		"""Kroki 1-4 logowania tokenem KSeF (ksef-docs uwierzytelnianie.md 2.2): challenge, szyfrowanie
 		`token|timestampMs` kluczem MF KsefTokenEncryption (RSA-OAEP, SHA-256, MGF1), POST /auth/ksef-token.
-		Zwraca (referenceNumber, authenticationToken)."""
-		token = (self.provider.sudo().ksef_token or "").strip()
+		`token` – inny niż w konfiguracji (odnowienie tokenu, #30); zwraca (referenceNumber, authenticationToken)."""
+		token = (token or self.provider.sudo().ksef_token or "").strip()
 		if not token:
 			raise UserError("Brak tokenu KSeF w konfiguracji KSeF (zakładka Token).")
 		nip = (self.provider.company_nip or "").strip()
@@ -425,16 +425,62 @@ class ProviderKsefApiService:
 		self.provider._ksef_token_zapisz(self._odczytaj_token(access_token))
 		return self.provider._ksef_token_brak(kierunek)
 
-	def sprawdz_token(self):
-		"""Przycisk „Sprawdź token”: pełne logowanie tokenem i odczyt tokenu; tokeny dostępowe nie są zapisywane."""
-		reference_number, auth_token = self._auth_ksef_token()
+	def zaloguj_tokenem(self, token=None):
+		"""Pełne logowanie tokenem KSeF (z konfiguracji albo podanym); token dostępowy – nie zapisywany w logu."""
+		reference_number, auth_token = self._auth_ksef_token(token)
 		self._check_auth_status(reference_number, auth_token)
 		tokens = self._redeem_token(auth_token)
 		access = tokens.get('accessToken')
 		access = access.get('token') if isinstance(access, dict) else access
 		if not access:
 			raise UserError("No access token in KSeF response")
+		return access
+
+	def sprawdz_token(self):
+		"""Przycisk „Sprawdź token”: pełne logowanie tokenem i odczyt tokenu; tokeny dostępowe nie są zapisywane."""
+		access = self.zaloguj_tokenem()
 		self.provider._ksef_token_zapisz(self._odczytaj_token(access))
+		return True
+
+	def odczytaj_token(self, access_token, ref):
+		"""GET /tokens/rev2/{ref} (zapasowo /tokens/{ref}) – dane tokenu o numerze `ref`."""
+		for sciezka in (f"/tokens/rev2/{ref}", f"/tokens/{ref}"):
+			response = self._make_request('GET', sciezka, bearer=access_token, surowa=True,
+				headers={'Accept': 'application/json'}, timeout=TIMEOUT)
+			if response.status_code < 400:
+				return response.json()
+		raise UserError(f"Nie udało się odczytać tokenu z KSeF (HTTP {response.status_code}).")
+
+	def generuj_token(self, access_token, uprawnienia, opis, waznosc_do=None):
+		"""Nowy token KSeF (#30, etap B): POST /tokens/rev2 z `validTo`; gdy rev2 niedostępne w środowisku
+		(produkcja przed 1.01.2027 – api-changelog 2.10.x) – POST /tokens (90 dni, bez zatwierdzenia).
+		Zwraca {token, ref, rev2}; sekret tylko w wyniku – nie trafia do logów."""
+		body = {"permissions": list(uprawnienia), "description": opis}
+		if waznosc_do:
+			body["validTo"] = waznosc_do
+		naglowki = {'Content-Type': 'application/json', 'Accept': 'application/json'}
+		response = self._make_request('POST', "/tokens/rev2", bearer=access_token, surowa=True, json=body,
+			headers=naglowki, timeout=TIMEOUT)
+		rev2 = response.status_code not in (404, 405)
+		if not rev2:
+			body.pop("validTo", None)
+			response = self._make_request('POST', "/tokens", bearer=access_token, surowa=True, json=body,
+				headers=naglowki, timeout=TIMEOUT)
+		if response.status_code >= 400:
+			raise UserError(f"KSeF odrzucił wygenerowanie tokenu (HTTP {response.status_code}): "
+				f"{mask_text(response.text)[:500]}")
+		dane = response.json()
+		if not dane.get('token') or not dane.get('referenceNumber'):
+			raise UserError("KSeF nie zwrócił nowego tokenu.")
+		return {"token": dane['token'], "ref": dane['referenceNumber'], "rev2": rev2}
+
+	def uniewaznij_token(self, access_token, ref):
+		"""DELETE /tokens/{ref} – nieodwracalne; token uwierzytelniony może unieważnić sam siebie."""
+		response = self._make_request('DELETE', f"/tokens/{ref}", bearer=access_token, surowa=True,
+			headers={'Accept': 'application/json'}, timeout=TIMEOUT)
+		if response.status_code >= 400:
+			raise UserError(f"KSeF odrzucił unieważnienie tokenu (HTTP {response.status_code}): "
+				f"{mask_text(response.text)[:500]}")
 		return True
 
 	def _check_auth_status(self, reference_number, auth_token, max_attempts=5):

@@ -49,3 +49,4 @@ access_ksef_api_limit_system,ksef.api.limit system,model_ksef_api_limit,base.gro
 access_ksef_api_wywolanie_system,ksef.api.wywolanie system,model_ksef_api_wywolanie,base.group_system,1,1,1,1
 access_ksef_podmiot3_user,account.move.ksef.podmiot3 user,model_account_move_ksef_podmiot3,account.group_account_invoice,1,1,1,1
 access_ksef_podmiot3_readonly,account.move.ksef.podmiot3 readonly,model_account_move_ksef_podmiot3,account.group_account_readonly,1,0,0,0
+access_ksef_token_odnow_wizard_system,ksef.token.odnow.wizard system,model_ksef_token_odnow_wizard,base.group_system,1,1,1,1
