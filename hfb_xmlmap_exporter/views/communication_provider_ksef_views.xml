@@ -63,6 +63,18 @@
 										groups="base.group_system"
 										invisible="not ksef_token_sprawdzono or ksef_token_nowy_ref"/>
 							</group>
+							<!-- Automatyczne odnowienie tokenu (#30, etap C – 2.92) -->
+							<group name="token_auto" string="Automatyczne odnawianie" groups="base.group_system"
+									invisible="not ksef_token_sprawdzono">
+								<field name="ksef_token_auto" widget="boolean_toggle"/>
+								<field name="ksef_token_auto_dni" invisible="not ksef_token_auto"/>
+								<field name="ksef_token_auto_waznosc" invisible="not ksef_token_auto"/>
+								<field name="ksef_token_auto_proby" invisible="not ksef_token_auto or not ksef_token_auto_proby"/>
+								<div class="text-muted small" colspan="2" invisible="not ksef_token_auto">
+									Nowy token trzeba zatwierdzić w Aplikacji Podatnika KSeF w ciągu 24 godzin (zadanie dla
+									administratora); podmiana i unieważnienie poprzedniego – automatycznie.
+								</div>
+							</group>
 							<div class="alert alert-info" role="status" invisible="not ksef_token_nowy_ref">
 								<p class="mb-1"><strong>Nowy token czeka na zatwierdzenie</strong>:
 									<field name="ksef_token_nowy_ref" nolabel="1" readonly="1" class="d-inline"/>
