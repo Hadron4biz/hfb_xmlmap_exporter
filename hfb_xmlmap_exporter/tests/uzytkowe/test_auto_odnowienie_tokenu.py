@@ -2,7 +2,8 @@
 Automatyczne odnowienie tokenu KSeF (#30, etap C, 2.76): harmonogram „ważność tokenu KSeF” generuje nowy token
 (POST /tokens/rev2, te same uprawnienia, ważność z konfiguracji), gdy włączone „Odnawiaj automatycznie” i do końca
 ważności zostało najwyżej N dni; zadanie „Zatwierdź nowy token KSeF”; po zatwierdzeniu – podmiana i unieważnienie
-poprzedniego; niezatwierdzony w 24 h – kolejna próba, najwyżej 3. Atrapa API KSeF z kilkoma tokenami; wartości testowe.
+poprzedniego; niezatwierdzony w 24 h – kolejna próba, najwyżej 3. W czasie zatwierdzania zadanie „Token KSeF wygasa”
+wstrzymane (2.77). Atrapa API KSeF z kilkoma tokenami; wartości testowe.
 """
 import datetime
 from contextlib import contextmanager
@@ -74,6 +75,32 @@ class TestAutoOdnowienieTokenu(TestUwierzytelnianieTokenem):
 		self.assertEqual(len(self._zadania()), 1)
 		self.assertEqual(self._zadania().date_deadline, datetime.date(2027, 2, 21))
 		self.assertNotIn("1" * 64, self._zadania().note)		# sekret nowego tokenu poza zadaniem
+
+	def test_zadanie_wygasa_wstrzymane_w_czasie_zatwierdzania(self):
+		self._harmonogram()		# automat wyłączony – zadanie „Token KSeF wygasa”
+		self.assertEqual(len(self._zadania("Token KSeF wygasa")), 1)
+		self._wlacz()
+		self._harmonogram()
+		self.assertFalse(self._zadania("Token KSeF wygasa"))		# wstrzymane – nowy token czeka
+		self.assertEqual(len(self._zadania()), 1)
+		self._harmonogram(START + datetime.timedelta(days=1))		# nadal czeka
+		self.assertFalse(self._zadania("Token KSeF wygasa"))
+		self.assertIn("czeka na zatwierdzenie", " ".join(self.konfiguracja.message_ids.mapped("body")))
+
+	def test_zadanie_wygasa_wstrzymane_przy_recznym_odnowieniu(self):
+		kreator = self.env["ksef.token.odnow.wizard"].create({"konfiguracja_id": self.konfiguracja.id, "dni": 90,
+			"opis": "Odoo – test odnowienia"})
+		with self._czas(START), siec_tokeny(self.atrapa):
+			kreator.action_odnow()
+		self._harmonogram()
+		self.assertFalse(self._zadania("Token KSeF wygasa"))
+
+	def test_token_niewazny_zadanie_bez_wstrzymania(self):
+		self._wlacz()
+		self._harmonogram()
+		self.konfiguracja.ksef_token_waznosc_do = START - datetime.timedelta(days=1)		# token już nieważny
+		self._harmonogram()
+		self.assertEqual(len(self._zadania("Token KSeF nieważny")), 1)
 
 	def test_zatwierdzony_podmiana_i_zamkniecie_zadania(self):
 		self._wlacz()
