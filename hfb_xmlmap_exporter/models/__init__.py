@@ -64,6 +64,7 @@ from . import communication_log_latarnia			# Latarnia KSeF: przebiegi w communic
 from . import communication_provider_ksef_sign		# Certyfikat Offline (SIGN) i KOD II faktury offline (#25)
 from . import communication_provider_ksef_token		# Uprawnienia tokenu KSeF - zaślepka (2.57)
 from . import communication_provider_ksef_certinfo	# Dane wgranych certyfikatów - informacyjnie (2.58)
+from . import communication_provider_ksef_certodnow	# Certyfikat KSeF: przypomnienie i wniosek o nowy (#36)
 from . import communication_provider_ksef_line_import# hardkodowany xpath, bez żadnego fallbacku do szablonu
 #from . import communication_provider_ksef_workflow # Rozszerzenie CommunicationProviderKsef o pełny workflow sesji kwalifikowanej
 #from . import communication_provider_peppol		# Rozszerzenie dla obsługo PEPPOL
@@ -79,4 +80,5 @@ from . import ksef_korekta_ustawienia				# Korekta KSeF: nota techniczna, dzienn
 from . import ksef_biala_lista						# Biała lista VAT (API MF) i ostrzeżenia MPP (2.62)
 from . import ksef_api_limity						# Limity API KSeF: blokada po HTTP 429 (#33)
 from . import ksef_podmiot3						# Podmiot3 – wiele podmiotów trzecich (#35)
+from . import ksef_blokada_faktury				# Blokada edycji zatwierdzonej faktury (#37)
 #EoF

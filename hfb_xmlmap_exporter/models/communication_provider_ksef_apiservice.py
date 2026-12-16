@@ -213,46 +213,8 @@ class ProviderKsefApiService:
 				# 1-4. Token KSeF (#30): zaszyfrowany token|timestampMs -> /auth/ksef-token
 				reference_number, auth_token = self._auth_ksef_token()
 			else:
-				# 1. Pobierz challenge
-				challenge_data = self._get_challenge()
-				challenge = challenge_data.get('challenge')
-				if not challenge:
-					raise UserError("No challenge received from KSeF")
-			
-				# 2. Podpisz challenge (używa certyfikatów z providera)
-				signer = ProviderXadesSigner(self.provider)
-				signed_xml = signer.sign_authentication_challenge(
-					challenge,
-					self.provider.company_nip
-				)
-			
-				# 3. Wyślij podpisany challenge
-				endpoint = f"{self.api_url}/auth/xades-signature"
-				headers = {
-					'Content-Type': 'application/xml',
-					'Accept': 'application/json'
-				}
-			
-				response = self._make_request(
-					'POST', endpoint, bearer=None, surowa=True,
-					data=signed_xml.encode('utf-8'),
-					headers=headers,
-					timeout=TIMEOUT
-				)
-				response.raise_for_status()
-			
-				# 4. Otrzymujemy referenceNumber i authenticationToken
-				temp_data = response.json()
-				_logger.debug("[KSeF] Auth step 1 response: %s", mask_secrets(temp_data))
-			
-				# Pobierz reference number (ID autoryzacji) i token tymczasowy
-				reference_number = temp_data.get('referenceNumber')
-				auth_token = temp_data.get('authenticationToken', {}).get('token')
-			
-				if not reference_number:
-					raise UserError("No referenceNumber in KSeF response")
-				if not auth_token:
-					raise UserError("No authenticationToken in KSeF response")
+				# 1-4. Certyfikat (XAdES)
+				reference_number, auth_token = self._auth_xades()
 			
 			# 5. Sprawdź status autoryzacji (używając referenceNumber w URL i auth_token w nagłówku)
 			auth_status = self._check_auth_status(reference_number, auth_token)
@@ -365,6 +327,102 @@ class ProviderKsefApiService:
 		serwis.company_nip = provider.company_nip
 		serwis.environment = provider.environment
 		return serwis
+
+	def _auth_xades(self):
+		"""Kroki 1-4 logowania certyfikatem AUTH (XAdES): challenge, podpis, POST /auth/xades-signature.
+		Zwraca (referenceNumber, authenticationToken). Wydzielone z auth() (#36) – bez zmiany zachowania."""
+		# 1. Pobierz challenge
+		challenge_data = self._get_challenge()
+		challenge = challenge_data.get('challenge')
+		if not challenge:
+			raise UserError("No challenge received from KSeF")
+
+		# 2. Podpisz challenge (używa certyfikatów z providera)
+		signer = ProviderXadesSigner(self.provider)
+		signed_xml = signer.sign_authentication_challenge(
+			challenge,
+			self.provider.company_nip
+		)
+
+		# 3. Wyślij podpisany challenge
+		endpoint = f"{self.api_url}/auth/xades-signature"
+		headers = {
+			'Content-Type': 'application/xml',
+			'Accept': 'application/json'
+		}
+
+		response = self._make_request(
+			'POST', endpoint, bearer=None, surowa=True,
+			data=signed_xml.encode('utf-8'),
+			headers=headers,
+			timeout=TIMEOUT
+		)
+		response.raise_for_status()
+
+		# 4. Otrzymujemy referenceNumber i authenticationToken
+		temp_data = response.json()
+		_logger.debug("[KSeF] Auth step 1 response: %s", mask_secrets(temp_data))
+
+		# Pobierz reference number (ID autoryzacji) i token tymczasowy
+		reference_number = temp_data.get('referenceNumber')
+		auth_token = temp_data.get('authenticationToken', {}).get('token')
+
+		if not reference_number:
+			raise UserError("No referenceNumber in KSeF response")
+		if not auth_token:
+			raise UserError("No authenticationToken in KSeF response")
+		return reference_number, auth_token
+
+	def zaloguj_certyfikatem(self):
+		"""Pełne logowanie certyfikatem AUTH (#36); token dostępowy – nie zapisywany w logu."""
+		reference_number, auth_token = self._auth_xades()
+		self._check_auth_status(reference_number, auth_token)
+		tokens = self._redeem_token(auth_token)
+		access = tokens.get('accessToken')
+		access = access.get('token') if isinstance(access, dict) else access
+		if not access:
+			raise UserError("No access token in KSeF response")
+		return access
+
+	# --------------------- certyfikaty KSeF (#36) ---------------------
+
+	def _certyfikaty_zadanie(self, metoda, sciezka, access_token, co, **kw):
+		response = self._make_request(metoda, sciezka, bearer=access_token, surowa=True,
+			headers={'Content-Type': 'application/json', 'Accept': 'application/json'}, timeout=TIMEOUT, **kw)
+		if response.status_code >= 400:
+			raise UserError(f"KSeF: {co} – HTTP {response.status_code}: {mask_text(response.text)[:500]}")
+		return response.json() if response.content else {}
+
+	def certyfikaty_limity(self, access_token):
+		"""GET /certificates/limits – {canRequest, enrollment, certificate}."""
+		return self._certyfikaty_zadanie('GET', "/certificates/limits", access_token, "limity certyfikatów")
+
+	def certyfikat_dane_wniosku(self, access_token):
+		"""GET /certificates/enrollments/data – atrybuty DN do CSR (tylko po logowaniu XAdES)."""
+		return self._certyfikaty_zadanie('GET', "/certificates/enrollments/data", access_token,
+			"dane do wniosku certyfikacyjnego")
+
+	def certyfikat_wniosek(self, access_token, nazwa, typ, csr_der):
+		"""POST /certificates/enrollments – numer referencyjny wniosku."""
+		dane = self._certyfikaty_zadanie('POST', "/certificates/enrollments", access_token, "wniosek certyfikacyjny",
+			json={"certificateName": nazwa, "certificateType": typ, "csr": base64.b64encode(csr_der).decode('ascii')})
+		if not dane.get('referenceNumber'):
+			raise UserError("KSeF nie zwrócił numeru wniosku certyfikacyjnego.")
+		return dane['referenceNumber']
+
+	def certyfikat_status(self, access_token, ref):
+		"""GET /certificates/enrollments/{ref} – {status: {code, description}, certificateSerialNumber}."""
+		return self._certyfikaty_zadanie('GET', f"/certificates/enrollments/{ref}", access_token,
+			"status wniosku certyfikacyjnego")
+
+	def certyfikat_pobierz(self, access_token, numer):
+		"""POST /certificates/retrieve – certyfikat (DER) o numerze seryjnym `numer`."""
+		dane = self._certyfikaty_zadanie('POST', "/certificates/retrieve", access_token, "pobranie certyfikatu",
+			json={"certificateSerialNumbers": [numer]})
+		lista = dane.get('certificates') or []
+		if not lista:
+			raise UserError("KSeF nie zwrócił certyfikatu %s." % numer)
+		return base64.b64decode(lista[0]['certificate'])
 
 	def _auth_ksef_token(self, token=None):
 		"""Kroki 1-4 logowania tokenem KSeF (ksef-docs uwierzytelnianie.md 2.2): challenge, szyfrowanie
