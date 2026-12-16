@@ -1,5 +1,24 @@
 # Historia zmian
 
+## [2.75] – 2026-12-16
+
+Wersja modułu: `19.0.2.75`. Token KSeF: odnowienie z Odoo (#30, etap B, port z 20.0.2.91).
+
+- Zakładka „Token”: przycisk **„Odnów token”** (administrator). Okno z ważnością nowego tokenu (domyślnie 90 dni,
+  najwyżej 365) i opisem. Moduł loguje się bieżącym tokenem i generuje w KSeF nowy token z tymi samymi
+  uprawnieniami (`POST /tokens/rev2` z `validTo`; gdy środowisko nie ma jeszcze rev2 – `POST /tokens`, 90 dni).
+- Nowy token wygenerowany po logowaniu tokenem KSeF trzeba **zatwierdzić w Aplikacji Podatnika KSeF w ciągu
+  24 godzin** (po zalogowaniu podpisem albo profilem zaufanym, nie tokenem). Do tego czasu bieżący token działa
+  bez zmian, a nowy czeka w osobnym polu (tylko administrator) – ramka „Nowy token czeka na zatwierdzenie”
+  z przyciskiem **„Sprawdź nowy token”**.
+- Po pierwszym udanym logowaniu nowym tokenem moduł zapisuje go w konfiguracji i **unieważnia poprzedni token**
+  w KSeF (w sesji zalogowanej poprzednim tokenem – token bez uprawnienia „zarządzanie uprawnieniami” może
+  unieważnić tylko siebie). Nieudane unieważnienie – ostrzeżenie i ponowienie. Token niezatwierdzony w 24 h
+  KSeF odrzuca – moduł usuwa go z konfiguracji (bieżący działa dalej).
+- Harmonogram „ważność tokenu KSeF” (2.74) sprawdza też raz dziennie odnowienie w toku: zatwierdzony nowy
+  token, nieunieważniony poprzedni.
+- Sekrety tokenów (nowego i poprzedniego) nie trafiają do wpisów w historii ani do logów.
+
 ## [2.74] – 2026-12-15
 
 Wersja modułu: `19.0.2.74`. Token KSeF: przypomnienie o wygasaniu (#30, etap A, port z 20.0.2.90).

@@ -57,7 +57,28 @@
 								<button name="action_ksef_token_sprawdz" type="object" string="Sprawdź token"
 										class="btn-secondary text-nowrap" icon="fa-check-circle" colspan="2"
 										invisible="not company_nip"/>
+								<!-- Odnowienie tokenu (#30, etap B – 2.75) -->
+								<button name="action_ksef_token_odnow" type="object" string="Odnów token"
+										class="btn-secondary text-nowrap" icon="fa-refresh" colspan="2"
+										groups="base.group_system"
+										invisible="not ksef_token_sprawdzono or ksef_token_nowy_ref"/>
 							</group>
+							<div class="alert alert-info" role="status" invisible="not ksef_token_nowy_ref">
+								<p class="mb-1"><strong>Nowy token czeka na zatwierdzenie</strong>:
+									<field name="ksef_token_nowy_ref" nolabel="1" readonly="1" class="d-inline"/>
+									(wygenerowany <field name="ksef_token_nowy_utworzono" nolabel="1" readonly="1" class="d-inline"/>).</p>
+								<p class="mb-2" invisible="not ksef_token_nowy_zatwierdzenie">Zatwierdź go w Aplikacji Podatnika KSeF
+									(Tokeny) w ciągu 24 godzin – po zalogowaniu podpisem albo profilem zaufanym, nie tokenem.</p>
+								<field name="ksef_token_nowy_zatwierdzenie" invisible="1"/>
+								<button name="action_ksef_token_nowy_sprawdz" type="object" string="Sprawdź nowy token"
+										class="btn-primary" icon="fa-check-circle" groups="base.group_system"/>
+							</div>
+							<div class="alert alert-warning" role="status" invisible="not ksef_token_poprzedni_ref">
+								Poprzedni token <field name="ksef_token_poprzedni_ref" nolabel="1" readonly="1" class="d-inline"/>
+								nie został jeszcze unieważniony w KSeF – ponowienie przy kolejnym sprawdzeniu.
+								<button name="action_ksef_token_nowy_sprawdz" type="object" string="Unieważnij teraz"
+										class="btn-link" groups="base.group_system"/>
+							</div>
 							<div class="alert alert-danger" role="alert" invisible="not ksef_token_bledy">
 								<field name="ksef_token_bledy" nolabel="1" readonly="1"/>
 							</div>
