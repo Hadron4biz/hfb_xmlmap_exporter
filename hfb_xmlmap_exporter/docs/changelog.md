@@ -1,5 +1,22 @@
 # Historia zmian
 
+## [2.76] – 2026-12-16
+
+Wersja modułu: `18.0.2.76`. Token KSeF: automatyczne odnawianie (#30, etap C, port z 20.0.2.92).
+
+- Zakładka „Token”, sekcja **„Automatyczne odnawianie”** (administrator): „Odnawiaj automatycznie” (domyślnie
+  wyłączone), „Dni przed końcem ważności” (domyślnie 30), „Ważność nowego tokenu” (domyślnie 90, najwyżej 365).
+- Harmonogram „ważność tokenu KSeF” (raz dziennie): gdy włączone, token aktywny i do końca ważności zostało najwyżej
+  podaną liczbę dni – generuje nowy token jak „Odnów token” (te same uprawnienia) i tworzy dla administratora zadanie
+  **„Zatwierdź nowy token KSeF”** (termin: 24 godziny). Zatwierdzenie w Aplikacji Podatnika KSeF – po zalogowaniu
+  podpisem albo profilem zaufanym; podmiana tokenu i unieważnienie poprzedniego – przy kolejnym uruchomieniu
+  harmonogramu (albo „Sprawdź nowy token”), zadanie zamykane.
+- Token niezatwierdzony w 24 godziny – kolejna próba następnego dnia, **najwyżej 3** na jedno odnowienie (limit
+  100 tokenów na podmiot); potem w zadaniu „Token KSeF wygasa” informacja o ręcznym odnowieniu. Licznik prób
+  zerowany po podmianie tokenu.
+- Środowisko bez `POST /tokens/rev2` (stary `POST /tokens`, token aktywny od razu) – pełny automat: podmiana
+  i unieważnienie poprzedniego w tym samym uruchomieniu, bez zadania.
+
 ## [2.75] – 2026-12-16
 
 Wersja modułu: `18.0.2.75`. Token KSeF: odnowienie z Odoo (#30, etap B, port z 20.0.2.91).
