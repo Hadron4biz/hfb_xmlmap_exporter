@@ -8062,7 +8062,7 @@
               "loop_limit": 0,
               "loop_model": null,
               "loop_rel_field": null,
-              "condition_expr": "record.role == '2' or record.role == '8'",
+              "condition_expr": "(record.address_line or record.partner_id.ksef_address_line) and record.partner_id.country_id",
               "required_flag": false,
               "notes": "[sync z mapy typow faktur: logika wielotypowa KOR/ROZ/VAT/ZAL]",
               "children": [

@@ -150,7 +150,8 @@ W katalogu `templates/` są wyłącznie szablony objęte testami automatycznymi:
 - `ksef-fa3-uniwersalny.xet.json` – jeden szablon dla eksportu VAT, KOR, ZAL, ROZ (także KOR_ZAL,
   KOR_ROZ) i importu faktur zakupowych; z Podmiot3 wysyła pierwszy podmiot trzeci,
 - `ksef-fa3-uniwersalny-podmiot3.xet.json` – ten sam szablon z listą Podmiot3: wszystkie podmioty trzecie
-  z faktury (do 100), pętla po `ksef_podmiot3_ids`.
+  z faktury (do 100), pętla po `ksef_podmiot3_ids`; adres Podmiot3 dla każdej roli, gdy podmiot ma adres i kraj
+  (od 2.99; szablon uniwersalny – tylko rola 2 i 8).
 
 Szablon wskazuje się u providera jako **Szablon eksportu faktur** (wstawiany automatycznie na nowe
 faktury sprzedaży, duplikaty i korekty KSeF) oraz jako **Szablon importu faktur** – patrz

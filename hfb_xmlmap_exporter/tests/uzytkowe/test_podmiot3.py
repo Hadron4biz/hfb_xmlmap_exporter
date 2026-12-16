@@ -376,7 +376,37 @@ class TestSzablonPodmiot3(SzablonPodmiot3Common):
 		self.assertEqual([float(e.text) for e in _wezly(xml, "Podmiot3/Udzial")], [30.0])
 		self.assertEqual([e.text for e in _wezly(xml, "Podmiot3/NrKlienta")], ["K-77"])
 		self.assertEqual([e.text for e in _wezly(xml, "Podmiot3/IDNabywcy")], ["NAB-2"])
+		# Zmiana zamierzona – 20.0.2.99: adres dla każdej roli, gdy podmiot ma adres (dotąd tylko rola 2 i 8 – sam JST)
+		self.assertEqual([e.text for e in _wezly(xml, "Podmiot3/Adres/AdresL1")],
+			["ul. Urzędowa 3, 00-003 Warszawa", "ul. Boczna 4, 00-004 Kraków", "ul. Przykładowa 2, 00-002 Warszawa"])
+		self.assertEqual([e.text for e in _wezly(xml, "Podmiot3/Adres/KodKraju")], ["PL", "PL", "PL"])
+
+	def test_adres_dla_kazdej_roli(self):
+		"""2.99 (#35): Adres Podmiot3 dla każdej roli, gdy podmiot ma adres – m.in. dodatkowy nabywca (4),
+		faktor (1), dokonujący płatności (6), rola inna; XML zgodny z XSD."""
+		for rola in ("1", "3", "4", "5", "6", "11", "inna"):
+			with self.subTest(rola=rola):
+				wiersz = dict(partner_id=self.nabywca2.id, role=rola)
+				if rola == "inna":
+					wiersz["role_description"] = "Pełnomocnik"
+				faktura = self._faktura_p3([wiersz])
+				xml = self.hfb_xml(faktura)
+				self.assertEqual([e.text for e in _wezly(xml, "Podmiot3/Adres/AdresL1")], ["ul. Boczna 4, 00-004 Kraków"])
+				self.assertEqual([e.text for e in _wezly(xml, "Podmiot3/Adres/KodKraju")], ["PL"])
+				self.assertEqual(self.hfb_bledy_xsd(faktura), [])
+
+	def test_bez_adresu_podmiotu(self):
+		"""2.99 (#35): podmiot bez adresu (albo bez kraju) – Podmiot3 bez elementu Adres, XML zgodny z XSD."""
+		bez_adresu = self.env["res.partner"].create({"name": "Faktor Bez Adresu", "is_company": True,
+			"vat": "PL5555555555", "country_id": self.env.ref("base.pl").id})
+		bez_kraju = self.env["res.partner"].create({"name": "Płatnik Bez Kraju", "is_company": True,
+			"vat": "PL6666666666", "street": "ul. Krótka 6", "zip": "00-006", "city": "Łódź"})
+		faktura = self._faktura_p3([dict(partner_id=bez_adresu.id, role="1", sequence=1),
+			dict(partner_id=bez_kraju.id, role="6", sequence=2), dict(partner_id=self.jst.id, role="8", sequence=3)])
+		xml = self.hfb_xml(faktura)
+		self.assertEqual(len(_wezly(xml, "Podmiot3")), 3)
 		self.assertEqual([e.text for e in _wezly(xml, "Podmiot3/Adres/AdresL1")], ["ul. Urzędowa 3, 00-003 Warszawa"])
+		self.assertEqual(self.hfb_bledy_xsd(faktura), [])
 
 	def test_adres_z_wiersza(self):
 		faktura = self._faktura_p3([dict(partner_id=self.jst.id, role="2", address_line="Rynek 1, 00-005 Warszawa")])

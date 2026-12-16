@@ -6,7 +6,7 @@ i poprawność importu.
 
 | Plik | Przeznaczenie |
 |---|---|
-| `ksef-fa3-uniwersalny-podmiot3.xet.json` | Kopia szablonu **20.0.1** z listą **Podmiot3** (#35): wszystkie podmioty trzecie z faktury (do 100) – pętla po `ksef_podmiot3_ids`, także rola inna z opisem, udział (rola 4), nr klienta, ID nabywcy, linia adresu z wiersza. Poza Podmiot3 identyczna z szablonem uniwersalnym (sprawdza test). Szablon uniwersalny wysyła tylko pierwszy Podmiot3. |
+| `ksef-fa3-uniwersalny-podmiot3.xet.json` | Kopia szablonu **20.0.1** z listą **Podmiot3** (#35): wszystkie podmioty trzecie z faktury (do 100) – pętla po `ksef_podmiot3_ids`, także rola inna z opisem, udział (rola 4), nr klienta, ID nabywcy, linia adresu z wiersza; od 2.99 adres dla każdej roli, gdy podmiot ma adres i kraj (szablon uniwersalny – tylko rola 2 i 8). Poza Podmiot3 identyczna z szablonem uniwersalnym (sprawdza test). Szablon uniwersalny wysyła tylko pierwszy Podmiot3. |
 | `ksef-fa3-uniwersalny.xet.json` | Szablon **20.0.1** (Odoo 20). KSeF FA(3): eksport faktur sprzedaży VAT, KOR, ZAL, ROZ (także KOR_ZAL, KOR_ROZ) oraz import faktur zakupowych. Zawiera schemę FA(3) i zależne schematy XSD (walidacja bez dostępu do sieci). |
 
 Import: **XET Base → Kreatory → Import szablonu XET JSON**. Następnie ten sam szablon wskazuje się
