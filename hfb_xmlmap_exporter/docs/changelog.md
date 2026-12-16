@@ -1,5 +1,30 @@
 # Historia zmian
 
+## [2.81] – 2026-12-16
+
+Wersja modułu: `19.0.2.81`. Import faktur paczkami (#32, port z 20.0.2.75–2.81, 2.87, 2.88, 2.98).
+
+- **„Tryb importu”** w konfiguracji KSeF: „Interaktywny” (domyślnie, jak dotąd – lista stronami i pobieranie
+  faktur pojedynczo) albo **„Paczki do pobrania”** – KSeF przygotowuje paczkę faktur z zakresu
+  (`POST /invoices/exports`), moduł sprawdza jej przygotowanie, pobiera części (bez tokenu i poza limitami API),
+  odszyfrowuje do jednego ZIP, sprawdza archiwum (nazwy, typy, liczba, `_metadata.json`, stopień kompresji) i tworzy
+  zlecenia odtworzenia faktur z XML – bez połączenia z KSeF. Paczka ucięta – znacznik i kontynuacja od daty.
+- Sprawdzenie wolnego miejsca przed pobraniem i po złożeniu; brak miejsca – koniec bez ponawiania z komunikatem.
+- Postęp w katalogu paczki (`data_dir/ksef_paczki/<baza>/<zadanie>`) – wznowienie po przerwaniu; pliki i klucz
+  usuwane po zakończeniu; sprzątanie katalogów zakończonych zadań.
+- Status paczki: w przygotowaniu – kolejne sprawdzenie po 1, 2, 4, 8, dalej co 10 min; gotowa bez faktur – koniec,
+  znacznik przesunięty; brak nowych danych (420) – koniec bez błędu; wygasła / błąd po stronie KSeF – nowe zlecenie
+  z nowym kluczem, najwyżej 3 razy. Odpowiedź w logu bez adresów części; klucz paczki tylko dla administratora.
+- Odtworzenie faktury z pobranym już XML (lista albo paczka) – bez logowania do KSeF.
+- Kolejka: pierwszeństwo wysyłki; kroki z KSeF najwyżej 5 udanych na przebieg, odtworzenia faktur potem, osobno dla
+  konfiguracji, najwyżej **„Odtworzenia faktur na przebieg kolejki”** (domyślnie 5, 1–200); odłożony etap paczki
+  nie jest kończony przez kolejkę.
+- Ustawienia paczki w konfiguracji: współczynnik rozmiaru XML (10), zapas wolnego miejsca MB (256), maks. stopień
+  kompresji (200) – w parametrach zadania.
+- Status paczki odczytywany tylko do gotowości: kolejne etapy bez odczytu statusu i bez logowania, dopóki link do
+  następnej części ważny > 5 min; link wygasa / błąd części – status z KSeF.
+- Rozmiar w komunikatach paczki poniżej 1 MB – kB albo B.
+
 ## [2.80] – 2026-12-16
 
 Wersja modułu: `19.0.2.80`. Blokada edycji zatwierdzonej faktury – także „Dokument źródłowy” (#37, port z 20.0.2.97).

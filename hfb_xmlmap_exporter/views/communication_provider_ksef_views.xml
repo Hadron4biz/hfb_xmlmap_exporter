@@ -214,8 +214,14 @@
 								<field name="import_next_schedule" readonly="1"/>
 								<field name="import_days_back"/>
 								<field name="import_subject_type"/>
-								<field name="import_page_size"/>
-								<field name="import_max_pages"/>
+								<field name="import_mode"/>
+								<field name="import_page_size" invisible="import_mode == 'package'"/>
+								<field name="import_max_pages" invisible="import_mode == 'package'"/>
+								<!-- #32, 2.98: ustawienia paczki i przepustowość odtwarzania faktur -->
+								<field name="import_paczka_wspolczynnik" invisible="import_mode != 'package'"/>
+								<field name="import_paczka_zapas_mb" invisible="import_mode != 'package'"/>
+								<field name="import_paczka_max_kompresja" invisible="import_mode != 'package'"/>
+								<field name="import_odtworzenia_przebieg"/>
 							</group>
 						</page>
 
