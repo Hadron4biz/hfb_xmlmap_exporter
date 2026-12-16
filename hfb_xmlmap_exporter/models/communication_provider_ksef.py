@@ -133,7 +133,9 @@ KSEF_IMPORT_FREQUENCY_TOLERANCE = timedelta(minutes=5)
 KSEF_PACZKA_ODSTEPY_MIN = (1, 2, 4, 8, 10)
 # Kolejka: najwięcej logów w przebiegu i najwięcej odtworzeń faktur (#32 – pierwszeństwo wysyłki)
 KSEF_KOLEJKA_LIMIT = 20
-KSEF_KOLEJKA_ODTWORZENIA_MAX = 10
+KSEF_KOLEJKA_KROKI = 5						# udane kroki z połączeniem z KSeF na przebieg kolejki
+KSEF_KOLEJKA_ODTWORZENIA = 5				# domyślnie odtworzeń faktur na przebieg kolejki (ustawienie konfiguracji, 2.98)
+KSEF_PACZKA_ZAPAS_LINKU = timedelta(minutes=5)	# zapamiętany link do części paczki – ważny co najmniej tyle
 KSEF_PACZKA_PONOWNE_ZLECENIA = 3
 # Statusy paczki, po których KSeF wymaga nowego zlecenia: wygasła, błąd klucza, nieznany błąd, anulowana
 KSEF_PACZKA_KODY_NOWE_ZLECENIE = (210, 415, 500, 550)
@@ -996,43 +998,42 @@ class CommunicationLog(models.Model):
 		kolejnosc = 'create_date, parent_id asc, create_date asc'
 		if log_ids:
 			candidate_logs = self.search(ready_domain, order=kolejnosc, limit=KSEF_KOLEJKA_LIMIT)
+			processed_count = self._ksef_kolejka_wykonaj(candidate_logs, KSEF_KOLEJKA_KROKI)
 		else:
-			# Pierwszeństwo wysyłki i pozostałych kroków (#32): odtworzenia faktur z importu (paczka może dać
-			# tysiące) tylko na wolne miejsca przebiegu, najwyżej KSEF_KOLEJKA_ODTWORZENIA_MAX
+			# Kroki z połączeniem z KSeF najpierw – najwyżej KSEF_KOLEJKA_KROKI udanych (#32). Odtworzenia faktur
+			# z pobranego XML (bez KSeF, paczka może dać tysiące) potem, osobno dla każdej konfiguracji, najwyżej
+			# „Odtworzenia faktur na przebieg kolejki” z konfiguracji (2.98; dotąd razem z pozostałymi, łącznie 5).
 			odtworzenia = ['&', ('direction', '=', 'import'), ('ksef_operation', '=', 'restore_invoice')]
 			candidate_logs = self.search(ready_domain + ['!'] + odtworzenia, order=kolejnosc,
 				limit=KSEF_KOLEJKA_LIMIT)
-			miejsca = min(KSEF_KOLEJKA_LIMIT - len(candidate_logs), KSEF_KOLEJKA_ODTWORZENIA_MAX)
-			if miejsca > 0:
-				candidate_logs |= self.search(ready_domain + odtworzenia, order=kolejnosc, limit=miejsca)
-		
-		processed_count = 0
-		for log in candidate_logs:
-			try:
-				# 2. SPRÓBUJ zablokować ten rekord (FOR UPDATE NOWAIT)
-				#	Jeśli już zablokowany - przejdź do następnego
-				if not log._acquire_db_lock():
-					continue
-				
-				# 3. Mamy wyłączny dostęp - przetwórz
-				success = log._process_single_ksef_step()
-				
-				if success:
-					processed_count += 1
-					
-				# 4. Limit przetworzonych na jedną iterację cron
-				if processed_count >= 5:
-					break
-					
-			except Exception as e:
-				log_error(_logger, "[KSeF Cron] Error processing log %s: %s", log.id, e)
-				# Odblokuj jeśli doszło do błędu
-				log._release_db_lock()
-				continue
-		
+			processed_count = self._ksef_kolejka_wykonaj(candidate_logs, KSEF_KOLEJKA_KROKI)
+			for (provider,) in self._read_group(ready_domain + odtworzenia, ['provider_id']):
+				limit = provider._ksef_odtworzenia_na_przebieg()
+				logi = self.search(ready_domain + odtworzenia + [('provider_id', '=', provider.id)],
+					order=kolejnosc, limit=limit)
+				processed_count += self._ksef_kolejka_wykonaj(logi, limit)
+
 		_logger.log(logging.INFO if processed_count else logging.DEBUG, "[KSeF Cron] Finished. Processed %s logs", processed_count)
 		return processed_count
 
+
+	def _ksef_kolejka_wykonaj(self, logi, maks):
+		"""Kroki kolejki dla `logi` po kolei (blokada rekordu, krok), najwyżej `maks` udanych. Zwraca liczbę udanych."""
+		udane = 0
+		for log in logi:
+			try:
+				# Spróbuj zablokować rekord (FOR UPDATE NOWAIT) – już zablokowany: następny
+				if not log._acquire_db_lock():
+					continue
+				if log._process_single_ksef_step():
+					udane += 1
+				if udane >= maks:
+					break
+			except Exception as e:
+				log_error(_logger, "[KSeF Cron] Error processing log %s: %s", log.id, e)
+				log._release_db_lock()
+				continue
+		return udane
 
 	# =======================================================================================
 	# CRON: ENVIRONMENT CHECK
@@ -1875,9 +1876,15 @@ class CommunicationLog(models.Model):
 		plik = os.path.join(kat, ksef_paczka.PLIK_PACZKI)
 		filestore = odoo_config.filestore(dbname)
 		postep = ksef_paczka.wczytaj_postep(kat, numer)
+		ustawienia = self._ksef_paczka_ustawienia(params)
+		if postep.get('status') != paczka:
+			# status gotowej paczki (z adresami części) – kolejne etapy bez odczytu statusu z KSeF (2.98)
+			postep['status'] = paczka
+			ksef_paczka.zapisz_postep(kat, postep)
 
 		if not postep['czesci']:
-			brak = ksef_paczka.braki_przed_pobraniem(paczka, kat, filestore)
+			brak = ksef_paczka.braki_przed_pobraniem(paczka, kat, filestore, ustawienia['wspolczynnik'],
+				ustawienia['zapas'])
 			if brak:
 				return self._ksef_paczka_koniec_bledem(brak, context_updates)
 
@@ -1886,6 +1893,9 @@ class CommunicationLog(models.Model):
 			wynik = service.pobierz_czesc_paczki(czesc, self.ksef_session_key.content, self.ksef_session_iv.content,
 				plik, postep['rozmiar'])
 			if not wynik.get('success'):
+				# ponowienie z aktualnym statusem z KSeF (nowe linki), nie z zapamiętanym (2.98)
+				postep.pop('status', None)
+				ksef_paczka.zapisz_postep(kat, postep)
 				blad = wynik.get('error') or "Błąd pobierania części paczki"
 				context_updates['provider_message'] = blad
 				return {"success": False, "error": blad, "context_updates": context_updates}
@@ -1903,10 +1913,10 @@ class CommunicationLog(models.Model):
 
 		if not postep.get('sprawdzona'):
 			try:
-				kontrola = ksef_paczka.kontrola_zip(plik, paczka)
+				kontrola = ksef_paczka.kontrola_zip(plik, paczka, ustawienia['max_kompresja'])
 			except ksef_paczka.PaczkaBlad as e:
 				return self._ksef_paczka_koniec_bledem(str(e), context_updates)
-			brak = ksef_paczka.braki_po_zlozeniu(kontrola['rozmiar_xml'], filestore)
+			brak = ksef_paczka.braki_po_zlozeniu(kontrola['rozmiar_xml'], filestore, ustawienia['zapas'])
 			if brak:
 				return self._ksef_paczka_koniec_bledem(brak, context_updates)
 			postep['sprawdzona'] = True
@@ -1982,6 +1992,47 @@ class CommunicationLog(models.Model):
 		return {"success": True, "data": {"invoice_count": len(faktury), "created": zlecenia['utworzone'],
 			"skipped": zlecenia['pominiete']}, "context_updates": context_updates}
 
+	@staticmethod
+	def _ksef_paczka_ustawienia(params):
+		"""Ustawienia paczki z parametrów zadania (konfiguracja KSeF, 2.98); zadania bez nich – wartości domyślne."""
+		u = params.get('paczka') if isinstance(params, dict) else None
+		u = u if isinstance(u, dict) else {}
+
+		def liczba(klucz, domyslna):
+			try:
+				return int(u[klucz])
+			except (KeyError, TypeError, ValueError):
+				return domyslna
+
+		return {
+			'wspolczynnik': max(liczba('wspolczynnik', ksef_paczka.WSPOLCZYNNIK_XML), 1),
+			'zapas': max(liczba('zapas_mb', ksef_paczka.ZAPAS_B // ksef_paczka.MB), 0) * ksef_paczka.MB,
+			'max_kompresja': max(liczba('max_kompresja', ksef_paczka.MAX_KOMPRESJA), 1),
+		}
+
+	def _ksef_paczka_zapamietana(self):
+		"""Status gotowej paczki zapamiętany przy pobieraniu (postep.json w katalogu paczki) – kolejne etapy bez
+		odczytu statusu z KSeF i bez logowania (2.98). None: brak, inna paczka albo link do następnej części
+		wygasa w ciągu KSEF_PACZKA_ZAPAS_LINKU (wtedy status z KSeF – nowe linki)."""
+		self.ensure_one()
+		numer = self.ksef_reference_number
+		if not numer or not self._ksef_import_paczkami():
+			return None
+		postep = ksef_paczka.odczytaj_postep(ksef_paczka.katalog(self.env.cr.dbname, self.id), numer)
+		paczka = postep.get('status') if postep else None
+		if not isinstance(paczka, dict):
+			return None
+		czesci = sorted(paczka.get('parts') or [], key=lambda c: c.get('ordinalNumber') or 0)
+		pobrane = int(postep.get('czesci') or 0)
+		if pobrane < len(czesci):
+			try:
+				wygasa = _ksef_data_utc_odoo(czesci[pobrane].get('expirationDate'))
+			except (TypeError, ValueError):
+				wygasa = None
+			if not wygasa or wygasa <= fields.Datetime.now() + KSEF_PACZKA_ZAPAS_LINKU:
+				return None
+		return paczka
+
 	def _ksef_paczka_sprawdz(self, service, params):
 		"""
 		Etap 2: status paczki (`GET /invoices/exports/{numer}`, ksef-docs):
@@ -1993,6 +2044,10 @@ class CommunicationLog(models.Model):
 		- 210, 415, 500, 550 – nowe zlecenie z nowym kluczem, najwyżej KSEF_PACZKA_PONOWNE_ZLECENIA razy.
 		"""
 		numer = self.ksef_reference_number
+		paczka = self._ksef_paczka_zapamietana()
+		if paczka is not None:
+			# paczka gotowa, link do następnej części ważny – bez odczytu statusu (2.98)
+			return self._ksef_paczka_pobierz(service, numer, paczka, {}, params)
 		wynik = service.status_paczki_faktur(numer)
 		context_updates = {}
 		if wynik.get('status_code'):
@@ -2687,7 +2742,8 @@ class CommunicationLog(models.Model):
 			]
 			
 			# Odtworzenie z pobranym już XML (lista albo paczka, #32) – bez logowania do KSeF
-			bez_tokenu = operation == 'restore_invoice' and bool(self.file_data)
+			bez_tokenu = (operation == 'restore_invoice' and bool(self.file_data)) or (
+				operation == 'import_list' and self._ksef_paczka_zapamietana() is not None)	# paczka gotowa (2.98)
 			if operation in operations_requiring_tokens and not bez_tokenu:
 				token_status = self._check_and_refresh_tokens_if_needed(config)
 				
@@ -5294,7 +5350,11 @@ class CommunicationLog(models.Model):
 			'page_size': min(max(page_size, KSEF_IMPORT_PAGE_SIZE_MIN), KSEF_IMPORT_PAGE_SIZE_MAX),
 			'max_pages': max(getattr(ksef_config, 'import_max_pages', 0) or 10, 1),
 			'days_back': max(getattr(ksef_config, 'import_days_back', 0) or 0, 0),
-			**({'mode': 'package'} if getattr(ksef_config, 'import_mode', None) == 'package' else {}),
+			**({'mode': 'package', 'paczka': {
+				'wspolczynnik': getattr(ksef_config, 'import_paczka_wspolczynnik', 0) or ksef_paczka.WSPOLCZYNNIK_XML,
+				'zapas_mb': max(getattr(ksef_config, 'import_paczka_zapas_mb', 0) or 0, 0),
+				'max_kompresja': getattr(ksef_config, 'import_paczka_max_kompresja', 0) or ksef_paczka.MAX_KOMPRESJA,
+			}} if getattr(ksef_config, 'import_mode', None) == 'package' else {}),
 		}
 
 	@staticmethod
@@ -5524,6 +5584,50 @@ class CommunicationProviderKsef(models.Model):
 			 "Paczki do pobrania – KSeF przygotowuje paczkę z fakturami z zakresu importu (ZIP, "
 			 "zaszyfrowany), moduł pobiera ją etapami i tworzy zlecenia odtworzenia faktur (#32)."
 	)
+
+	import_odtworzenia_przebieg = fields.Integer(
+		string="Odtworzenia faktur na przebieg kolejki",
+		default=KSEF_KOLEJKA_ODTWORZENIA,
+		help="Najwięcej faktur odtwarzanych z pobranego XML w jednym przebiegu kolejki (harmonogram co minutę), "
+			 "osobno dla tej konfiguracji. Odtworzenie nie łączy się z KSeF (bez limitów API). Więcej – szybszy "
+			 "import dużych paczek (np. 50 → ok. 3000 faktur na godzinę), dłuższy przebieg harmonogramu. Od 1 do 200."
+	)
+
+	import_paczka_wspolczynnik = fields.Integer(
+		string="Paczka: współczynnik rozmiaru XML",
+		default=ksef_paczka.WSPOLCZYNNIK_XML,
+		help="Szacunek miejsca na faktury przed pobraniem paczki: rozmiar paczki × współczynnik (po złożeniu "
+			 "paczki – dokładnie ze spisu archiwum). Od 1 do 100."
+	)
+
+	import_paczka_zapas_mb = fields.Integer(
+		string="Paczka: zapas wolnego miejsca [MB]",
+		default=ksef_paczka.ZAPAS_B // ksef_paczka.MB,
+		help="Wolne miejsce, które musi zostać na każdym dysku (katalog paczek, filestore) po pobraniu paczki. "
+			 "Od 0 do 1048576 MB."
+	)
+
+	import_paczka_max_kompresja = fields.Integer(
+		string="Paczka: maks. stopień kompresji",
+		default=ksef_paczka.MAX_KOMPRESJA,
+		help="Rozmiar po rozpakowaniu / rozmiar archiwum – powyżej archiwum jest odrzucane (ochrona przed "
+			 "bombą ZIP). Od 10 do 10000."
+	)
+
+	@api.constrains("import_odtworzenia_przebieg", "import_paczka_wspolczynnik", "import_paczka_zapas_mb",
+		"import_paczka_max_kompresja")
+	def _check_import_paczka_ustawienia(self):
+		zakresy = {
+			"import_odtworzenia_przebieg": (1, 200),
+			"import_paczka_wspolczynnik": (1, 100),
+			"import_paczka_zapas_mb": (0, 1048576),
+			"import_paczka_max_kompresja": (10, 10000),
+		}
+		for rec in self:
+			for pole, (od, do) in zakresy.items():
+				if not od <= rec[pole] <= do:
+					raise ValidationError(_("%(pole)s: wartość od %(od)s do %(do)s.",
+						pole=rec._fields[pole].string, od=od, do=do))
 
 	import_page_size = fields.Integer(
 		string="Rozmiar strony API",
@@ -6109,6 +6213,13 @@ class CommunicationProvider(models.Model):
 				pass
 		
 		return None
+
+	def _ksef_odtworzenia_na_przebieg(self):
+		"""Odtworzenia faktur na przebieg kolejki z konfiguracji KSeF (2.98); bez konfiguracji – domyślnie."""
+		self.ensure_one()
+		config = self.sudo()._get_ksef_config()
+		wartosc = getattr(config, 'import_odtworzenia_przebieg', 0) if config and config.exists() else 0
+		return min(max(int(wartosc or KSEF_KOLEJKA_ODTWORZENIA), 1), 200)
 
 
 

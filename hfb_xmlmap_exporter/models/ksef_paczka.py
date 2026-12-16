@@ -29,6 +29,7 @@ from odoo.tools import config
 MB = 1024 * 1024
 GB = 1024 * MB
 BLOK = MB								# blok pobierania i odszyfrowania
+# Wartości domyślne ustawień konfiguracji KSeF (#32, 2.98) – zadania bez ustawień w parametrach używają tych
 WSPOLCZYNNIK_XML = 10					# szacunek: rozmiar XML ≈ rozmiar paczki × współczynnik (wniosek)
 ZAPAS_B = 256 * MB						# zapas wolnego miejsca na każdym dysku
 MAX_KOMPRESJA = 200						# rozpakowane / spakowane – powyżej: archiwum odrzucone (bomba ZIP)
@@ -52,6 +53,16 @@ def katalog(dbname, log_id):
 
 def usun(dbname, log_id):
 	shutil.rmtree(katalog(dbname, log_id), ignore_errors=True)
+
+
+def odczytaj_postep(kat, numer):
+	"""Postęp paczki `numer` bez zmian na dysku – brak pliku albo inna paczka: None."""
+	try:
+		with open(os.path.join(kat, PLIK_POSTEPU), encoding='utf-8') as f:
+			postep = json.load(f)
+	except (OSError, ValueError):
+		return None
+	return postep if isinstance(postep, dict) and postep.get('numer') == numer else None
 
 
 def wczytaj_postep(kat, numer):
@@ -100,14 +111,14 @@ def _rozmiar(bajty):
 	return "%d B" % bajty
 
 
-def braki_miejsca(potrzeby):
-	"""potrzeby: [(ścieżka, opis, bajty)] – zsumowane per dysk, do każdego dysku zapas ZAPAS_B.
+def braki_miejsca(potrzeby, zapas=ZAPAS_B):
+	"""potrzeby: [(ścieżka, opis, bajty)] – zsumowane per dysk, do każdego dysku `zapas` bajtów.
 	Zwraca komunikat o braku miejsca albo None."""
 	dyski = {}
 	for sciezka, opis, bajty in potrzeby:
 		sciezka = _istniejacy(sciezka)
 		dysk = os.stat(sciezka).st_dev
-		wpis = dyski.setdefault(dysk, {'sciezka': sciezka, 'opisy': [], 'bajty': ZAPAS_B})
+		wpis = dyski.setdefault(dysk, {'sciezka': sciezka, 'opisy': [], 'bajty': max(int(zapas or 0), 0)})
 		if opis not in wpis['opisy']:
 			wpis['opisy'].append(opis)
 		wpis['bajty'] += max(int(bajty or 0), 0)
@@ -123,19 +134,19 @@ def braki_miejsca(potrzeby):
 		"albo zwolnij miejsce i uruchom import ponownie." % "; ".join(braki))
 
 
-def braki_przed_pobraniem(paczka, kat, filestore):
+def braki_przed_pobraniem(paczka, kat, filestore, wspolczynnik=WSPOLCZYNNIK_XML, zapas=ZAPAS_B):
 	"""Szacunek przed pobraniem: ZIP (suma partSize) w katalogu paczek, XML w filestore (rozmiar × współczynnik)."""
 	czesci = paczka.get('parts') or []
 	zip_b = sum(int(c.get('partSize') or 0) for c in czesci) or int(paczka.get('size') or 0)
 	return braki_miejsca([
 		(kat, "katalog paczek", zip_b),
-		(filestore, "filestore", int(paczka.get('size') or zip_b) * WSPOLCZYNNIK_XML),
-	])
+		(filestore, "filestore", int(paczka.get('size') or zip_b) * wspolczynnik),
+	], zapas)
 
 
-def braki_po_zlozeniu(rozmiar_xml, filestore):
+def braki_po_zlozeniu(rozmiar_xml, filestore, zapas=ZAPAS_B):
 	"""Dokładnie po złożeniu ZIP: suma rozmiarów XML ze spisu archiwum w filestore."""
-	return braki_miejsca([(filestore, "filestore", rozmiar_xml)])
+	return braki_miejsca([(filestore, "filestore", rozmiar_xml)], zapas)
 
 
 # ---------------------------------------------------------------------------------------------- części
@@ -191,7 +202,7 @@ def dopisz_czesc(bloki, plik, offset, klucz, iv, czesc):
 
 # ---------------------------------------------------------------------------------------------- kontrola ZIP
 
-def kontrola_zip(plik, paczka):
+def kontrola_zip(plik, paczka, max_kompresja=MAX_KOMPRESJA):
 	"""Kontrola złożonego archiwum przed użyciem. Zwraca {'faktury': metadane z _metadata.json,
 	'rozmiar_xml': suma rozmiarów XML}; archiwum nie do użycia – PaczkaBlad."""
 	try:
@@ -216,7 +227,7 @@ def kontrola_zip(plik, paczka):
 			if nazwa != METADANE:
 				xml[nazwa[:-4]] = wpis.file_size
 		spakowane = max(os.path.getsize(plik), 1)
-		if rozpakowane > spakowane * MAX_KOMPRESJA:
+		if rozpakowane > spakowane * max_kompresja:
 			raise PaczkaBlad("Paczka: rozmiar po rozpakowaniu (%s) nieproporcjonalny do archiwum (%s)"
 				% (_rozmiar(rozpakowane), _rozmiar(spakowane)))
 		if METADANE not in archiwum.namelist():

@@ -1,5 +1,21 @@
 # Historia zmian
 
+## [2.98] – 2026-12-16
+
+Wersja modułu: `20.0.2.98`. Import paczkami: przepustowość odtwarzania, ustawienia paczki, mniej odczytów statusu (#32).
+
+- **„Odtworzenia faktur na przebieg kolejki”** (konfiguracja KSeF, karta „Konfiguracja importu”, domyślnie 5, od 1
+  do 200): odtworzenia faktur z pobranego XML (bez połączenia z KSeF) wykonywane po krokach z KSeF, osobno dla każdej
+  konfiguracji i poza limitem 5 udanych kroków. Dotąd łącznie najwyżej 5 kroków na przebieg (ok. 300 faktur na
+  godzinę); np. 50 → ok. 3000 faktur na godzinę.
+- **Ustawienia paczki w konfiguracji** (widoczne w trybie „Paczki do pobrania”): współczynnik rozmiaru XML
+  (domyślnie 10), zapas wolnego miejsca w MB (256), maks. stopień kompresji (200) – dotąd stałe w kodzie. Zapisywane
+  w parametrach zadania jak pozostałe ustawienia importu; zadania utworzone wcześniej – wartości domyślne.
+- **Status paczki odczytywany tylko do gotowości:** status gotowej paczki (z linkami do części) zapamiętany w katalogu
+  paczki; kolejne etapy (części, kontrola, zlecenia, zamknięcie) bez odczytu statusu z KSeF i bez logowania, dopóki
+  link do następnej części jest ważny dłużej niż 5 min. Link wygasa albo błąd pobrania części – status z KSeF
+  (nowe linki).
+
 ## [2.97] – 2026-12-16
 
 Wersja modułu: `20.0.2.97`. Blokada edycji zatwierdzonej faktury – także „Dokument źródłowy” (#37).

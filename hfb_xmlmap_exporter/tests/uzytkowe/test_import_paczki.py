@@ -606,3 +606,105 @@ class TestRozmiarPaczki(TransactionCase):
 		self.assertEqual(ksef_paczka._rozmiar(1024), "1 kB")
 		self.assertEqual(ksef_paczka._rozmiar(4600), "4 kB")
 		self.assertEqual(ksef_paczka._rozmiar(1024 * 1024 - 1), "1 MB")  # zaokrąglenie do 1024 kB
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_uzytkowe")
+class TestImportPaczkiUstawienia(TestImportPaczkiPobranie):
+	"""#32, 2.98 (decyzje 2b i 4): ustawienia paczki w konfiguracji KSeF (parametry zadania) i zapamiętany status
+	gotowej paczki – kolejne etapy bez odczytu statusu z KSeF i bez tokenu, dopóki link do części jest ważny."""
+
+	def _ustaw(self, **ustawienia):
+		params = dict(self.log.ksef_import_params)
+		params["paczka"] = dict(params.get("paczka") or {}, **ustawienia)
+		self.log.write({"ksef_import_params": params})
+
+	def _paczka_z_linkami(self, za=datetime.timedelta(hours=1)):
+		paczka = json.loads(json.dumps(self.paczka))
+		termin = (datetime.datetime.now(datetime.timezone.utc) + za).isoformat()
+		for czesc in paczka["parts"]:
+			czesc["expirationDate"] = termin
+		return paczka
+
+	def _statusy(self, atrapa):
+		return [w for w in atrapa.wywolania if w["sciezka"].startswith("/invoices/exports/")]
+
+	# ------------------------------------------------------------------ ustawienia (2b)
+
+	def test_ustawienia_w_parametrach_zadania(self):
+		self.konfiguracja.write({"import_paczka_wspolczynnik": 4, "import_paczka_zapas_mb": 1024,
+			"import_paczka_max_kompresja": 50})
+		self.assertEqual(self._params("package")["paczka"],
+			{"wspolczynnik": 4, "zapas_mb": 1024, "max_kompresja": 50})
+		self.assertNotIn("paczka", self._params("interactive"))
+
+	def test_ustawienia_domyslne_dla_zadan_bez_ustawien(self):
+		from odoo.addons.hfb_xmlmap_exporter.models import ksef_paczka
+		Log = type(self.log)
+		self.assertEqual(Log._ksef_paczka_ustawienia({"mode": "package"}),
+			{"wspolczynnik": 10, "zapas": 256 * ksef_paczka.MB, "max_kompresja": 200})
+		self.assertEqual(Log._ksef_paczka_ustawienia({"paczka": {"zapas_mb": 0}})["zapas"], 0)
+
+	def test_zakres_ustawien(self):
+		from odoo.exceptions import ValidationError
+		for pole, wartosc in (("import_odtworzenia_przebieg", 0), ("import_odtworzenia_przebieg", 201),
+				("import_paczka_wspolczynnik", 0), ("import_paczka_zapas_mb", -1), ("import_paczka_max_kompresja", 5)):
+			with self.subTest(pole=pole, wartosc=wartosc):
+				with self.assertRaises(ValidationError):
+					with self.env.cr.savepoint():
+						self.konfiguracja.write({pole: wartosc})
+
+	def test_zapas_z_ustawien(self):
+		self.wolne = 2 * 1024 ** 3						# wystarcza przy domyślnym zapasie 256 MB
+		self._ustaw(zapas_mb=4096)
+		wynik, _a = self._krok()
+		self.assertTrue(wynik.get("zakoncz"))
+		self.assertIn("Za mało miejsca na import paczki", self.log.provider_message)
+
+	def test_kompresja_z_ustawien(self):
+		self._ustaw(max_kompresja=10)
+		self._krok()
+		self._krok()
+		wynik, _a = self._krok()
+		self.assertTrue(wynik.get("zakoncz"))
+		self.assertIn("nieproporcjonalny", self.log.provider_message)
+
+	# ------------------------------------------------------------------ zapamiętany status (4)
+
+	def test_status_zapamietany_bez_odczytu_i_tokenu(self):
+		paczka = self._paczka_z_linkami()
+		_w, atrapa = self._krok(paczka=paczka)
+		self.assertEqual(len(self._statusy(atrapa)), 1)
+		self.assertIn("pobrano część 1/2", self.log.provider_message)
+		# token wygasły – etapy z zapamiętanym statusem nie logują się do KSeF
+		self.log.write({"ksef_access_token_valid_until": fields.Datetime.now() - datetime.timedelta(minutes=1)})
+		_w, atrapa = self._krok(paczka=paczka)
+		self.assertIn("pobrano część 2/2", self.log.provider_message)
+		self.assertEqual([w["sciezka"] for w in atrapa.wywolania if not w["sciezka"].startswith("/storage/")], [])
+		_w, atrapa = self._krok(paczka=paczka)
+		self.assertIn("pobrana i sprawdzona", self.log.provider_message)
+		self.assertEqual(atrapa.wywolania, [])
+		wynik, atrapa = self._krok(paczka=paczka)
+		self.assertEqual(atrapa.wywolania, [])
+		self.assertIn("zlecenia 2/2", self.log.provider_message)
+		self.assertEqual(self.log.ksef_operation, "import_list")
+
+	def test_status_link_wygasa_odczyt_z_ksef(self):
+		paczka = self._paczka_z_linkami(za=datetime.timedelta(minutes=3))	# poniżej zapasu 5 min
+		self._krok(paczka=paczka)
+		_w, atrapa = self._krok(paczka=paczka)
+		self.assertEqual(len(self._statusy(atrapa)), 1)
+		self.assertIn("pobrano część 2/2", self.log.provider_message)
+
+	def test_blad_czesci_ponowienie_z_aktualnym_statusem(self):
+		zly = self._paczka_z_linkami()
+		zly["parts"][0]["encryptedPartHash"] = _skrot(b"inne")
+		wynik, _a = self._krok(paczka=zly)
+		self.assertFalse(wynik.get("success"))
+		_w, atrapa = self._krok(paczka=self._paczka_z_linkami())
+		self.assertEqual(len(self._statusy(atrapa)), 1)
+		self.assertIn("pobrano część 1/2", self.log.provider_message)
+
+
+for _nazwa in dir(TestImportPaczkiPobranie):		# testy klasy bazowej sprawdzane tam
+	if _nazwa.startswith("test_") and callable(getattr(TestImportPaczkiPobranie, _nazwa)):
+		setattr(TestImportPaczkiUstawienia, _nazwa, None)

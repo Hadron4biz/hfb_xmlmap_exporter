@@ -104,9 +104,11 @@ class TestUtrwalenieImportPaczek(KsefHttpCommon):
 
 	# ------------------------------------------------------------------ kolejka
 
-	def test_kolejka_pierwszenstwo_wysylki_odtworzenia_najwyzej_10(self):
-		"""Zmiana zamierzona – wprowadzona w 20.0.2.80 (#32, sekcja 11.3): odtworzenia faktur z importu tylko na wolne
-		miejsca przebiegu, najwyżej 10; pozostałe logi najpierw. Dotąd: według daty utworzenia, najwyżej 20."""
+	def test_kolejka_pierwszenstwo_wysylki_odtworzenia_z_konfiguracji(self):
+		"""Zmiana zamierzona – wprowadzona w 20.0.2.80 (#32, sekcja 11.3): pozostałe logi przed odtworzeniami faktur.
+		Zmiana zamierzona – wprowadzona w 20.0.2.98 (#32, decyzja 1b): odtworzenia po krokach z KSeF, osobno dla
+		konfiguracji, najwyżej „Odtworzenia faktur na przebieg kolejki” (domyślnie 5) i poza limitem 5 udanych kroków.
+		Dotąd (2.80–2.97): odtworzenia na wolne miejsca, najwyżej 10, przebieg kończony po 5 udanych krokach łącznie."""
 		Log = self.env["communication.log"].sudo()
 		termin = fields.Datetime.now() - datetime.timedelta(minutes=1)
 		wspolne = {"company_id": self.env.company.id, "provider_id": self.provider.id, "ksef_status": "pending",
@@ -123,11 +125,11 @@ class TestUtrwalenieImportPaczek(KsefHttpCommon):
 		# wybór kandydatów: krok „nieudany” – pętla przechodzi przez wszystkich (udane kończą przebieg po 5)
 		moje = [i for i in self._przebieg(Log, udany=False) if i in (odtworzenia + wysylki).ids]
 		self.assertEqual(moje[:5], wysylki.ids)
-		self.assertEqual(moje[5:], odtworzenia.ids[:10])		# od najstarszego, najwyżej 10
-		# udane kroki: przebieg kończy się po 5 – same wysyłki
+		self.assertEqual(moje[5:], odtworzenia.ids[:5])		# od najstarszego, najwyżej 5 (konfiguracja)
+		# udane kroki: 5 wysyłek i – poza ich limitem – 5 odtworzeń
 		self.env.invalidate_all()
 		moje = [i for i in self._przebieg(Log, udany=True) if i in (odtworzenia + wysylki).ids]
-		self.assertEqual(moje, wysylki.ids)
+		self.assertEqual(moje, wysylki.ids + odtworzenia.ids[:5])
 
 	def _przebieg(self, Log, udany):
 		kolejnosc = []
@@ -138,14 +140,21 @@ class TestUtrwalenieImportPaczek(KsefHttpCommon):
 			Log._cron_process_ksef_queue()
 		return kolejnosc
 
-	def test_kolejka_bez_wysylek_najwyzej_10_odtworzen(self):
+	def test_kolejka_odtworzenia_z_konfiguracji(self):
+		"""Zmiana zamierzona – 20.0.2.98: liczba odtworzeń na przebieg z konfiguracji (dotąd najwyżej 10 / 5 udanych)."""
 		Log = self.env["communication.log"].sudo()
 		Log.create([{"company_id": self.env.company.id, "provider_id": self.provider.id,
 			"direction": "import", "ksef_operation": "restore_invoice", "ksef_status": "pending",
 			"ksef_next_execution": fields.Datetime.now() - datetime.timedelta(minutes=1)} for _i in range(21)])
-		kolejnosc = self._przebieg(Log, udany=False)
-		self.assertEqual(len(Log.browse(kolejnosc).filtered(lambda l: l.ksef_operation == "restore_invoice")), 10)
-		self.assertEqual(len(self._przebieg(Log, udany=True)), 5)		# udane: najwyżej 5 na przebieg
+
+		def odtworzenia(udany):
+			return len(Log.browse(self._przebieg(Log, udany)).filtered(lambda l: l.ksef_operation == "restore_invoice"))
+
+		self.assertEqual(odtworzenia(False), 5)
+		self.assertEqual(odtworzenia(True), 5)		# domyślnie 5 na przebieg
+		self.konfiguracja.sudo().import_odtworzenia_przebieg = 15
+		self.assertEqual(odtworzenia(True), 15)
+		self.assertEqual(odtworzenia(False), 15)
 
 	# ------------------------------------------------------------------ żądanie do innego hosta
 
