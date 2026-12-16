@@ -278,6 +278,39 @@ class TestImportListyKsef(KsefTestCommon):
 		wynik = self._zadanie()._process_import_list(serwis)
 		self.assertEqual(wynik["data"]["created"], 1)
 
+	# --- zlecenia (logi podrzędne) – utrwalenie przed wydzieleniem pętli do metody wspólnej (#32) -------
+
+	def _zlecenie(self, token):
+		numer = faktura(7, "2026-12-08T12:00:00+00:00")
+		zadanie = self._zadanie()
+		if token:
+			zadanie.ksef_access_token = "TOKEN-LISTY"
+		serwis = SerwisKsef([strona([numer], hwm="2026-12-09T10:00:00+00:00")])
+		with patch("odoo.fields.Datetime.now", return_value=self.TERAZ):
+			zadanie._process_import_list(serwis)
+		return zadanie, numer, self._pozycje(zadanie)
+
+	def test_zlecenie_pola_z_tokenem_listy(self):
+		zadanie, numer, zlecenie = self._zlecenie(token=True)
+		self.assertEqual(len(zlecenie), 1)
+		self.assertEqual(
+			(zlecenie.provider_id, zlecenie.direction, zlecenie.document_model, zlecenie.state,
+				zlecenie.ksef_operation, zlecenie.ksef_next_operation, zlecenie.ksef_invoice_number,
+				zlecenie.ksef_status, zlecenie.parent_id, zlecenie.company_id,
+				zlecenie.ksef_import_days_back, zlecenie.ksef_next_execution),
+			(self.provider, "import", "account.move", "draft",
+				"import_invoice", "restore_invoice", numer["ksefNumber"],
+				"pending", zadanie, zadanie.company_id,
+				zadanie.ksef_import_days_back, self.TERAZ))
+		self.assertEqual(zlecenie.provider_message,
+			"Import faktury %s (KSeF: %s)" % (numer["invoiceNumber"], numer["ksefNumber"]))
+		self.assertFalse(zlecenie.file_data)
+		self.assertFalse(zlecenie.ksef_access_token)		# zlecenie loguje się samo
+
+	def test_zlecenie_bez_tokenu_listy_zaczyna_od_logowania(self):
+		_zadanie, _numer, zlecenie = self._zlecenie(token=False)
+		self.assertEqual((zlecenie.ksef_operation, zlecenie.ksef_next_operation), ("auth", "import_invoice"))
+
 	def test_blad_na_kolejnej_stronie_nie_zmienia_stanu_importu(self):
 		"""Błąd KSeF w trakcie stronicowania: błąd, bez pozycji, znacznik i data importu bez zmian."""
 		serwis = SerwisKsef([

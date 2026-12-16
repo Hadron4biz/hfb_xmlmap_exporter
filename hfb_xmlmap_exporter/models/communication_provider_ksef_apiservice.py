@@ -768,6 +768,25 @@ class ProviderKsefApiService:
 		return True, f"Token valid"
 	# --------------------- OPEN SESSION ---------------------
 
+	def _nowy_klucz_symetryczny(self):
+		"""Nowy klucz AES-256 (32 B) i IV (16 B); klucz zaszyfrowany kluczem publicznym MF
+		(SymmetricKeyEncryption, RSA-OAEP SHA-256). Sesja interaktywna i eksport paczki (#32).
+
+		Zwraca (klucz, iv, encryption) – `encryption` gotowe do ciała żądania KSeF.
+		"""
+		raw_key = os.urandom(32)
+		raw_iv = os.urandom(16)
+		public_keys = self._get_public_keys()
+		public_key = serialization.load_pem_public_key(public_keys['symmetric'].encode('utf-8'))
+		encrypted_key = public_key.encrypt(
+			raw_key,
+			padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=None),
+		)
+		return raw_key, raw_iv, {
+			"encryptedSymmetricKey": base64.b64encode(encrypted_key).decode(),
+			"initializationVector": base64.b64encode(raw_iv).decode(),
+		}
+
 	def open_session(self):
 		"""
 		Otwiera sesję - używa access token Z LOGU, zapisuje klucze sesji W LOGU.
@@ -778,26 +797,9 @@ class ProviderKsefApiService:
 			return token_validation
 		
 		try:
-			# Generuj klucze (tymczasowe, nie w logu)
-			raw_key = os.urandom(32)
-			raw_iv = os.urandom(16)
-			
-			# Pobierz klucz publiczny MF
-			public_keys = self._get_public_keys()
-			public_key = serialization.load_pem_public_key(
-				public_keys['symmetric'].encode('utf-8')
-			)
-			
-			# Zaszyfruj klucz
-			encrypted_key = public_key.encrypt(
-				raw_key,
-				padding.OAEP(
-					mgf=padding.MGF1(algorithm=hashes.SHA256()),
-					algorithm=hashes.SHA256(),
-					label=None
-				)
-			)
-			
+			# Klucz AES i IV sesji, klucz zaszyfrowany kluczem MF (metoda wspólna z paczką – #32)
+			raw_key, raw_iv, encryption = self._nowy_klucz_symetryczny()
+
 			# Wyślij request
 			response = self._make_request(
 				'POST', 
@@ -808,10 +810,7 @@ class ProviderKsefApiService:
 						"schemaVersion": "1-0E", 
 						"value": "FA"
 					},
-					"encryption": {
-						"encryptedSymmetricKey": base64.b64encode(encrypted_key).decode(),
-						"initializationVector": base64.b64encode(raw_iv).decode(),
-					}
+					"encryption": encryption,
 				}
 			)
 			
@@ -1224,6 +1223,94 @@ class ProviderKsefApiService:
 				"error": str(e),
 			}
 
+	def zlec_paczke_faktur(self, date_from, date_to, date_type="PermanentStorage", subject_type="Subject2"):
+		"""
+		Zlecenie przygotowania paczki faktur (#32): POST /invoices/exports – filtr jak dla listy faktur,
+		paczka szyfrowana nowym kluczem AES-256 (klucz zaszyfrowany kluczem MF). KSeF przygotowuje paczkę
+		asynchronicznie; stan: GET /invoices/exports/{referenceNumber}.
+
+		Zwraca: success, data (odpowiedź KSeF z referenceNumber), status_code, payload_request (bez klucza),
+		klucz, iv (bajty – do odszyfrowania części paczki) albo error.
+		"""
+		date_range = {
+			"dateType": date_type,
+			"from": ksef_utc_iso(date_from),
+		}
+		if date_to:
+			date_range["to"] = ksef_utc_iso(date_to)
+		if date_type == "PermanentStorage":
+			date_range["restrictToPermanentStorageHwmDate"] = True
+		filters = {
+			"subjectType": subject_type,
+			"dateRange": date_range,
+		}
+		try:
+			klucz, iv, encryption = self._nowy_klucz_symetryczny()
+			response = self._make_request('POST', f"{self.api_url}/invoices/exports",
+				json={"encryption": encryption, "filters": filters})
+			return {
+				"success": True,
+				"data": response.json(),
+				"status_code": response.status_code,
+				"payload_request": {"filters": filters},
+				"klucz": klucz,
+				"iv": iv,
+			}
+		except KsefLimitException:
+			raise
+		except Exception as e:
+			return {
+				"success": False,
+				"error": str(e),
+				"payload_request": {"filters": filters},
+			}
+
+	def status_paczki_faktur(self, numer):
+		"""
+		Status przygotowania paczki faktur (#32): GET /invoices/exports/{referenceNumber}.
+		Odpowiedź: status (code, description), package (invoiceCount, size, parts z adresami do pobrania,
+		isTruncated, lastPermanentStorageDate, permanentStorageHwmDate). Adresy części są generowane przy
+		każdym odczycie statusu.
+		"""
+		try:
+			response = self._make_request('GET', f"{self.api_url}/invoices/exports/{numer}")
+			return {
+				"success": True,
+				"data": response.json(),
+				"status_code": response.status_code,
+			}
+		except KsefLimitException:
+			raise
+		except Exception as e:
+			return {
+				"success": False,
+				"error": str(e),
+			}
+
+	def pobierz_czesc_paczki(self, czesc, klucz, iv, plik, offset):
+		"""
+		Pobranie jednej części paczki (#32) z adresu ze statusu paczki – bez tokenu i poza limitami API –
+		odszyfrowanie strumieniowe i dopisanie do `plik` od `offset` (ksef_paczka.dopisz_czesc: rozmiary
+		i skróty SHA-256). Zwraca success i rozmiar odszyfrowanej części albo error.
+		"""
+		from . import ksef_paczka
+		try:
+			response = self._make_request(czesc.get('method') or 'GET', czesc['url'], bearer=None, surowa=True,
+				poza_limitami=True, stream=True, timeout=(TIMEOUT, 600))
+			try:
+				if response.status_code != 200:
+					return {"success": False, "status_code": response.status_code,
+						"error": f"Część {czesc.get('ordinalNumber')} paczki: HTTP {response.status_code}"}
+				rozmiar = ksef_paczka.dopisz_czesc(response.iter_content(ksef_paczka.BLOK), plik, offset,
+					klucz, iv, czesc)
+			finally:
+				response.close()
+			return {"success": True, "rozmiar": rozmiar, "status_code": response.status_code}
+		except KsefLimitException:
+			raise
+		except Exception as e:
+			return {"success": False, "error": str(e)}
+
 	def get_invoice_by_number(self, ksef_number):
 		"""
 		Pobiera pojedynczą fakturę XML z KSeF.
@@ -1330,7 +1417,8 @@ class ProviderKsefApiService:
 		self.provider.env["ksef.api.blokada"]._zapisz(*self._klucz_limitu(), do, przyczyna, grupa)
 		raise self._limit(do, przyczyna)
 
-	def _make_request(self, method, endpoint, operation_context=None, bearer=TOKEN_Z_LOGU, surowa=False, **kwargs):
+	def _make_request(self, method, endpoint, operation_context=None, bearer=TOKEN_Z_LOGU, surowa=False, poza_limitami=False,
+			**kwargs):
 		"""
 		Wykonuje zapytanie HTTP z obsługą tokenów. Jedyne miejsce wysyłania żądań do API KSeF
 		(miejsce na kontrolę limitów API, #33).
@@ -1342,6 +1430,8 @@ class ProviderKsefApiService:
 			None – bez nagłówka (np. challenge, klucze publiczne)
 		:param surowa: True – odpowiedź bez obsługi błędów (401, raise_for_status, UserError);
 			błędy obsługuje wywołujący (logowanie, odświeżanie tokenu)
+		:param poza_limitami: True – żądanie poza limitami API i bez tokenu niezależnie od hosta (część paczki, #32:
+			na KSeF TE link do części bywa na hoście API – z tokenem magazyn odpowiadał HTTP 403)
 		:param kwargs: dodatkowe argumenty dla requests
 		:return: response object
 		:raises: UserError gdy autoryzacja jest niemożliwa
@@ -1349,16 +1439,19 @@ class ProviderKsefApiService:
 		kwargs.setdefault('headers', {})
 		kwargs.setdefault('timeout', TIMEOUT)
 
+		full_url = endpoint if endpoint.startswith('http') else f"{self.api_url}{endpoint}"
+		# Adres spoza API KSeF (np. część paczki w magazynie MF, #32): bez tokenu i poza limitami API
+		# (ksef-docs: link do części „nie podlega limitom API i nie wymaga przesyłania tokenu”)
+		poza_api = poza_limitami or urlparse(full_url).netloc != urlparse(self.api_url).netloc
+
 		# Dodaj token do nagłówka
 		if bearer is TOKEN_Z_LOGU:
-			bearer = self.log.ksef_access_token
+			bearer = None if poza_api else self.log.ksef_access_token
 		if bearer:
 			kwargs['headers']['Authorization'] = f'Bearer {bearer}'
 
-		full_url = endpoint if endpoint.startswith('http') else f"{self.api_url}{endpoint}"
-
 		# Limit API (#33): blokada po 429 i rezerwacja w liczniku – bez miejsca żądanie nie wychodzi
-		grupa = self._zarezerwuj_limit(method, full_url)
+		grupa = None if poza_api else self._zarezerwuj_limit(method, full_url)
 
 		if surowa:
 			response = requests.request(method, full_url, **kwargs)
