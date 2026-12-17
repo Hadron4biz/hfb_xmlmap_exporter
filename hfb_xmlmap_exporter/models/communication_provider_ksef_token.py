@@ -61,6 +61,8 @@ KSEF_TOKEN_UPRAWNIENIA = {
 	"ksef_token_credentials_manage": "CredentialsManage",
 	"ksef_token_subunit_manage": "SubunitManage",
 	"ksef_token_introspection": "Introspection",
+	"ksef_token_collective_identifier_manage": "CollectiveIdentifierManage",
+	"ksef_token_enforcement_operations": "EnforcementOperations",
 }
 NAZWY_UPRAWNIEN = {
 	"InvoiceWrite": "wystawianie faktur",
@@ -69,10 +71,13 @@ NAZWY_UPRAWNIEN = {
 	"CredentialsManage": "zarządzanie uprawnieniami",
 	"SubunitManage": "zarządzanie jednostkami podrzędnymi",
 	"Introspection": "przeglądanie historii sesji (generowanie UPO)",
+	"CollectiveIdentifierManage": "obsługa identyfikatorów zbiorczych",
+	"EnforcementOperations": "wykonywanie operacji egzekucyjnych",
 }
 WYMAGANE = {"export": "InvoiceWrite", "import": "InvoiceRead"}		# kierunek logu -> uprawnienie
 ZALECANE = ("Introspection",)
-NADMIAROWE = ("CredentialsRead", "CredentialsManage", "SubunitManage")
+NADMIAROWE = ("CredentialsRead", "CredentialsManage", "SubunitManage", "EnforcementOperations")
+IZ = "CollectiveIdentifierManage"		# identyfikator zbiorczy płatności (moduł XET Identyfikator zbiorczy płatności)
 STATUS_AKTYWNY = "Active"
 STATUSY_TOKENU = {		# TokenStatusRev2Code (open-api.json) -> opis
 	"Active": "aktywny", "Pending": "w trakcie aktywacji", "Revoking": "w trakcie unieważniania",
@@ -84,9 +89,11 @@ STATUSY_TOKENU = {		# TokenStatusRev2Code (open-api.json) -> opis
 MAKS_DNI_TOKENU = 365		# POST /tokens/rev2: validTo najpóźniej 365 dni po validFrom
 DNI_TOKENU = 90			# domyślna ważność (jak bez validTo)
 GODZINY_ZATWIERDZENIA = 24		# AwaitingApproval -> ApprovalExpired
+MAKS_DNI_OD = 60		# POST /tokens/rev2: validFrom najpóźniej 60 dni po zainicjowaniu generowania
+STATUSY_ODRZUCONE = ("ApprovalExpired", "Failed", "Revoked", "Revoking", "Expired")		# nowy token nie zadziała
 STATUS_NIEZNANY = "FutureValue"		# open-api.json: rzeczywisty kod w `rawCode`
 ZADANIE_TOKEN = {"wygasa": "Token KSeF wygasa", "blad": "Token KSeF nieważny"}		# stan -> tytuł zadania (#30)
-ZADANIE_ZATWIERDZ = "Zatwierdź nowy token KSeF"		# automatyczne odnowienie (#30, etap C)
+ZADANIE_ZATWIERDZ = "Zatwierdź nowy token KSeF"		# token z sesji tokenu, bez certyfikatu w Odoo (#30, etap C)
 AUTO_DNI = 30			# domyślnie: odnowienie 30 dni przed końcem ważności (jak próg ostrzeżenia)
 AUTO_MAKS_PROB = 3		# najwyżej 3 automatyczne próby na jedno odnowienie (limit 100 tokenów na kontekst)
 
@@ -119,25 +126,40 @@ class CommunicationProviderKsefToken(models.Model):
 	ksef_token_subunit_manage = fields.Boolean(string="Zarządzanie jednostkami podrzędnymi", readonly=True, copy=False)
 	ksef_token_introspection = fields.Boolean(string="Przeglądanie historii sesji (generowanie UPO)", readonly=True,
 		copy=False)
+	ksef_token_collective_identifier_manage = fields.Boolean(string="Obsługa identyfikatorów zbiorczych", readonly=True,
+		copy=False)
+	ksef_token_enforcement_operations = fields.Boolean(string="Wykonywanie operacji egzekucyjnych", readonly=True,
+		copy=False)
 
-	# odnowienie tokenu (#30, etap B): nowy token do zatwierdzenia, poprzedni do unieważnienia
+	# odnowienie tokenu (#30, etap B): nowy token czeka na aktywację, poprzedni do unieważnienia
 	ksef_token_nowy = fields.Char(string="Nowy token KSeF", groups="base.group_system", copy=False)
 	ksef_token_nowy_ref = fields.Char(string="Numer referencyjny nowego tokenu", readonly=True, copy=False)
 	ksef_token_nowy_utworzono = fields.Datetime(string="Nowy token wygenerowany", readonly=True, copy=False)
 	ksef_token_nowy_zatwierdzenie = fields.Boolean(string="Nowy token wymaga zatwierdzenia", readonly=True,
-		copy=False, help="Token wygenerowany po logowaniu tokenem (POST /tokens/rev2) – zatwierdzenie w Aplikacji "
-		"Podatnika KSeF w ciągu 24 godzin.")
+		copy=False, help="Token wygenerowany w sesji zalogowanej tokenem (POST /tokens/rev2) – KSeF wymaga jego "
+		"zatwierdzenia w ciągu 24 godzin po zalogowaniu podpisem XAdES albo profilem zaufanym.")
+	ksef_token_nowy_status = fields.Char(string="Status nowego tokenu", readonly=True, copy=False)
+	ksef_token_nowy_od = fields.Datetime(string="Nowy token ważny od", readonly=True, copy=False)
+	ksef_token_nowy_info = fields.Html(string="Nowy token", compute="_compute_ksef_token_nowy_info", sanitize=False)
+	# aktywacja bez udziału użytkownika (2.83): logowanie certyfikatem KSeF tej samej firmy (XAdES)
+	ksef_token_certyfikat_id = fields.Many2one("communication.provider.ksef", string="Certyfikat do odnawiania",
+		copy=False, domain="[('auth_type', '=', 'certificate'), ('company_id', '=', company_id), "
+		"('environment', '=', environment), ('id', '!=', id)]",
+		help="Konfiguracja KSeF z certyfikatem tej samej firmy. Odnowienie po zalogowaniu certyfikatem nie wymaga "
+		"zatwierdzania nowego tokenu w KSeF. Puste – pierwsza aktywna konfiguracja z ważnym certyfikatem.")
+	ksef_token_aktywacja_certyfikatem = fields.Boolean(string="Aktywacja certyfikatem",
+		compute="_compute_ksef_token_nowy_info")
 	ksef_token_poprzedni = fields.Char(string="Poprzedni token KSeF", groups="base.group_system", copy=False)
 	ksef_token_poprzedni_ref = fields.Char(string="Numer referencyjny poprzedniego tokenu", readonly=True, copy=False)
 
 	# automatyczne odnowienie (#30, etap C): harmonogram generuje nowy token, administrator zatwierdza
 	ksef_token_auto = fields.Boolean(string="Odnawiaj automatycznie", copy=False,
 		help="Harmonogram „ważność tokenu KSeF” generuje nowy token z tymi samymi uprawnieniami, gdy do końca "
-		"ważności zostanie podana liczba dni. Token trzeba zatwierdzić w Aplikacji Podatnika KSeF w ciągu 24 godzin "
-		"(zadanie dla administratora); po zatwierdzeniu moduł podmienia token i unieważnia poprzedni.")
+		"ważności zostanie podana liczba dni – bez udziału użytkownika: nowy token od razu w konfiguracji, poprzedni "
+		"unieważniony. Bez certyfikatu KSeF firmy w Odoo nowy token jest ważny 90 dni.")
 	ksef_token_auto_dni = fields.Integer(string="Dni przed końcem ważności", default=AUTO_DNI, copy=False)
 	ksef_token_auto_waznosc = fields.Integer(string="Ważność nowego tokenu (dni)", default=DNI_TOKENU, copy=False,
-		help="Od 1 do 365 dni.")
+		help="Od 1 do 365 dni – przy odnawianiu certyfikatem KSeF firmy; bez certyfikatu zawsze 90 dni.")
 	ksef_token_auto_proby = fields.Integer(string="Automatyczne próby odnowienia", readonly=True, copy=False,
 		help="Próby w bieżącym odnowieniu (token niezatwierdzony w 24 godziny – kolejna próba następnego dnia, "
 		"najwyżej 3). Zerowane po podmianie tokenu.")
@@ -165,7 +187,7 @@ class CommunicationProviderKsefToken(models.Model):
 			return "blad", _("Token wygasł %s – wygeneruj nowy token w Aplikacji Podatnika KSeF.") \
 				% fields.Date.to_string(do.date())
 		if do and (do - teraz).days <= DNI_OSTRZEZENIA:
-			return "wygasa", _("Token wygasa za %s dni – wygeneruj nowy w Aplikacji Podatnika KSeF.") % (do - teraz).days
+			return "wygasa", _("Token wygasa za %s dni – kliknij „Odnów token” albo wygeneruj nowy w Aplikacji Podatnika KSeF.") % (do - teraz).days
 		return "ok", None
 
 	@api.depends("ksef_token_sprawdzono", "ksef_token_status", "ksef_token_waznosc_od", "ksef_token_waznosc_do",
@@ -248,10 +270,7 @@ class CommunicationProviderKsefToken(models.Model):
 	def _ksef_token_zapisz(self, dane):
 		"""Zapis odpowiedzi GET /tokens/rev2/{ref} (albo /tokens/{ref}) – bez sekretu tokenu."""
 		self.ensure_one()
-		status = dane.get("status")
-		if isinstance(status, dict):		# rev2: {code, rawCode, displayName}; FutureValue – kod w rawCode
-			status = status.get("rawCode") if status.get("code") == STATUS_NIEZNANY and status.get("rawCode") \
-				else status.get("code")
+		status = self._ksef_status(dane)
 		kody = [p.get("code") if isinstance(p, dict) else p for p in dane.get("requestedPermissions") or []]
 		vals = {
 			"ksef_token_ref": dane.get("referenceNumber") or False,
@@ -295,7 +314,7 @@ class CommunicationProviderKsefToken(models.Model):
 				otwarte.action_feedback(feedback=_("Token KSeF ważny."))
 				continue
 			if stan == "wygasa" and rec.ksef_token_nowy_ref:		# nowy token czeka na zatwierdzenie (#30, 2.77)
-				otwarte.action_feedback(feedback=_("Nowy token %s czeka na zatwierdzenie w Aplikacji Podatnika KSeF – "
+				otwarte.action_feedback(feedback=_("Nowy token %s czeka na zatwierdzenie albo aktywację w KSeF – "
 					"zadanie wstrzymane do podmiany albo odrzucenia nowego tokenu.") % rec.ksef_token_nowy_ref)
 				continue
 			tytul = ZADANIE_TOKEN[stan]
@@ -334,7 +353,70 @@ class CommunicationProviderKsefToken(models.Model):
 				% NAZWY_UPRAWNIEN[kod]
 		return None
 
-	# ------------------------------------------------------------------ odnowienie tokenu (#30, etap B)
+	# ------------------------------------------------------------------ odnowienie tokenu (#30, etap B; 2.83)
+
+	def _ksef_token_konfiguracja_certyfikatu(self):
+		"""Konfiguracja KSeF z ważnym certyfikatem AUTH tej samej firmy i środowiska – wskazana w „Certyfikat do
+		odnawiania” albo pierwsza z wgranym certyfikatem; pusty zbiór – brak. W sesji certyfikatu (XAdES) nowy token
+		nie wymaga zatwierdzania, a token z sesji tokenu można w niej zatwierdzić (open-api.json: POST /tokens/rev2,
+		POST /tokens/{ref}/approve)."""
+		self.ensure_one()
+		kandydaci = self.sudo().ksef_token_certyfikat_id or self.sudo().search([
+			("auth_type", "=", "certificate"), ("company_id", "=", self.company_id.id),
+			("environment", "=", self.environment), ("auth_keystore_p12", "!=", False), ("id", "!=", self.id)],
+			order="id")
+		return kandydaci.filtered(
+			lambda k: k.auth_type == "certificate" and k.auth_certyfikat_stan in ("ok", "wygasa"))[:1]
+
+	@staticmethod
+	def _ksef_status(dane):
+		"""Kod statusu z odpowiedzi GET /tokens/rev2/{ref} (rev2: {code, rawCode}; FutureValue – kod w rawCode)."""
+		status = (dane or {}).get("status")
+		if isinstance(status, dict):
+			status = status.get("rawCode") if status.get("code") == STATUS_NIEZNANY and status.get("rawCode") \
+				else status.get("code")
+		return status or False
+
+	def _ksef_czas(self, wartosc):
+		"""Data i godzina w strefie użytkownika (do komunikatów)."""
+		return fields.Datetime.context_timestamp(self, wartosc).strftime("%Y-%m-%d %H:%M") if wartosc else "–"
+
+	def _ksef_token_nowy_opis(self):
+		"""Stan nowego tokenu zwykłym językiem – ramka w zakładce „Token” i komunikaty."""
+		self.ensure_one()
+		ref, status = self.ksef_token_nowy_ref, self.ksef_token_nowy_status
+		if status == "NotYetActive":
+			return _("Nowy token %(r)s jest gotowy i zacznie obowiązywać %(od)s – Odoo podmieni go wtedy automatycznie "
+				"i unieważni poprzedni.", r=ref, od=self._ksef_czas(self.ksef_token_nowy_od))
+		if status == "Pending":
+			return _("Nowy token %s jest aktywowany w KSeF – Odoo podmieni go automatycznie (sprawdzenie co 15 minut).") \
+				% ref
+		if not self.ksef_token_nowy_zatwierdzenie:
+			return _("Nowy token %s czeka na aktywację w KSeF – Odoo podmieni go automatycznie.") % ref
+		termin = self.ksef_token_nowy_utworzono + timedelta(hours=GODZINY_ZATWIERDZENIA)
+		tresc = _("Nowy token %(r)s czeka na zatwierdzenie w KSeF – w ciągu 24 godzin, do %(t)s. Token wygenerowany po "
+			"zalogowaniu tokenem KSeF zatwierdza się po zalogowaniu do KSeF podpisem XAdES (np. certyfikatem KSeF) "
+			"albo profilem zaufanym.", r=ref, t=self._ksef_czas(termin))
+		if self._ksef_token_konfiguracja_certyfikatu():
+			tresc += " " + _("Kliknij „Aktywuj” – Odoo zatwierdzi token certyfikatem KSeF firmy.")
+		else:
+			tresc += " " + _("Najprościej: dodaj w Odoo konfigurację KSeF z certyfikatem firmy – wtedy „Aktywuj” "
+				"zatwierdzi token, a kolejne odnowienia nie będą wymagały zatwierdzania.")
+		return tresc + " " + _("Po zatwierdzeniu Odoo samo podmieni token (sprawdzenie co 15 minut); bez zatwierdzenia "
+			"bieżący token działa dalej.")
+
+	@api.depends("ksef_token_nowy_ref", "ksef_token_nowy_status", "ksef_token_nowy_od", "ksef_token_nowy_zatwierdzenie",
+		"ksef_token_nowy_utworzono", "ksef_token_certyfikat_id")
+	def _compute_ksef_token_nowy_info(self):
+		for rec in self:
+			if not rec.ksef_token_nowy_ref:
+				rec.ksef_token_nowy_info = False
+				rec.ksef_token_aktywacja_certyfikatem = False
+				continue
+			rec.ksef_token_nowy_info = Markup("<div class='alert alert-info mb-2' role='status'>%s</div>") \
+				% rec._ksef_token_nowy_opis()
+			rec.ksef_token_aktywacja_certyfikatem = bool(rec.ksef_token_nowy_zatwierdzenie
+				and rec._ksef_token_konfiguracja_certyfikatu())
 
 	def action_ksef_token_odnow(self):
 		"""Okno „Odnów token” – ważność nowego tokenu (domyślnie 90 dni, najwyżej 365)."""
@@ -342,19 +424,25 @@ class CommunicationProviderKsefToken(models.Model):
 		if self.auth_type != "ksef_token":
 			raise UserError(_("Typ autoryzacji konfiguracji to nie token KSeF."))
 		if self.ksef_token_nowy_ref:
-			raise UserError(_("Nowy token (%s) czeka już na zatwierdzenie – kliknij „Sprawdź nowy token”.")
-				% self.ksef_token_nowy_ref)
+			raise UserError(self._ksef_token_nowy_opis())
 		return {
 			"type": "ir.actions.act_window", "res_model": "ksef.token.odnow.wizard", "view_mode": "form",
 			"target": "new", "name": _("Odnów token KSeF"), "context": {"default_konfiguracja_id": self.id},
 		}
 
-	def _ksef_token_odnow(self, dni, opis):
-		"""Logowanie bieżącym tokenem i wygenerowanie nowego z tymi samymi uprawnieniami, ważnego `dni` dni.
-		Nowy token czeka w osobnym polu do pierwszego udanego logowania („Sprawdź nowy token”)."""
+	def _ksef_token_odnow(self, dni, opis, od=None, dodatkowe=()):
+		"""Nowy token z uprawnieniami bieżącego (i `dodatkowe`).
+		Z certyfikatem KSeF firmy w Odoo – generowanie w sesji certyfikatu (rev2): ważny `dni` dni od `od` (domyślnie
+		od teraz), bez zatwierdzania; podmiana od razu albo przez harmonogram w dniu początku ważności.
+		Bez certyfikatu – w sesji bieżącego tokenu dotychczasowym POST /tokens: aktywny od razu, ważny 90 dni
+		(`dni` i `od` pomijane), podmiana od razu. Gdy POST /tokens wycofany (po 30.09.2027) – rev2: KSeF wymaga
+		zatwierdzenia w 24 godziny (podpis XAdES albo profil zaufany); podmiana – harmonogram co 15 minut."""
 		self.ensure_one()
 		if not 1 <= dni <= MAKS_DNI_TOKENU:
 			raise UserError(_("Ważność nowego tokenu: od 1 do %s dni.") % MAKS_DNI_TOKENU)
+		teraz = fields.Datetime.now()
+		if od and not teraz <= od <= teraz + timedelta(days=MAKS_DNI_OD):
+			raise UserError(_("Początek ważności nowego tokenu: od teraz do %s dni naprzód (wymóg KSeF).") % MAKS_DNI_OD)
 		from .communication_provider_ksef_apiservice import ProviderKsefApiService
 		serwis = ProviderKsefApiService.bez_logu(self)
 		access = serwis.zaloguj_tokenem()
@@ -362,30 +450,63 @@ class CommunicationProviderKsefToken(models.Model):
 		uprawnienia = self._ksef_token_uprawnienia()
 		if not uprawnienia:
 			raise UserError(_("Nie odczytano uprawnień bieżącego tokenu z KSeF – nie można odnowić tokenu."))
-		do = fields.Datetime.now() + timedelta(days=dni)
-		wynik = serwis.generuj_token(access, uprawnienia, opis, do.strftime("%Y-%m-%dT%H:%M:%S.000Z"))
+		uprawnienia += [k for k in dodatkowe if k not in uprawnienia]
+		certyfikat = self._ksef_token_konfiguracja_certyfikatu()
+		if certyfikat:		# sesja XAdES – token bez zatwierdzania
+			serwis = ProviderKsefApiService.bez_logu(certyfikat)
+			access = serwis.zaloguj_certyfikatem()
+		iso = "%Y-%m-%dT%H:%M:%S.000Z"
+		do = (od or teraz) + timedelta(days=dni)
+		wynik = serwis.generuj_token(access, uprawnienia, opis, do.strftime(iso), od.strftime(iso) if od else None,
+			stary=not certyfikat)
+		zatwierdzenie = wynik["rev2"] and not certyfikat
 		self.sudo().write({
-			"ksef_token_nowy": wynik["token"], "ksef_token_nowy_ref": wynik["ref"],
-			"ksef_token_nowy_utworzono": fields.Datetime.now(), "ksef_token_nowy_zatwierdzenie": wynik["rev2"],
+			"ksef_token_nowy": wynik["token"], "ksef_token_nowy_ref": wynik["ref"], "ksef_token_nowy_utworzono": teraz,
+			"ksef_token_nowy_zatwierdzenie": zatwierdzenie,
+			"ksef_token_nowy_status": "AwaitingApproval" if zatwierdzenie else False,
+			"ksef_token_nowy_od": od if od and wynik["rev2"] else False,
 		})
-		if wynik["rev2"]:
-			tresc = _("Wygenerowano nowy token KSeF (%(r)s, ważny %(d)s dni). Zatwierdź go w Aplikacji Podatnika "
-				"KSeF (Tokeny) w ciągu 24 godzin – po zalogowaniu podpisem albo profilem zaufanym, nie tokenem – "
-				"a potem kliknij „Sprawdź nowy token”.", r=wynik["ref"], d=dni)
+		if zatwierdzenie:
+			tresc = _("Wygenerowano nowy token KSeF %(r)s (ważny %(d)s dni).", r=wynik["ref"], d=dni) + " " \
+				+ self._ksef_token_nowy_opis()
+			self.message_post(body=tresc)
+			return tresc
+		if certyfikat:
+			sposob = _("po zalogowaniu certyfikatem KSeF (%s) – bez zatwierdzania") % certyfikat.name
 		else:
-			tresc = _("Wygenerowano nowy token KSeF (%(r)s, ważny 90 dni – KSeF nie obsługuje jeszcze wyboru "
-				"ważności). Kliknij „Sprawdź nowy token”, gdy będzie aktywny.", r=wynik["ref"])
-		self.message_post(body=tresc)
+			sposob = _("ważny 90 dni, bez zatwierdzania – wybór ważności i początku ważności tylko po zalogowaniu "
+				"certyfikatem KSeF")
+		self.message_post(body=_("Wygenerowano nowy token KSeF %(r)s (%(s)s).", r=wynik["ref"], s=sposob))
+		_stan, tresc = self._ksef_token_nowy_sprawdz()
 		return tresc
 
-	def action_ksef_token_nowy_sprawdz(self):
-		"""Przycisk „Sprawdź nowy token”."""
+	def action_ksef_token_aktywuj(self):
+		"""Przycisk „Aktywuj”: zatwierdzenie nowego tokenu (AwaitingApproval) w sesji certyfikatu KSeF firmy
+		(POST /tokens/{ref}/approve) i od razu podmiana, gdy token już obowiązuje."""
 		self.ensure_one()
+		certyfikat = self._ksef_token_konfiguracja_certyfikatu()
+		if not self.ksef_token_nowy_ref or not certyfikat:
+			raise UserError(_("Brak nowego tokenu do zatwierdzenia albo konfiguracji KSeF z ważnym certyfikatem firmy."))
+		from .communication_provider_ksef_apiservice import ProviderKsefApiService
+		serwis = ProviderKsefApiService.bez_logu(certyfikat)
+		serwis.zatwierdz_token(serwis.zaloguj_certyfikatem(), self.ksef_token_nowy_ref)
+		self.sudo().write({"ksef_token_nowy_zatwierdzenie": False, "ksef_token_nowy_status": False})
+		self.message_post(body=_("Nowy token %(r)s zatwierdzony w KSeF certyfikatem z konfiguracji „%(k)s”.",
+			r=self.ksef_token_nowy_ref, k=certyfikat.name))
 		stan, tresc = self._ksef_token_nowy_sprawdz()
-		typ = {"podmieniony": "success", "oczekuje": "warning"}.get(stan, "danger")
+		return self._ksef_powiadomienie(_("Nowy token KSeF"), tresc, "success" if stan == "podmieniony" else "info")
+
+	def action_ksef_token_poprzedni_uniewaznij(self):
+		"""Przycisk „Unieważnij teraz” – ponowienie unieważnienia poprzedniego tokenu."""
+		self.ensure_one()
+		stan, tresc = self._ksef_token_poprzedni_uniewaznij()
+		return self._ksef_powiadomienie(_("Poprzedni token KSeF"), tresc, "success" if stan == "podmieniony" else "danger")
+
+	@staticmethod
+	def _ksef_powiadomienie(tytul, tresc, typ):
 		return {
 			"type": "ir.actions.client", "tag": "display_notification",
-			"params": {"title": _("Nowy token KSeF"), "message": tresc, "type": typ, "sticky": typ != "success",
+			"params": {"title": tytul, "message": tresc, "type": typ, "sticky": typ != "success",
 				"next": {"type": "ir.actions.client", "tag": "soft_reload"}},
 		}
 
@@ -400,9 +521,9 @@ class CommunicationProviderKsefToken(models.Model):
 
 	def _ksef_token_auto_odnow(self, teraz):
 		"""Automatyczne odnowienie (#30, etap C) – z harmonogramu. Warunki: włączone, nic w toku, token aktywny
-		i ważny jeszcze najwyżej `ksef_token_auto_dni` dni, mniej niż 3 próby. Token z `rev2` – zadanie
-		„Zatwierdź nowy token KSeF”; ze starego `POST /tokens` (aktywny od razu) – od razu podmiana.
-		Zwraca stan: pominiete / odnowione / podmieniony / limit / blad."""
+		i ważny jeszcze najwyżej `ksef_token_auto_dni` dni, mniej niż 3 próby. Z certyfikatem KSeF firmy (albo ze
+		starego `POST /tokens`) – nowy token od razu w konfiguracji; z sesji tokenu (rev2) – zadanie
+		„Zatwierdź nowy token KSeF”. Zwraca stan: pominiete / odnowione / podmieniony / limit / blad."""
 		self.ensure_one()
 		do = self.ksef_token_waznosc_do
 		if not self.ksef_token_auto or self.ksef_token_nowy_ref or self.ksef_token_poprzedni_ref \
@@ -419,54 +540,102 @@ class CommunicationProviderKsefToken(models.Model):
 			self.message_post(body=_("Automatyczne odnowienie tokenu KSeF nie powiodło się (próba %(n)s z %(m)s): "
 				"%(e)s", n=self.ksef_token_auto_proby, m=AUTO_MAKS_PROB, e=str(e)[:300]))
 			return "blad"
-		if not self.ksef_token_nowy_zatwierdzenie:		# stary endpoint – token aktywny od razu
-			stan, _tresc = self._ksef_token_nowy_sprawdz()
-			return stan
+		if not self.ksef_token_nowy_ref:
+			return "podmieniony"
+		if not self.ksef_token_nowy_zatwierdzenie:
+			return "odnowione"
 		termin = self.ksef_token_nowy_utworzono + timedelta(hours=GODZINY_ZATWIERDZENIA)
 		self.activity_schedule("mail.mail_activity_data_todo", summary=ZADANIE_ZATWIERDZ,
 			date_deadline=fields.Date.to_date(termin), user_id=self._ksef_token_odpowiedzialny().id,
-			note=Markup("<p>%s</p>") % _(
-				"Harmonogram wygenerował nowy token KSeF %(r)s (konfiguracja: %(k)s). Zatwierdź go w Aplikacji "
-				"Podatnika KSeF (Tokeny) do %(t)s UTC – po zalogowaniu podpisem albo profilem zaufanym, nie tokenem. "
-				"Podmiana tokenu i unieważnienie poprzedniego – automatycznie przy kolejnym uruchomieniu harmonogramu "
-				"(albo od razu: „Sprawdź nowy token” w zakładce „Token”).",
-				r=self.ksef_token_nowy_ref, k=self.name, t=fields.Datetime.to_string(termin)))
+			note=Markup("<p>%s</p><p>%s</p>") % (_("Harmonogram wygenerował nowy token KSeF (konfiguracja: %s).")
+				% self.name, self._ksef_token_nowy_opis()))
 		return "odnowione"
 
+	@api.model
+	def cron_ksef_token_aktywacja(self):
+		"""Co 15 minut: nowy token czeka na aktywację albo poprzedni na unieważnienie – sprawdzenie w KSeF
+		i podmiana bez udziału użytkownika."""
+		konfiguracje = self.sudo().with_context(active_test=False).search([("auth_type", "=", "ksef_token"),
+			"|", ("ksef_token_nowy_ref", "!=", False), ("ksef_token_poprzedni_ref", "!=", False)])
+		for rec in konfiguracje:
+			try:
+				rec._ksef_token_nowy_sprawdz()
+			except Exception:
+				_logger.exception("[KSeF] Aktywacja nowego tokenu (konfiguracja %s)", rec.id)
+
+	def _ksef_token_nowy_odczytaj(self):
+		"""Dane nowego tokenu z KSeF w sesji certyfikatu firmy; None – brak certyfikatu albo nieudany odczyt.
+		W sesji tokenu KSeF token widzi tylko siebie (open-api.json, GET /tokens/rev2) – wtedy status rozpoznaje
+		próba logowania nowym tokenem."""
+		certyfikat = self._ksef_token_konfiguracja_certyfikatu()
+		if not certyfikat:
+			return None
+		from .communication_provider_ksef_apiservice import ProviderKsefApiService
+		serwis = ProviderKsefApiService.bez_logu(certyfikat)
+		try:
+			return serwis.odczytaj_token(serwis.zaloguj_certyfikatem(), self.ksef_token_nowy_ref)
+		except UserError as e:
+			_logger.warning("[KSeF] Odczyt nowego tokenu %s certyfikatem: %s", self.ksef_token_nowy_ref, e)
+			return None
+
+	def _ksef_token_nowy_odrzuc(self, status):
+		ref = self.ksef_token_nowy_ref
+		self.sudo().write({"ksef_token_nowy": False, "ksef_token_nowy_ref": False, "ksef_token_nowy_utworzono": False,
+			"ksef_token_nowy_zatwierdzenie": False, "ksef_token_nowy_status": False, "ksef_token_nowy_od": False})
+		tresc = _("Nowy token %(r)s nie zadziała (KSeF: %(s)s) – bieżący token działa dalej; aby odnowić, kliknij "
+			"ponownie „Odnów token”.", r=ref, s=STATUSY_TOKENU.get(status, status))
+		self.message_post(body=tresc)
+		return "wygasl", tresc
+
 	def _ksef_token_nowy_sprawdz(self):
-		"""Logowanie nowym tokenem: udane – nowy token w konfiguracji, poprzedni unieważniony (decyzja #30: po
-		pierwszym udanym logowaniu nowym); nieudane – oczekuje na zatwierdzenie, po 24 h – odrzucony.
-		Zwraca (stan, komunikat): podmieniony / oczekuje / wygasl."""
+		"""Stan nowego tokenu w KSeF (sesja certyfikatu) albo próba logowania nim: obowiązuje – nowy token
+		w konfiguracji, poprzedni unieważniony (decyzja #30: po pierwszym udanym logowaniu nowym); czeka –
+		bez zmian; odrzucony (ApprovalExpired, a bez odczytu statusu – 24 h bez zatwierdzenia) – usunięty.
+		Zwraca (stan, komunikat): podmieniony / oczekuje / wygasl / uniewaznienie_blad / brak."""
 		self.ensure_one()
 		from .communication_provider_ksef_apiservice import ProviderKsefApiService
 		if not self.ksef_token_nowy_ref:
 			return self._ksef_token_poprzedni_uniewaznij() if self.ksef_token_poprzedni_ref else \
 				("brak", _("Brak nowego tokenu do sprawdzenia."))
+		teraz = fields.Datetime.now()
+		od = self.ksef_token_nowy_od
+		if self.ksef_token_nowy_status == "NotYetActive" and od and od > teraz:
+			return "oczekuje", self._ksef_token_nowy_opis()		# do początku ważności bez połączeń z KSeF
+		dane = self._ksef_token_nowy_odczytaj()
+		status = self._ksef_status(dane)
+		if status:
+			self.sudo().write({"ksef_token_nowy_status": status,
+				"ksef_token_nowy_od": self._ksef_data(dane.get("validFrom")) or od})
+			if status != "AwaitingApproval":
+				self.sudo().ksef_token_nowy_zatwierdzenie = False
+		if status in STATUSY_ODRZUCONE:
+			return self._ksef_token_nowy_odrzuc(status)
+		if status in ("AwaitingApproval", "NotYetActive", "Pending"):
+			return "oczekuje", self._ksef_token_nowy_opis()
 		nowy = self.sudo().ksef_token_nowy
 		serwis = ProviderKsefApiService.bez_logu(self)
 		try:
 			access = serwis.zaloguj_tokenem(nowy)
 		except UserError as e:
-			minelo = fields.Datetime.now() - self.ksef_token_nowy_utworzono
-			if self.ksef_token_nowy_zatwierdzenie and minelo > timedelta(hours=GODZINY_ZATWIERDZENIA):
-				ref = self.ksef_token_nowy_ref
-				self.sudo().write({"ksef_token_nowy": False, "ksef_token_nowy_ref": False,
-					"ksef_token_nowy_utworzono": False, "ksef_token_nowy_zatwierdzenie": False})
-				tresc = _("Nowy token %s nie został zatwierdzony w ciągu 24 godzin – KSeF go odrzucił. Bieżący "
-					"token działa dalej; aby odnowić, kliknij ponownie „Odnów token”.") % ref
-				self.message_post(body=tresc)
-				return "wygasl", tresc
-			return "oczekuje", _("Nowy token %(r)s jeszcze nie działa (zatwierdź go w Aplikacji Podatnika KSeF). "
-				"KSeF: %(e)s", r=self.ksef_token_nowy_ref, e=str(e)[:300])
+			granica = self.ksef_token_nowy_utworzono + timedelta(hours=GODZINY_ZATWIERDZENIA)
+			if od:		# zatwierdzony token z późniejszym początkiem ważności loguje się dopiero od `od`
+				granica = max(granica, od)
+			if not status and self.ksef_token_nowy_zatwierdzenie and teraz > granica:
+				return self._ksef_token_nowy_odrzuc("ApprovalExpired")
+			return "oczekuje", "%s %s" % (self._ksef_token_nowy_opis(), _("KSeF: %s") % str(e)[:300])
 		dane = serwis.odczytaj_token(access, self.ksef_token_nowy_ref)
 		stary, stary_ref = self.sudo().ksef_token, self.ksef_token_ref
 		self.sudo().write({"ksef_token": nowy, "ksef_token_poprzedni": stary, "ksef_token_poprzedni_ref": stary_ref,
 			"ksef_token_nowy": False, "ksef_token_nowy_ref": False, "ksef_token_nowy_utworzono": False,
-			"ksef_token_nowy_zatwierdzenie": False})
+			"ksef_token_nowy_zatwierdzenie": False, "ksef_token_nowy_status": False, "ksef_token_nowy_od": False})
 		self._ksef_token_zapisz(dane)
-		self.message_post(body=_("Nowy token KSeF %s działa – zapisany w konfiguracji.") % self.ksef_token_ref)
+		self.activity_ids.filtered(lambda a: a.summary == ZADANIE_ZATWIERDZ).action_feedback(
+			feedback=_("Nowy token %s działa – podmieniony automatycznie.") % self.ksef_token_ref)
+		do = fields.Date.to_string(self.ksef_token_waznosc_do.date()) if self.ksef_token_waznosc_do else _("bez terminu")
+		self.message_post(body=_("Token KSeF odnowiony: nowy token %(r)s (ważny do %(d)s) zapisany w konfiguracji.",
+			r=self.ksef_token_ref, d=do))
 		stan, tresc = self._ksef_token_poprzedni_uniewaznij()
-		return ("podmieniony" if stan == "podmieniony" else stan), _("Nowy token działa i jest w konfiguracji. %s") % tresc
+		return stan, _("Token odnowiony – nowy token ważny do %(d)s. %(t)s", d=do, t=tresc)
 
 	def _ksef_token_poprzedni_uniewaznij(self):
 		"""Unieważnienie poprzedniego tokenu w sesji zalogowanej nim samym (bez CredentialsManage token może

@@ -7,15 +7,24 @@
 		<field name="arch" type="xml">
 			<form string="Odnów token KSeF">
 				<field name="konfiguracja_id" invisible="1"/>
-				<p>
-					Moduł zaloguje się w KSeF bieżącym tokenem i wygeneruje nowy token z tymi samymi uprawnieniami.
-					Nowy token wygenerowany po logowaniu tokenem trzeba <strong>zatwierdzić w Aplikacji Podatnika KSeF
-					w ciągu 24 godzin</strong> (po zalogowaniu podpisem albo profilem zaufanym). Po pierwszym udanym
-					logowaniu nowym tokenem moduł zapisze go w konfiguracji i unieważni poprzedni token.
+				<field name="ma_iz" invisible="1"/>
+				<p invisible="not certyfikat_id">
+					Moduł zaloguje się w KSeF certyfikatem z konfiguracji
+					<strong><field name="certyfikat_id" readonly="1" class="d-inline"/></strong> i wygeneruje nowy token
+					z uprawnieniami bieżącego tokenu. Token wygenerowany po zalogowaniu certyfikatem <strong>nie wymaga
+					zatwierdzania</strong> – Odoo od razu zapisze go w konfiguracji i unieważni poprzedni (a gdy ważność
+					zaczyna się później – zrobi to automatycznie w dniu jej rozpoczęcia).
+				</p>
+				<p invisible="certyfikat_id">
+					Moduł zaloguje się w KSeF bieżącym tokenem i wygeneruje nowy token z jego uprawnieniami. Nowy token
+					jest <strong>aktywny od razu i ważny 90 dni</strong> – Odoo zapisze go w konfiguracji i unieważni
+					poprzedni. Wybór ważności i początku ważności – po dodaniu w Odoo konfiguracji KSeF z certyfikatem firmy.
 				</p>
 				<group>
-					<field name="dni"/>
+					<field name="dni" invisible="not certyfikat_id"/>
+					<field name="od_konca" invisible="not certyfikat_id"/>
 					<field name="opis"/>
+					<field name="dodaj_iz" invisible="ma_iz"/>
 				</group>
 				<footer>
 					<button name="action_odnow" type="object" string="Wygeneruj nowy token" class="btn-primary"/>

@@ -1,5 +1,51 @@
 # Historia zmian
 
+## [2.85] – 2026-12-17
+
+Wersja modułu: `19.0.2.85`. Opis modułu: numer wydania na początku strony, port z 20.0.2.103.
+
+- `static/description/index.html`: pod podtytułem linia „Wydanie 19.0.2.85 · 17.12.2026” (mniejsza czcionka) – portal
+  Odoo Apps pokazuje tylko gałąź, nie pełny numer wydania.
+- Test `TestOpisModulu`: numer i data na stronie zgodne z `__manifest__.py` i najnowszym wpisem changelogu
+  (przy podnoszeniu wersji zmieniać też tę linię).
+
+## [2.84] – 2026-12-17
+
+Wersja modułu: `19.0.2.84`. Wydruk: układ bloków podmiotów trzecich (#35, port z 20.0.2.101).
+
+- Każdy blok podmiotu trzeciego (Podmiot3) zaczyna się od „Rola: …”, pod nią nazwa i pozostałe dane (dotąd rola
+  pod nazwą).
+- Sekcja „Podmioty trzecie” oddzielona linią od bloków Wystawca / Nabywca, jak pozostałe sekcje wydruku.
+
+## [2.83] – 2026-12-17
+
+Wersja modułu: `19.0.2.83`. Odnowienie tokenu KSeF bez „Sprawdź nowy token” – aktywacja w tle, certyfikat KSeF (#39, #30, port z 20.0.2.100).
+
+- **Odnowienie z certyfikatem KSeF firmy:** gdy w Odoo jest konfiguracja KSeF z ważnym certyfikatem tej samej firmy
+  i środowiska, „Odnów token” generuje nowy token po zalogowaniu certyfikatem (XAdES) – KSeF nie wymaga wtedy
+  zatwierdzania (open-api.json, `POST /tokens/rev2`). Nowy token od razu trafia do konfiguracji, poprzedni jest
+  unieważniany. Pole **Certyfikat do odnawiania** (zakładka „Token”) – wybór konfiguracji; puste – pierwsza z ważnym
+  certyfikatem. Tak samo działa automatyczne odnawianie (bez zadania „Zatwierdź nowy token KSeF”).
+- **Bez certyfikatu:** nowy token generowany dotychczasowym `POST /tokens` – aktywny od razu, bez zatwierdzania,
+  ważny 90 dni (open-api.json); podmiana i unieważnienie poprzedniego od razu. Dotąd `POST /tokens/rev2` w sesji
+  tokenu – token czekał na zatwierdzenie, a komunikat błędnie odsyłał do Aplikacji Podatnika KSeF (nie ma tam
+  zatwierdzania). Wybór ważności i początku ważności – tylko z certyfikatem. Po wycofaniu `POST /tokens` (30.09.2027)
+  moduł sam przejdzie na `rev2`: token czeka na zatwierdzenie (24 godziny, podpis XAdES albo profil zaufany),
+  komunikat podaje termin i podpowiada dodanie certyfikatu KSeF.
+- **Aktywacja w tle:** nowe zadanie zaplanowane „aktywacja nowego tokenu KSeF” (co 15 minut, łączy się z KSeF tylko,
+  gdy odnowienie jest w toku) podmienia token po zatwierdzeniu albo w dniu początku ważności i ponawia unieważnienie
+  poprzedniego. Stan nowego tokenu odczytywany z KSeF (`GET /tokens/rev2/{ref}` w sesji certyfikatu): oczekuje na
+  zatwierdzenie, zacznie obowiązywać, minął termin zatwierdzenia (wtedy nowy token jest usuwany z konfiguracji).
+- Przycisk **„Sprawdź nowy token”** usunięty. **„Aktywuj”** – gdy nowy token czeka na zatwierdzenie, a w Odoo jest
+  certyfikat KSeF firmy: zatwierdzenie certyfikatem (`POST /tokens/{ref}/approve`) i podmiana.
+- Okno „Odnów token”: **Ważny od końca bieżącego tokenu** (`validFrom` godzinę przed końcem bieżącego, najwyżej
+  60 dni naprzód) i **Dodaj: obsługa identyfikatorów zbiorczych**.
+- **Uprawnienia tokenu:** nowe pola „Obsługa identyfikatorów zbiorczych” (CollectiveIdentifierManage) i „Wykonywanie
+  operacji egzekucyjnych” (EnforcementOperations). Odnowienie kopiuje wszystkie uprawnienia bieżącego tokenu – dotąd
+  te dwa ginęły. Operacje egzekucyjne – uwaga „uprawnienie, którego moduł nie używa”.
+- Produkcja do 1.01.2027 (bez `rev2`) przy odnawianiu certyfikatem: `POST /tokens` – nowy token aktywny od razu,
+  podmiana bez kliknięć.
+
 ## [2.82] – 2026-12-16
 
 Wersja modułu: `19.0.2.82`. Szablon z listą Podmiot3: adres dla każdej roli (#35, port z 20.0.2.99).

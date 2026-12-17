@@ -387,7 +387,8 @@
 		<!-- wkhtmltopdf nie zawija kolumn (brak flex-wrap): nagłówek w osobnym wierszu, podmioty po dwa w wierszu -->
 		<t t-if="ksef.get('third_parties')">
 			<t t-set="p3_lista" t-value="ksef.get('third_parties')"/>
-			<div class="row ksef-parties ksef-third-parties-header mt-2">
+			<hr/>
+			<div class="row ksef-parties ksef-third-parties-header">
 				<div class="col-12"><h4>Podmioty trzecie</h4></div>
 			</div>
 			<t t-foreach="range(0, len(p3_lista), 2)" t-as="p3_start">
@@ -395,9 +396,9 @@
 				<t t-foreach="p3_lista[p3_start:p3_start + 2]" t-as="p3">
 					<div class="col-6 ksef-party-block">
 						<address class="ksef-party-address">
-							<strong class="ksef-party-name"><t t-out="p3.get('name') or 'Brak'"/></strong>
+							<strong class="ksef-party-role">Rola: <t t-if="p3.get('role')"><t t-out="p3.get('role')"/> – </t><t t-out="p3.get('role_label')"/></strong>
 							<br/>
-							Rola: <t t-if="p3.get('role')"><t t-out="p3.get('role')"/> – </t><t t-out="p3.get('role_label')"/>
+							<strong class="ksef-party-name"><t t-out="p3.get('name') or 'Brak'"/></strong>
 							<br/>
 							<t t-if="p3.get('share')">
 								Udział: <t t-out="p3.get('share')"/>%

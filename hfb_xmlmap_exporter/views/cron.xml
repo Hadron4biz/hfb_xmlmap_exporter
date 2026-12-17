@@ -26,6 +26,19 @@
             <field name="code">model.cron_ksef_token_waznosc()</field>
             <field name="priority">20</field>
         </record>
+        <!-- Aktywacja nowego tokenu KSeF (2.83): podmiana po zatwierdzeniu / w dniu początku ważności,
+             unieważnienie poprzedniego. Łączy się z KSeF tylko, gdy odnowienie jest w toku. -->
+        <record id="ir_cron_ksef_token_aktywacja" model="ir.cron">
+            <field name="name">🔑 Provider KSeF – aktywacja nowego tokenu KSeF</field>
+            <field name="active">True</field>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="interval_number">15</field>
+            <field name="interval_type">minutes</field>
+            <field name="model_id" ref="model_communication_provider_ksef"/>
+            <field name="state">code</field>
+            <field name="code">model.cron_ksef_token_aktywacja()</field>
+            <field name="priority">20</field>
+        </record>
         <record id="ir_cron_ksef_certyfikat_waznosc" model="ir.cron">
             <field name="name">📜 Provider KSeF – ważność certyfikatu KSeF</field>
             <field name="active">True</field>
