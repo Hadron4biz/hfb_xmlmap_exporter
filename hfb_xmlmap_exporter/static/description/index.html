@@ -7,6 +7,9 @@
         <p style="font-size: 17px; margin-top: 0;">
             Konfigurowalne szablony zamiast jednorazowych integracji: KSeF, XML, EDI.
         </p>
+        <p class="xet-wydanie" style="font-size: 13px; color: #777; margin: 4px 0 0;">
+            Wydanie <span class="xet-wydanie-numer">20.0.2.103</span> &middot; <span class="xet-wydanie-data">17.12.2026</span>
+        </p>
         <p style="font-size: 16px; margin: 10px 0 0;">
             Strona projektu:
             <a href="https://ksef.odoo.com/" target="_blank" rel="noopener noreferrer"><strong>ksef.odoo.com</strong></a>
@@ -100,11 +103,42 @@
                     przesuwany przy awarii ogłoszonej w okresie dosyłania; po terminie &ndash; ostrzeżenie i zadanie,</li>
                 <li><strong>automatyczne dosłanie faktur offline</strong> do KSeF, gdy KSeF jest dostępny,</li>
                 <li><strong>faktury korygujące (KOR)</strong> i oznaczenia <strong>GTU</strong>,</li>
+                <li><strong>podmioty trzecie (Podmiot3)</strong> &ndash; do 100 na fakturze, z rolą (także &bdquo;inna&rdquo; z opisem),
+                    udziałem, identyfikatorem (NIP, VAT UE, inny albo brak), EORI, nr klienta, ID nabywcy, adresem i danymi
+                    kontaktowymi &ndash; w imporcie z KSeF, na wydruku PDF faktury i w wysyłce (wszystkie podmioty: szablon uniwersalny
+                    &bdquo;+ Podmiot3 list&rdquo;),</li>
                 <li><strong>oś czasu statusów</strong> faktury KSeF (wysyłka, przyjęcie, UPO),</li>
                 <li><strong>uwierzytelnianie certyfikatem KSeF (XAdES) albo tokenem KSeF</strong> z Aplikacji Podatnika KSeF &ndash;
                     z kontrolą uprawnień tokenu (wystawianie i przeglądanie faktur), statusu i ważności,</li>
                 <li><strong>szablony XML z walidacją XSD</strong> i provider <strong>LocalDir</strong>; Odoo.sh i on-premise.</li>
             </ul>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container oe_dark">
+    <div class="oe_row oe_spaced"
+         style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 32px;">
+        <figure style="flex: 0 1 240px; margin: 0; text-align: center;">
+            <img src="izp-ksef-2.0-box.jpg"
+                 alt="HADRON for Business &ndash; XET Identyfikator zbiorczy płatności dla KSeF 2.0"
+                 style="display: block; width: 100%; max-width: 240px; height: auto; margin: 0 auto;"/>
+        </figure>
+        <div style="flex: 1 1 420px; max-width: 640px;">
+            <h3>Nowy moduł: XET Identyfikator zbiorczy płatności</h3>
+            <p>Rozszerzenie <strong>XET Base</strong> dla <strong>Odoo 20 Enterprise</strong>: numer KSeF albo
+                identyfikator zbiorczy KSeF (IZ) w tytule przelewu &ndash; obowiązek od 1 stycznia 2027 r. (art. 108g ustawy o VAT).</p>
+            <ul>
+                <li><strong>faktura zakupu z numerem KSeF</strong> &ndash; numer KSeF trafia do referencji płatności
+                    i do tytułu przelewu,</li>
+                <li><strong>płatność grupowa</strong> &ndash; numery KSeF po przecinku (do 140 znaków), a gdy się nie mieszczą,
+                    identyfikator zbiorczy wygenerowany w KSeF,</li>
+                <li><strong>wpłaty od klientów</strong> &ndash; rozpoznanie identyfikatora zbiorczego w tytule wpłaty,
+                    pobranie z KSeF listy faktur i automatyczne uzgodnienie wyciągu, gdy kwota się zgadza,</li>
+                <li><strong>bezpieczne blokady</strong> &ndash; płatność nie powstaje, gdy KSeF jest niedostępny albo
+                    w jednej płatności są faktury z numerem KSeF i bez niego.</li>
+            </ul>
+            <p>Moduł dostępny osobno; korzysta z konfiguracji KSeF w XET Base (token albo certyfikat).</p>
         </div>
     </div>
 </section>

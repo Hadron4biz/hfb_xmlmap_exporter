@@ -494,6 +494,24 @@ class TestPodmiot3Wydruk(SzablonPodmiot3Common):
 		bloki = [len(w.xpath("./div[contains(@class, 'ksef-party-block')]")) for w in wiersze]
 		self.assertEqual(bloki, [2, 1])
 
+	def test_wydruk_rola_na_poczatku_i_linia(self):
+		"""2.101: każdy blok zaczyna się od „Rola: …”, nazwa i dane pod spodem; sekcja oddzielona linią od poprzednich."""
+		from lxml import html as lhtml
+		dane = KSeFParserFA3(self.hfb_xml(self._trzy_podmioty()).decode(), company_nip=self.env.company.vat).parse()
+		drzewo = lhtml.fromstring(str(self.env["ir.qweb"]._render("hfb_xmlmap_exporter.ksef_report_parties",
+			{"ksef": dane})))
+		bloki = drzewo.xpath("//div[contains(concat(' ', @class, ' '), ' ksef-third-parties ')]"
+			"/div[contains(@class, 'ksef-party-block')]/address")
+		pierwsze = [[w.strip() for w in b.text_content().splitlines() if w.strip()][:2] for b in bloki]
+		self.assertEqual(pierwsze, [["Rola: 8 – JST odbiorca", "Gmina Testowa"],
+			["Rola: 4 – Dodatkowy nabywca", "Nabywca Dodatkowy Sp. z o.o."], ["Rola: Pełnomocnik", "Klient Testowy Sp. z o.o."]])
+		naglowek = drzewo.xpath("//div[contains(@class, 'ksef-third-parties-header')]")[0]
+		self.assertEqual(naglowek.getprevious().tag, "hr")
+		bez = KSeFParserFA3(self.hfb_xml(self.hfb_faktura()).decode(), company_nip=self.env.company.vat).parse()
+		bez_html = str(self.env["ir.qweb"]._render("hfb_xmlmap_exporter.ksef_report_parties", {"ksef": bez}))
+		self.assertEqual(bez_html.count("<hr"), str(self.env["ir.qweb"]._render(
+			"hfb_xmlmap_exporter.ksef_report_parties", {"ksef": dane})).count("<hr") - 1)
+
 	def test_wydruk_bez_podmiotu3(self):
 		faktura = self.hfb_nadaj_numer_ksef(self.hfb_faktura())
 		self.env["communication.log"].sudo().create({

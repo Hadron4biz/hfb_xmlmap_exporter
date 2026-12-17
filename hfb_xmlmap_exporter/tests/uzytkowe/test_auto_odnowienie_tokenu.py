@@ -27,6 +27,7 @@ class TestAutoOdnowienieTokenu(TestUwierzytelnianieTokenem):
 	def setUp(self):
 		super().setUp()
 		self.atrapa = AtrapaTokeny()
+		self.atrapa.bez_starego = True		# ścieżka z zatwierdzaniem – po wycofaniu POST /tokens (2.100)
 		with siec_tokeny(self.atrapa):
 			self.konfiguracja.action_ksef_token_sprawdz()
 
@@ -44,7 +45,8 @@ class TestAutoOdnowienieTokenu(TestUwierzytelnianieTokenem):
 		self.konfiguracja.write(dict({"ksef_token_auto": True}, **pola))
 
 	def _generowania(self):
-		return [w for w in self.atrapa.wywolania if w[0] == "POST" and w[1] in ("/tokens/rev2", "/tokens")]
+		return [w for w in self.atrapa.wywolania if w[0] == "POST" and (w[1] == "/tokens/rev2"
+			or w[1] == "/tokens" and not self.atrapa.bez_starego)]		# bez odrzuconych próśb do POST /tokens
 
 	def _zadania(self, tytul=ZATWIERDZ):
 		return self.konfiguracja.activity_ids.filtered(lambda a: a.summary == tytul)
@@ -129,7 +131,7 @@ class TestAutoOdnowienieTokenu(TestUwierzytelnianieTokenem):
 		self.assertIn("3 próby", wygasa.note)
 
 	def test_bez_rev2_pelny_automat(self):
-		self.atrapa.bez_rev2 = True
+		self.atrapa.bez_rev2, self.atrapa.bez_starego = True, False
 		self._wlacz()
 		self._harmonogram()
 		k = self.konfiguracja

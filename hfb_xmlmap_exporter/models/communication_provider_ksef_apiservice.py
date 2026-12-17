@@ -509,28 +509,43 @@ class ProviderKsefApiService:
 				return response.json()
 		raise UserError(f"Nie udało się odczytać tokenu z KSeF (HTTP {response.status_code}).")
 
-	def generuj_token(self, access_token, uprawnienia, opis, waznosc_do=None):
-		"""Nowy token KSeF (#30, etap B): POST /tokens/rev2 z `validTo`; gdy rev2 niedostępne w środowisku
-		(produkcja przed 1.01.2027 – api-changelog 2.10.x) – POST /tokens (90 dni, bez zatwierdzenia).
-		Zwraca {token, ref, rev2}; sekret tylko w wyniku – nie trafia do logów."""
+	def generuj_token(self, access_token, uprawnienia, opis, waznosc_do=None, waznosc_od=None, stary=False):
+		"""Nowy token KSeF (#30). Domyślnie POST /tokens/rev2 z `validTo` (i `validFrom` – najpóźniej 60 dni naprzód);
+		`stary` (2.100, sesja tokenu bez certyfikatu) – najpierw dotychczasowy POST /tokens: token aktywny bez
+		zatwierdzania, ważny 90 dni (open-api.json; wycofanie 30.09.2027). Gdy wybrany endpoint niedostępny
+		(404/405/410 – np. produkcja bez rev2 przed 1.01.2027) – drugi. Zwraca {token, ref, rev2}; sekret tylko
+		w wyniku – nie trafia do logów. Zatwierdzenia wymaga tylko token z rev2 wygenerowany w sesji tokenu KSeF;
+		w sesji certyfikatu (XAdES) token jest aktywny bez zatwierdzania."""
 		body = {"permissions": list(uprawnienia), "description": opis}
+		body_rev2 = dict(body)
+		if waznosc_od:
+			body_rev2["validFrom"] = waznosc_od
 		if waznosc_do:
-			body["validTo"] = waznosc_do
+			body_rev2["validTo"] = waznosc_do
 		naglowki = {'Content-Type': 'application/json', 'Accept': 'application/json'}
-		response = self._make_request('POST', "/tokens/rev2", bearer=access_token, surowa=True, json=body,
-			headers=naglowki, timeout=TIMEOUT)
-		rev2 = response.status_code not in (404, 405)
-		if not rev2:
-			body.pop("validTo", None)
-			response = self._make_request('POST', "/tokens", bearer=access_token, surowa=True, json=body,
-				headers=naglowki, timeout=TIMEOUT)
+		for sciezka in (("/tokens", "/tokens/rev2") if stary else ("/tokens/rev2", "/tokens")):
+			response = self._make_request('POST', sciezka, bearer=access_token, surowa=True,
+				json=body_rev2 if sciezka == "/tokens/rev2" else body, headers=naglowki, timeout=TIMEOUT)
+			if response.status_code not in (404, 405, 410):
+				break
+			_logger.info("[KSeF] %s niedostępny (HTTP %s)", sciezka, response.status_code)
 		if response.status_code >= 400:
 			raise UserError(f"KSeF odrzucił wygenerowanie tokenu (HTTP {response.status_code}): "
 				f"{mask_text(response.text)[:500]}")
 		dane = response.json()
 		if not dane.get('token') or not dane.get('referenceNumber'):
 			raise UserError("KSeF nie zwrócił nowego tokenu.")
-		return {"token": dane['token'], "ref": dane['referenceNumber'], "rev2": rev2}
+		return {"token": dane['token'], "ref": dane['referenceNumber'], "rev2": sciezka == "/tokens/rev2"}
+
+	def zatwierdz_token(self, access_token, ref):
+		"""POST /tokens/{ref}/approve – token w statusie AwaitingApproval; wymaga sesji uwierzytelnionej podpisem
+		XAdES (np. certyfikatem KSeF) albo Węzłem Krajowym (open-api.json)."""
+		response = self._make_request('POST', f"/tokens/{ref}/approve", bearer=access_token, surowa=True,
+			headers={'Accept': 'application/json'}, timeout=TIMEOUT)
+		if response.status_code >= 400:
+			raise UserError(f"KSeF odrzucił zatwierdzenie tokenu (HTTP {response.status_code}): "
+				f"{mask_text(response.text)[:500]}")
+		return True
 
 	def uniewaznij_token(self, access_token, ref):
 		"""DELETE /tokens/{ref} – nieodwracalne; token uwierzytelniony może unieważnić sam siebie."""
