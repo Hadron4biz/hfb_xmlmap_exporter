@@ -38,4 +38,5 @@ from . import ksef_offline_wizard
 from . import ksef_wysylka_wizard
 from . import ksef_korekta_wizard
 from . import ksef_token_odnow_wizard
+from . import ksef_odtworzenie_sprzedazy_wizard
 #EoF

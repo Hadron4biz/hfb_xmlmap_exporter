@@ -208,9 +208,28 @@ Zakładka **Konfiguracja importu**:
   listę od tej daty; czyszczone po pobraniu pełnej listy,
 - **Dni wstecz (bufor)** – każdy import listy obejmuje co najmniej ostatnie X dni (× 24 h): faktury, których
   pobranie się nie udało (np. po przekroczeniu limitu zapytań KSeF), wracają na listę, istniejące są pomijane,
-- **Typ faktur do importu** – `Faktury wystawione` lub `Faktury odebrane`,
+- **Typ faktur do importu** – `Faktury zakupowe (otrzymane)` lub `Faktury sprzedażowe (wystawione)`;
+  przy fakturach sprzedażowych automatyczny import odtwarza je jako zaksięgowane faktury sprzedaży
+  (pierwszy dziennik sprzedaży) – jednorazowe odtworzenie za okres: przycisk **Odtwórz sprzedaż z KSeF**,
 - **Rozmiar strony API** – od 10 do 250 faktur na stronę (limit KSeF),
 - **Maksymalna ilość stron** – po osiągnięciu limitu kolejny import kontynuuje od miejsca przerwania.
+
+Zakładka **Filtr importu** – zawężenie zwykłego (automatycznego) pobierania faktur:
+
+- **Użyj filtra importu** – wyłączony: pobieranie jak dotąd, wszystkie faktury,
+- **Rodzaje faktur** – VAT, KOR, ZAL, ROZ, UPR, KOR_ZAL, KOR_ROZ (filtr KSeF `invoiceTypes`); co najmniej jeden,
+- **Dostawcy** (tylko przy **Typ faktur do importu** = `Faktury zakupowe (otrzymane)`) – lista partnerów, każdy
+  z polskim NIP-em (prefiks `PL` albo 10 cyfr); puste – wszyscy dostawcy. KSeF przyjmuje jeden NIP sprzedawcy
+  w zapytaniu (`sellerNip`): przy jednym dostawcy filtr działa w trybie listy i paczek, przy kilku import pyta
+  o każdego dostawcę osobno, zawsze w trybie listy faktur (także gdy **Tryb importu** = paczki); **Lista pobrana
+  do** = najwcześniejsza data z zapytań.
+
+Faktury odrzucone przez filtr mogą zostać pobrane po jego zmianie albo wyłączeniu, jeśli mieszczą się w okresie
+**Dni wstecz** – każde pobieranie obejmuje cały ten okres, także gdy **Lista pobrana do** jest już dalej. Starsze
+zwykle nie zostaną już pobrane. Każda zmiana filtra jest zapisywana w historii konfiguracji (było / jest),
+a komunikat zadania importu podaje użyty filtr (rodzaje, liczba dostawców i zapytań). Odtworzenie sprzedaży
+z KSeF (przycisk **Odtwórz sprzedaż z KSeF**) filtra nie używa – ma własne zawężenie w kreatorze, w tym listę
+**Nabywcy** (osobne zadanie na każdego nabywcę).
 
 ### 5.6. Szablon eksportu faktur
 
@@ -305,6 +324,13 @@ Wynik:
 | Zaimportowany | faktura zaimportowana z KSeF albo z katalogu (LocalDir) |
 | Błąd | błąd – szczegóły w logu komunikacji |
 | Offline | faktura wystawiona w trybie offline |
+
+Faktura z numerem KSeF bez pobranego UPO (np. faktura odtworzona z KSeF albo wysłana, gdy UPO nie zostało pobrane):
+w **Historii komunikacji** zamiast „Potwierdzenie Odbioru” jest przycisk **Pobierz UPO**. Moduł pobiera UPO z sesji
+wysyłki zapisanej w logu, a gdy jej nie zna – wyszukuje w KSeF sesję utworzoną do 1 dnia przed datą przesłania
+faktury i zawierającą jej numer KSeF. Gdy się nie uda (faktura wysłana z innego systemu albo innym podmiotem, token
+bez uprawnienia `InvoiceWrite` / `Introspection`, limit zapytań KSeF), przyczyna jest w powiadomieniu i w historii
+faktury – pobranie można ponowić.
 
 ### 6.4. Tryb offline
 
@@ -457,7 +483,7 @@ Zasady:
 - po imporcie plik trafia do `processed/`, przy błędzie do `error/`
   (komunikat błędu jest w logu komunikacji),
 - duplikaty są rozpoznawane po numerze KSeF w nazwie pliku
-  (np. `7491003186-20251222-010040BD5D51-78.xml`) albo po skrócie SHA-256 pliku;
+  (np. `3313130851-20251222-010040BD5D51-78.xml`) albo po skrócie SHA-256 pliku;
   plik duplikatu trafia do `processed/` bez tworzenia faktury,
 - plik, w którym sprzedawcą jest własna firma, jest odrzucany (faktura sprzedaży).
 - **kilka firm w jednej bazie:** faktura trafia do firmy, na którą ją wystawiono – po NIP-ie

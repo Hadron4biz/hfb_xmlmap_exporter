@@ -227,6 +227,48 @@
 								<field name="import_paczka_max_kompresja" invisible="import_mode != 'package'"/>
 								<field name="import_odtworzenia_przebieg"/>
 							</group>
+							<!-- #44, etap 2: odtworzenie faktur sprzedaży wystawionych wcześniej poza tą bazą -->
+							<group string="Odtworzenie sprzedaży z KSeF" groups="account.group_account_manager">
+								<div colspan="2" class="text-muted">
+									Faktury sprzedaży wystawione wcześniej (np. w innym systemie) i przesłane do KSeF – odtworzenie
+									za wybrany okres dat wystawienia jako zaksięgowane faktury oznaczone jako wysłane.
+								</div>
+								<button name="action_ksef_odtworz_sprzedaz" type="object" string="Odtwórz sprzedaż z KSeF"
+										class="btn-secondary" colspan="2"/>
+							</group>
+						</page>
+
+						<!-- KARTA: Filtr importu (#46) – zawężenie zwykłego (automatycznego) pobierania faktur -->
+						<page string="Filtr importu" name="ksef_filtr_importu">
+							<group>
+								<field name="import_filtr_aktywny"/>
+							</group>
+							<div class="alert alert-warning" role="alert" invisible="not import_filtr_aktywny">
+								Zwykłe pobieranie faktur z KSeF pobiera tylko faktury zgodne z filtrem. Faktury odrzucone
+								przez filtr mogą zostać pobrane po jego zmianie albo wyłączeniu, jeśli mieszczą się w okresie
+								„Dni wstecz”. Starsze zwykle nie zostaną już pobrane.
+								Każda zmiana filtra jest zapisywana w historii konfiguracji.
+							</div>
+							<group invisible="not import_filtr_aktywny">
+								<group string="Rodzaje faktur">
+									<field name="import_filtr_vat"/>
+									<field name="import_filtr_kor"/>
+									<field name="import_filtr_zal"/>
+									<field name="import_filtr_roz"/>
+									<field name="import_filtr_upr"/>
+									<field name="import_filtr_kor_zal"/>
+									<field name="import_filtr_kor_roz"/>
+								</group>
+								<group string="Sprzedawcy (faktury zakupowe)" invisible="import_subject_type != 'SUBJECT2'">
+									<field name="import_filtr_dostawcy_ids" widget="many2many_tags"
+										   placeholder="Wybierz dostawców…" options="{'no_create': True}"/>
+									<div colspan="2" class="text-muted">
+										Tylko faktury zakupowe od tych dostawców (po NIP sprzedawcy). Puste – wszyscy dostawcy.
+										KSeF przyjmuje jeden NIP w zapytaniu: przy kilku dostawcach pobieranie pyta o każdego
+										osobno, w trybie listy faktur (także gdy wybrano tryb paczek).
+									</div>
+								</group>
+							</group>
 						</page>
 
 						<!-- KARTA: Limity API (#33, etap 3) – wspólne dla środowiska konfiguracji -->

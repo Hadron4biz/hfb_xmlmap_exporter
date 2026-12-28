@@ -1,5 +1,94 @@
 # Historia zmian
 
+## [2.119] – 2026-12-28
+
+Wersja modułu: `19.0.2.119`. `AUTHOR.md` napisany od nowa – port z 20.0.2.119.
+
+- Tekst od autora dla wersji 2.x: format XET, otwarty kod (AGPL-3), zakres modułu.
+- `USER_GUIDE.md` i komentarz w kodzie importu z katalogu: przykładowy numer KSeF z NIP-em fikcyjnej firmy ACME.
+- Usunięta nieaktualna notatka `docs/other/import.info`.
+- Bez zmian w kodzie, bez migracji.
+- Wersja 2.118 w tej gałęzi nie występuje (zmiana tylko w instrukcji użytkownika 20.0).
+
+## [2.117] – 2026-12-28
+
+Wersja modułu: `19.0.2.117`. Filtr importu – ostrzeżenie zgodne z działaniem pobierania (#47) – port z 20.0.2.117.
+
+- Faktury odrzucone przez filtr mogą zostać pobrane po jego zmianie albo wyłączeniu, jeśli mieszczą się w okresie
+  **Dni wstecz**; starsze zwykle nie zostaną już pobrane. Wcześniejszy tekst mówił, że nie wrócą. Poprawione:
+  zakładka, podpowiedź pola **Użyj filtra importu**, USER_GUIDE 5.5.
+- Działanie pobierania bez zmian. Bez migracji.
+- Numeracja ujednolicona z 20.0; wersje 2.91–2.116 w tej gałęzi nie występują.
+
+## [2.90] – 2026-12-22
+
+Wersja modułu: `19.0.2.90`. Konfiguracja KSeF – czytelniejszy filtr importu i polski nagłówek ustawień importu (#46) – port z 20.0.2.115.
+
+- Zakładka **Filtr importu**: pole **Dostawcy** z etykietą i podpowiedzią „Wybierz dostawców…” (puste pole było
+  niewidoczne); nagłówek grupy **Sprzedawcy (faktury zakupowe)**.
+- Zakładka **Konfiguracja importu**: nagłówek „Automatic Import Settings” przetłumaczony – **Automatyczne
+  pobieranie faktur** (`i18n/pl.po`).
+- Bez migracji (widok i tłumaczenie).
+
+## [2.89] – 2026-12-22
+
+Wersja modułu: `19.0.2.89`. Filtr importu faktur z KSeF i lista nabywców w kreatorze odtworzenia sprzedaży (#46) – port z 20.0.2.114.
+
+- Konfiguracja KSeF, nowa zakładka **Filtr importu** (po „Konfiguracji importu”): przełącznik **Użyj filtra
+  importu**, **Rodzaje faktur** (filtr KSeF `invoiceTypes`) i **Dostawcy** – lista partnerów z polskim NIP-em
+  (tylko faktury zakupowe, filtr KSeF `sellerNip`). Filtr działa w zwykłym (automatycznym) pobieraniu.
+- Jeden dostawca – filtr w zapytaniu (lista i paczka); kilku – zapytanie na każdego dostawcę, zawsze w trybie listy
+  faktur; **Lista pobrana do** = najwcześniejsza data z zapytań.
+- Zmiana filtra – wpis w historii konfiguracji (było / jest); komunikat zadania importu podaje użyty filtr.
+- Kreator „Odtwórz sprzedaż z KSeF”: **Nabywcy** – lista partnerów; zadanie na każdą parę okno dat × nabywca.
+- Bez migracji (nowe pola). Dokumentacja: USER_GUIDE 5.5.
+- Testy: `TestFiltrImportu` (nowe), `TestKreatorOdtworzeniaSprzedazy.test_kilku_nabywcow_zadanie_na_okno_i_nabywce`;
+  kolejność zakładek w `TestTabelaLimitowApi.test_zakladka_w_formularzu`.
+
+## [2.88] – 2026-12-22
+
+Wersja modułu: `19.0.2.88`. Filtr nabywcy kreatora odtworzenia sprzedaży – firma zagraniczna z polskim NIP (#45) – port z 20.0.2.112.
+
+- Kreator „Odtwórz sprzedaż z KSeF”, filtr **Nabywca** (#45): numer 10 cyfr bez prefiksu to polski NIP niezależnie
+  od kraju adresu (firma zagraniczna zarejestrowana do VAT w Polsce) – dotąd przy kraju innym niż PL szedł jako VAT UE
+  z kodem kraju i KSeF nie znajdował faktur. Prefiks `PL` – NIP (bez zmian), prefiks innego kraju UE – VAT UE.
+  Szablony eksportu FA(3) bez zmian.
+- Test `test_wyjatek_odwolany_po_zakonczeniu_zadan` nie zależy już od godziny uruchomienia (zamrożona data
+  w teście, stan wyjątku od daty blokady Odoo liczy z zegara bazy).
+- Test: `TestKreatorOdtworzeniaSprzedazy.test_nabywca_zagraniczny_z_polskim_nip`.
+
+## [2.87] – 2026-12-22
+
+Wersja modułu: `19.0.2.87`. Wydruki KSeF faktury w podmenu „Drukuj”, nowe nazwy – port z 20.0.2.111.
+
+- Akcje „🖨 Drukuj fakturę KSeF (z QR)” i „📎 UPO KSeF (pobierz)” przeniesione z listy akcji (menu ⋮) do podmenu
+  **Drukuj** formularza faktury (`binding_type = report`) jako **Drukuj fakturę KSeF z kodem QR** i **Drukuj
+  potwierdzenie odbioru (UPO)** – bez emoji; działanie bez zmian. Bez migracji.
+- Test: `TestUpoIPodglad.test_wydruki_ksef_w_podmenu_drukuj`.
+
+## [2.86] – 2026-12-22
+
+Wersja modułu: `19.0.2.86`. Odtwarzanie faktur sprzedaży z KSeF za okres (#44) – port z 20.0.2.104–2.110.
+
+- Kierunek odtworzenia z zadania importu: faktury wystawione (Subject1) odtwarzane jako sprzedaż – zaksięgowane,
+  numer z sekwencji dziennika, P_2 w `ref`, data księgowania = data wystawienia, oznaczone jako wysłane do KSeF
+  (daty przesłania i przyjęcia z metadanych KSeF), wpis „Faktura odtworzona z KSeF”, pole i filtr „Odtworzone z KSeF”.
+  Okres zamknięty datą blokady – projekt z aktywnością „Odtworzenie z KSeF – do wyjaśnienia” i opisem w historii.
+- Kierunek korekty (zakup i sprzedaż): zmniejszająca – korekta Odoo z kwotą dodatnią; zwiększająca – faktura
+  z rodzajem KOR bez powiązania odwrócenia.
+- Kreator „Odtwórz sprzedaż z KSeF” (konfiguracja KSeF → „Konfiguracja importu”, Księgowość – Administrator): okres dat
+  wystawienia, dziennik sprzedaży, zawężenie (rodzaje faktur, nabywca, numer faktury albo numer KSeF), zadania
+  w oknach ≤ 99 dni z `formType = FA`; twarda data blokady – bez zadań, miękka – czasowy wyjątek od daty blokady
+  odwoływany po zakończeniu. Zadania odtworzenia nie zmieniają stanu importu zakupów i nie wstrzymują harmonogramu.
+- Pomijanie faktur już w Odoo bez numeru KSeF (numer i nabywca) na liście, w paczce i przy odtworzeniu, z wpisem
+  w historii faktury.
+- Ręczne pobranie UPO: w „Historii komunikacji” faktury z numerem KSeF bez UPO przycisk **Pobierz UPO** w miejscu
+  „Potwierdzenie Odbioru” – UPO z sesji znanej z logu albo z sesji wyszukanej w KSeF (Online, potem Batch; utworzona
+  do 1 dnia przed datą przesłania) po numerze KSeF; niepowodzenie – powiadomienie i wpis w historii faktury.
+- Pole „Typ faktur do importu”: „Faktury zakupowe (otrzymane)” / „Faktury sprzedażowe (wystawione)” z ostrzeżeniem.
+- Nowe pola: `account.move.ksef_odtworzona`, `communication.log.ksef_metadane_faktury`, `ksef_odtworzenie`,
+  `ksef_wyjatek_blokady_ids` (bez migracji). Testy: 6 nowych plików testów (#44).
+
 ## [2.85] – 2026-12-17
 
 Wersja modułu: `19.0.2.85`. Opis modułu: numer wydania na początku strony, port z 20.0.2.103.

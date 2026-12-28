@@ -261,8 +261,12 @@
 											  invisible="ksef_upo_state != 'error'"/>
 
 										<div class="o_ksef-prototype-step-title">
+											<!-- numer KSeF bez pobranego UPO (np. faktura odtworzona z KSeF) – pobranie na żądanie (#44) -->
+											<button name="action_ksef_pobierz_upo" type="object" string="Pobierz UPO"
+													class="btn btn-link p-0 o_ksef_pobierz_upo"
+													invisible="not ksef_number or ksef_upo_state == 'success' or move_type in ('in_invoice', 'in_refund')"/>
 											<span class="o_ksef-prototype-title-none"
-												  invisible="ksef_upo_state == 'success' or ksef_upo_state == 'error'">
+												  invisible="ksef_upo_state == 'success' or ksef_upo_state == 'error' or (ksef_number and move_type not in ('in_invoice', 'in_refund'))">
 												Potwierdzenie Odbioru
 											</span>
 											<span class="o_ksef-prototype-title-success"
@@ -270,7 +274,7 @@
 												Potwierdzenie Odbioru
 											</span>
 											<span class="o_ksef-prototype-title-error"
-												  invisible="ksef_upo_state != 'error'">
+												  invisible="ksef_upo_state != 'error' or (ksef_number and move_type not in ('in_invoice', 'in_refund'))">
 												Potwierdzenie Odbioru
 											</span>
 										</div>

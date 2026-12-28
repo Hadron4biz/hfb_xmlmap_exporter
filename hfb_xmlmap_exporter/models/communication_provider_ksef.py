@@ -121,6 +121,8 @@ KSEF_IMPORT_MAX_DAYS = 99
 # Typ podmiotu: wartość pola konfiguracji import_subject_type -> wartość API (InvoiceQuerySubjectType)
 KSEF_IMPORT_SUBJECT_TYPES = {'SUBJECT1': 'Subject1', 'SUBJECT2': 'Subject2'}
 # Typ daty zakresu -> pole daty w metadanych faktury (wznawianie po isTruncated, znacznik pobierania)
+# Metadane faktury z listy / paczki zapisywane w zleceniu importu (#44, ksef_metadane_faktury)
+KSEF_METADANE_ZLECENIA = ('invoiceNumber', 'issueDate', 'invoicingDate', 'acquisitionDate', 'permanentStorageDate')
 KSEF_IMPORT_DATE_FIELDS = {
 	'PermanentStorage': 'permanentStorageDate',
 	'Invoicing': 'invoicingDate',
@@ -1669,6 +1671,10 @@ class CommunicationLog(models.Model):
 			# Przekaż zakres dat do childa
 			'ksef_import_days_back': self.ksef_import_days_back,
 			'company_id': self.company_id.id,
+			# metadane z listy / paczki: daty przesłania i przyjęcia przy odtwarzaniu sprzedaży (#44)
+			'ksef_metadane_faktury': {
+				k: invoice[k] for k in KSEF_METADANE_ZLECENIA if invoice.get(k)
+			} or False,
 		}
 		# Jeśli nie mamy tokenów, najpierw auth
 		if not self.ksef_access_token:
@@ -1712,6 +1718,12 @@ class CommunicationLog(models.Model):
 			#  - log z błędem pobrania (bez XML) – nowe zadanie pobrania,
 			#  - faktura z tym numerem w firmie (dowolny typ: zakup, korekta, własna sprzedaż) – pominięcie.
 			powod = self._ksef_powod_pominiecia_importu(ksef_number)
+			if not powod and self._ksef_odtwarzana_sprzedaz():
+				# Odtworzenie sprzedaży (#44, etap 3): faktura w Odoo bez numeru KSeF – numer (P_2) i nabywca
+				faktura = self._ksef_faktura_w_odoo_z_metadanych(invoice)
+				if faktura:
+					self._ksef_wpis_faktura_w_odoo(faktura, ksef_number, invoice)
+					powod = self.POWOD_W_ODOO_BEZ_NUMERU
 			if powod:
 				_logger.debug("[KSeF] Pominięto %s: %s", ksef_number, powod)
 				skipped_count += 1
@@ -1730,7 +1742,13 @@ class CommunicationLog(models.Model):
 		- data ostatniego udanego importu = chwila zaplanowania zadania (harmonogram, częstotliwość),
 		- znacznik pobrania - tylko do przodu, tylko dla daty trwałego zapisu,
 		- kontynuacja po limicie (stron albo paczki uciętej): miejsce przerwania; po pełnym pobraniu czyszczona.
+		Zadanie odtworzenia sprzedaży (#44) nie zmienia stanu importu zakupów – po limicie / ucięciu tworzy
+		następne zadanie odtworzenia od miejsca przerwania.
 		"""
+		if self and self._ksef_zadanie_odtworzenia():
+			if limit_reached and new_marker:
+				self._ksef_odtworzenie_kontynuuj(new_marker)
+			return
 		config_vals = {}
 		if 'import_last_success_date' in ksef_config._fields:
 			config_vals['import_last_success_date'] = self.create_date or fields.Datetime.now()
@@ -1827,6 +1845,7 @@ class CommunicationLog(models.Model):
 		wynik = service.zlec_paczke_faktur(
 			_ksef_data_utc_odoo(params['date_from']), _ksef_data_utc_odoo(params['date_to']),
 			params['date_type'], params['subject_type'],
+			**({'filtry': params['filtry']} if params.get('filtry') else {}),
 		)
 		context_updates = {}
 		if wynik.get('status_code'):
@@ -1978,7 +1997,10 @@ class CommunicationLog(models.Model):
 		# Zamknięcie: znacznik i kontynuacja jak przy liście faktur
 		ucieta = bool(paczka.get('isTruncated'))
 		if ucieta:
-			znacznik = _ksef_data_utc_odoo(paczka.get('lastPermanentStorageDate'))
+			# data ostatniej faktury paczki wg typu daty zakresu (Issue - odtworzenie sprzedaży, #44)
+			pole_ostatniej = {'Issue': 'lastIssueDate', 'Invoicing': 'lastInvoicingDate'}.get(
+				params['date_type'], 'lastPermanentStorageDate')
+			znacznik = _ksef_data_utc_odoo(paczka.get(pole_ostatniej))
 		else:
 			znacznik = _ksef_data_utc_odoo(paczka.get('permanentStorageHwmDate'))
 		self._ksef_zapisz_stan_importu(self.provider_id._get_ksef_config(), params['date_type'], znacznik, ucieta)
@@ -2187,71 +2209,87 @@ class CommunicationLog(models.Model):
 		# 3. Pobierz kolejne strony - scenariusz przyrostowy KSeF (sortowanie Asc):
 		#    hasMore = false -> koniec; hasMore i nie isTruncated -> następna strona;
 		#    hasMore i isTruncated -> od daty ostatniego rekordu, pageOffset = 0.
+		#    Filtr importu z kilkoma dostawcami (#46): KSeF przyjmuje jeden NIP sprzedawcy – zapytanie
+		#    (z własnym stronicowaniem i limitem stron) na każdego dostawcę; znacznik = najwcześniejszy wynik.
 		invoices = []
 		seen_numbers = set()
 		pages = 0
-		page_offset = 0
-		query_from = date_from
 		data = {}
 		result = {}
 		limit_reached = False
-		while True:
-			result = service.get_received_invoices(
-				query_from, date_to, page_size,
-				page_offset=page_offset, date_type=date_type, sort_order='Asc',
-				subject_type=subject_type,
-			)
+		znaczniki = []
+		for dostawca in (params.get('dostawcy') or [None]):
+			filtry = dict(params.get('filtry') or {})
+			if dostawca:
+				filtry['sellerNip'] = dostawca
+			faktury_dostawcy = []
+			strony_dostawcy = 0
+			page_offset = 0
+			query_from = date_from
+			limit_dostawcy = False
+			while True:
+				result = service.get_received_invoices(
+					query_from, date_to, page_size,
+					page_offset=page_offset, date_type=date_type, sort_order='Asc',
+					subject_type=subject_type,
+					**({'filtry': filtry} if filtry else {}),
+				)
 
-			# 4. Jeśli błąd - zapisz odpowiedź i zakończ (znacznik pobierania bez zmian)
-			if not result.get('success'):
-				context_updates = {}
-				if result.get('status_code'):
-					context_updates['ksef_http_status'] = result['status_code']
-				if result.get('data'):
-					context_updates['payload_response'] = json.dumps(result['data'], ensure_ascii=False)
-				if result.get('error'):
-					context_updates['provider_message'] = result['error']
+				# 4. Jeśli błąd - zapisz odpowiedź i zakończ (znacznik pobierania bez zmian)
+				if not result.get('success'):
+					context_updates = {}
+					if result.get('status_code'):
+						context_updates['ksef_http_status'] = result['status_code']
+					if result.get('data'):
+						context_updates['payload_response'] = json.dumps(result['data'], ensure_ascii=False)
+					if result.get('error'):
+						context_updates['provider_message'] = result['error']
 
-				return {
-					"success": False,
-					"error": result.get('error'),
-					"context_updates": context_updates
-				}
+					return {
+						"success": False,
+						"error": result.get('error'),
+						"context_updates": context_updates
+					}
 
-			data = result.get('data') or {}
-			page_invoices = data.get('invoices') or []
-			pages += 1
-			for invoice in page_invoices:
-				number = invoice.get('ksefNumber')
-				if number in seen_numbers:
-					continue
-				seen_numbers.add(number)
-				invoices.append(invoice)
+				data = result.get('data') or {}
+				page_invoices = data.get('invoices') or []
+				pages += 1
+				strony_dostawcy += 1
+				for invoice in page_invoices:
+					number = invoice.get('ksefNumber')
+					if number in seen_numbers:
+						continue
+					seen_numbers.add(number)
+					invoices.append(invoice)
+					faktury_dostawcy.append(invoice)
 
-			if not data.get('hasMore'):
-				break
-			if pages >= max_pages:
-				limit_reached = True
-				break
-			if data.get('isTruncated'):
-				last_date = _ksef_data_utc_odoo(page_invoices[-1].get(date_field)) if page_invoices else None
-				if not last_date:
-					limit_reached = True
+				if not data.get('hasMore'):
 					break
-				query_from = last_date
-				page_offset = 0
-			else:
-				page_offset += 1
+				if strony_dostawcy >= max_pages:
+					limit_dostawcy = True
+					break
+				if data.get('isTruncated'):
+					last_date = _ksef_data_utc_odoo(page_invoices[-1].get(date_field)) if page_invoices else None
+					if not last_date:
+						limit_dostawcy = True
+						break
+					query_from = last_date
+					page_offset = 0
+				else:
+					page_offset += 1
 
-		# 5. Liczba faktur i znacznik: do tej daty lista jest pobrana w całości
+			# 5. Znacznik zapytania: do tej daty lista jest pobrana w całości
+			ostatnia = _ksef_data_utc_odoo(faktury_dostawcy[-1].get(date_field)) if faktury_dostawcy else None
+			if limit_dostawcy:
+				znaczniki.append(ostatnia)
+				limit_reached = True
+			else:
+				znaczniki.append(_ksef_data_utc_odoo(data.get('permanentStorageHwmDate')) or ostatnia)
+
 		invoice_count = len(invoices)
 		_logger.info("[KSeF] Found %s invoices (%s pages)", invoice_count, pages)
-
-		last_invoice_date = _ksef_data_utc_odoo(invoices[-1].get(date_field)) if invoices else None
-		if limit_reached:
-			new_marker = last_invoice_date
-		else:
-			new_marker = _ksef_data_utc_odoo(data.get('permanentStorageHwmDate')) or last_invoice_date
+		znaczniki = [z for z in znaczniki if z]
+		new_marker = min(znaczniki) if znaczniki else None
 
 		# 6. Przygotuj aktualizację pól logu
 		update_vals = {
@@ -2267,6 +2305,8 @@ class CommunicationLog(models.Model):
 				'page_size': page_size,
 				'max_pages': max_pages,
 				'pages': pages,
+				**({'filtry': params['filtry']} if params.get('filtry') else {}),
+				**({'dostawcy': params['dostawcy']} if params.get('dostawcy') else {}),
 			}, ensure_ascii=False),
 			'payload_response': json.dumps({
 				'pages': pages,
@@ -2285,6 +2325,8 @@ class CommunicationLog(models.Model):
 			f"{created_count} nowych, {skipped_count} pominiętych")
 		if skipped_reasons:
 			message += " (" + ", ".join(f"{powod}: {ile}" for powod, ile in skipped_reasons.items()) + ")"
+		if params.get('filtr_importu'):
+			message += self._ksef_opis_filtra_zadania(params)
 		if limit_reached:
 			message += (f". Osiągnięto limit {max_pages} stron - pozostałe faktury zostaną pobrane "
 				f"przy następnym imporcie")
@@ -5161,6 +5203,11 @@ class CommunicationLog(models.Model):
 			self._ksef_paczki_sprzatnij()
 		except Exception as e:
 			_logger.warning("[KSeF Import] Sprzątanie katalogów paczek nieudane: %s", e)
+		# Odtworzenie sprzedaży (#44): wyjątki od daty blokady odwoływane po zakończeniu zadań
+		try:
+			self.env['communication.log']._ksef_odtworzenie_odwolaj_wyjatki()
+		except Exception as e:
+			_logger.warning("[KSeF Import] Odwołanie wyjątków od daty blokady nieudane: %s", e)
 		
 		# 1. Znajdź aktywnych providerów KSeF
 		ksef_providers = self.env['communication.provider'].search([
@@ -5282,6 +5329,7 @@ class CommunicationLog(models.Model):
 		existing_jobs = self.env['communication.log'].search([
 			('provider_id', '=', provider.id),
 			('ksef_operation', '=', 'import_list'),
+			('ksef_odtworzenie', '=', False),		# odtworzenie sprzedaży (#44) nie wstrzymuje importu zakupów
 			('state', 'not in', ['completed', 'failed', 'error']),
 			('create_date', '>=', cutoff_time),
 			('company_id', '=', provider.company_id.id)
@@ -5599,12 +5647,15 @@ class CommunicationProviderKsef(models.Model):
 	)
 
 	import_subject_type = fields.Selection([
-		('SUBJECT1', 'Faktury wystawione'),
-		('SUBJECT2', 'Faktury odebrane'),
+		('SUBJECT1', 'Faktury sprzedażowe (wystawione)'),
+		('SUBJECT2', 'Faktury zakupowe (otrzymane)'),
 	], 
 		string="Typ faktur do importu",
 		default='SUBJECT2',
-		help="SUBJECT2 = faktury które do nas przyszły (odebrane)"
+		help="Faktury zakupowe (otrzymane) – faktury, w których firma jest nabywcą (KSeF: Podmiot 2).\n"
+			 "Faktury sprzedażowe (wystawione) – faktury, w których firma jest sprzedawcą (KSeF: Podmiot 1). "
+			 "UWAGA: automatyczny import odtwarza je w Odoo jako zaksięgowane faktury sprzedaży (pierwszy dziennik "
+			 "sprzedaży). Jednorazowe odtworzenie sprzedaży za okres – przyciskiem „Odtwórz sprzedaż z KSeF”."
 	)
 
 	import_mode = fields.Selection([

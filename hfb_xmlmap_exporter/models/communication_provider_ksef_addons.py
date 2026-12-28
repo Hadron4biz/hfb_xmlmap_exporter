@@ -454,13 +454,15 @@ class CommunicationLog(models.Model):
 			rodzaj = 'KOR'  # domyślnie
 		
 		values['ksef_rodzaj_faktury'] = rodzaj
-		values['move_type'] = 'in_refund'
+		values['move_type'] = self._ksef_typy_dokumentu(korekta=True)[0]
+		# kontrahent: zakup - sprzedawca (Podmiot1), sprzedaż (#44) - nabywca (Podmiot2)
+		strona = 'Podmiot2' if self._ksef_odtwarzana_sprzedaz() else 'Podmiot1'
 		
 		# 2. Znajdź partnera (Podmiot1) - BEZPOŚREDNIO z XML
 		partner_nip = None
 		for xpath in [
-			'.//Podmiot1//NIP',
-			f'.//{{http://crd.gov.pl/wzor/2025/06/25/13775/}}Podmiot1//{{http://crd.gov.pl/wzor/2025/06/25/13775/}}NIP',
+			f'.//{strona}//NIP',
+			f'.//{{http://crd.gov.pl/wzor/2025/06/25/13775/}}{strona}//{{http://crd.gov.pl/wzor/2025/06/25/13775/}}NIP',
 		]:
 			partner_nip = self._extract_direct_value(xml_root, xpath)
 			if partner_nip:
@@ -491,10 +493,13 @@ class CommunicationLog(models.Model):
 			values['ksef_numer_korygowanej'] = corrected_ksef_number
 			
 			# Szukaj faktury do skorygowania
-			corrected_invoice = self.env['account.move'].search([
+			domena = [
 				('ksef_number', '=', corrected_ksef_number),
 				('company_id', '=', self.company_id.id),
-			], limit=1)
+			]
+			if self._ksef_odtwarzana_sprzedaz():		# #44: korekta sprzedaży - faktura sprzedaży
+				domena.append(('move_type', '=', 'out_invoice'))
+			corrected_invoice = self.env['account.move'].search(domena, limit=1)
 			
 			if corrected_invoice:
 				values['reversed_entry_id'] = corrected_invoice.id
@@ -549,16 +554,15 @@ class CommunicationLog(models.Model):
 		if lines_values:
 			values['invoice_line_ids'] = lines_values
 			_logger.debug("Added %d correction lines (with notes)", len(lines_values))
+		# Kierunek korekty (2.106): zmniejszenie - korekta (refund) z kwotą dodatnią, zwiększenie - faktura
+		self._ksef_ustaw_kierunek_korekty(values)
 		
 		# 7. Domyślne wartości
 		if 'company_id' not in values:
 			values['company_id'] = self.env.company.id
 		
 		if 'journal_id' not in values:
-			journal = self.env['account.journal'].search([
-				('type', '=', 'purchase'),
-				('company_id', '=', self.company_id.id),
-			], limit=1)
+			journal = self._ksef_dziennik_odtworzenia()
 			if journal:
 				values['journal_id'] = journal.id
 		
@@ -576,6 +580,34 @@ class CommunicationLog(models.Model):
 		_logger.debug("- Special fields: %s", [k for k in values.keys() if 'ksef' in k])
 
 		return values
+
+	def _ksef_ustaw_kierunek_korekty(self, values):
+		"""Typ dokumentu i znaki pozycji korekty wg zmiany wartości (2.106).
+
+		Pozycje korekty powstają w konwencji faktury: „stan przed” ujemny, „stan po” dodatni, więc suma
+		pozycji = zmiana netto. Korekta zmniejszająca (zmiana ≤ 0) w Odoo jest korektą (in_refund /
+		out_refund), w której kwoty są dodatnie – znaki pozycji są odwracane („przed” dodatnie, „po”
+		ujemne). Korekta zwiększająca (zmiana > 0) jest fakturą (in_invoice / out_invoice) z rodzajem
+		KOR, bez odwrócenia znaków i bez reversed_entry_id (powiązanie z fakturą korygowaną zostaje
+		w numerze faktury korygowanej).
+		"""
+		pozycje = [
+			v for _c, _i, v in values.get('invoice_line_ids') or []
+			if isinstance(v, dict) and v.get('display_type') not in ('line_note', 'line_section')
+		]
+		zmiana = sum(
+			(v.get('quantity') or 0.0) * (v.get('price_unit') or 0.0) * (1 - (v.get('discount') or 0.0) / 100)
+			for v in pozycje
+		)
+		if round(zmiana, 2) > 0:
+			values['move_type'] = self._ksef_typy_dokumentu(korekta=False)[0]
+			values.pop('reversed_entry_id', None)
+			_logger.debug("Korekta zwiększająca (%.2f) - faktura %s", zmiana, values['move_type'])
+			return
+		values['move_type'] = self._ksef_typy_dokumentu(korekta=True)[0]
+		for v in pozycje:
+			if v.get('quantity'):
+				v['quantity'] = -v['quantity']
 
 	def _process_correction_lines_with_notes(self, xml_root, ns=None):
 		"""
@@ -792,7 +824,7 @@ class CommunicationLog(models.Model):
 		"""
 		messages = []
 		if rodzaj not in ('VAT', 'ZAL', 'ROZ') or invoice.state != 'draft' \
-				or invoice.move_type not in ('in_invoice', 'in_refund'):
+				or invoice.move_type not in ('in_invoice', 'in_refund', 'out_invoice', 'out_refund'):
 			return messages
 		if invoice.currency_id != invoice.company_id.currency_id:
 			return messages
@@ -807,7 +839,8 @@ class CommunicationLog(models.Model):
 				return None
 
 		currency = invoice.currency_id
-		sign = 1 if invoice.move_type == 'in_invoice' else -1
+		# znak linii podatku: zakup / korekta sprzedaży - Wn (+), sprzedaż / korekta zakupu - Ma (-)
+		sign = 1 if invoice.move_type in ('in_invoice', 'out_refund') else -1
 		for tag, rate in self.KSEF_TAX_SUMMARY_FIELDS:
 			document_vat = fa_amount(tag)
 			if document_vat is None:
@@ -871,7 +904,7 @@ class CommunicationLog(models.Model):
 			list: komunikaty do historii faktury
 		"""
 		messages = []
-		if rodzaj != 'ROZ' or invoice.state != 'draft' or invoice.move_type != 'in_invoice':
+		if rodzaj != 'ROZ' or invoice.state != 'draft' or invoice.move_type not in ('in_invoice', 'out_invoice'):
 			return messages
 
 		def fa_amount(tag):
@@ -891,7 +924,7 @@ class CommunicationLog(models.Model):
 
 		currency = invoice.currency_id
 		zal_moves = invoice.ksef_related_zal_ids.filtered(
-			lambda m: m.move_type == 'in_invoice' and m.company_id == invoice.company_id)
+			lambda m: m.move_type == invoice.move_type and m.company_id == invoice.company_id)
 		zal_label = ', '.join(zal_numbers or zal_moves.mapped('ksef_number')) or _('brak numeru')
 
 		def has_rate(line, rate):
@@ -948,7 +981,7 @@ class CommunicationLog(models.Model):
 
 	def _ksef_check_imported_total(self, invoice, xml_root, rodzaj):
 		"""Ostrzeżenie, gdy kwota do zapłaty w Odoo różni się od P_15 dokumentu."""
-		if rodzaj not in ('VAT', 'ZAL', 'ROZ') or invoice.move_type != 'in_invoice':
+		if rodzaj not in ('VAT', 'ZAL', 'ROZ') or invoice.move_type not in ('in_invoice', 'out_invoice'):
 			return []
 		found = xml_root.xpath("//*[local-name()='Fa']/*[local-name()='P_15']")
 		try:
@@ -1300,15 +1333,28 @@ class CommunicationLog(models.Model):
 			
 			_logger.debug("Importing invoice %s with template %s", log.ksef_invoice_number or log.file_name, template.name)
 			
-			# Faktura, w której sprzedawcą jest firma importująca, nie jest zakupem
-			log._check_seller_is_not_company(xml_root)
-			# ... ani faktura wystawiona na inną firmę (nabywca: Podmiot2 / Podmiot3)
-			log._check_buyer_is_company(xml_root)
+			sprzedaz = log._ksef_odtwarzana_sprzedaz()
+			if sprzedaz:
+				# Odtwarzanie sprzedaży (#44): sprzedawcą firma logu, nabywcą inny podmiot
+				log._ksef_sprawdz_strony_sprzedazy(xml_root)
+			else:
+				# Faktura, w której sprzedawcą jest firma importująca, nie jest zakupem
+				log._check_seller_is_not_company(xml_root)
+				# ... ani faktura wystawiona na inną firmę (nabywca: Podmiot2 / Podmiot3)
+				log._check_buyer_is_company(xml_root)
 
 			# Sprawdź czy faktura już istnieje (numer KSeF albo hash pliku XML)
 			xml_hash = log._ksef_xml_hash(decoded_data)
 			existing = log._find_existing_imported_move(xml_hash)
 			
+			pominieta_w_odoo = False
+			if not existing and sprzedaz:
+				# #44, etap 3: faktura sprzedaży już w Odoo bez numeru KSeF (P_2 i nabywca z XML)
+				existing = log._ksef_faktura_w_odoo_z_xml(xml_root)
+				if existing:
+					pominieta_w_odoo = True
+					log._ksef_wpis_faktura_w_odoo(existing, log.ksef_invoice_number, log.ksef_metadane_faktury)
+
 			if existing:
 				_logger.info("Invoice KSeF %s already exists as %s", log.ksef_invoice_number or log.file_name, existing.id)
 
@@ -1320,6 +1366,8 @@ class CommunicationLog(models.Model):
 					'state': 'received',
 					'ksef_status': 'success',
 					'ksef_operation': 'completed',
+					**({'provider_message': _("Pominięta – faktura %s już w Odoo bez numeru KSeF") % existing.name}
+						if pominieta_w_odoo else {}),
 				})
 				return existing
 			
@@ -1355,6 +1403,16 @@ class CommunicationLog(models.Model):
 			
 			# WALIDACJA I UZUPEŁNIENIE DANYCH
 			
+			# 1. Sprzedaż (#44): kontrahent z Podmiot2 - także gdy szablon podał partnera (Podmiot1 = firma)
+			if sprzedaz:
+				partner = log._create_or_get_partner_from_xml(xml_root, party_type='Podmiot2')
+				if partner:
+					invoice_values['partner_id'] = partner.id
+				invoice_values.update(log._ksef_wartosci_sprzedazy())
+				# data księgowania = data wystawienia (P_1), nie data sprzedaży ani dzień odtworzenia
+				if invoice_values.get('invoice_date'):
+					invoice_values['date'] = invoice_values['invoice_date']
+
 			# 1. Dla faktur zakupowych - partner
 			if invoice_values.get('move_type') in ('in_invoice', 'in_refund'):
 				if 'partner_id' not in invoice_values:
@@ -1378,11 +1436,8 @@ class CommunicationLog(models.Model):
 			if 'company_id' not in invoice_values:
 				invoice_values['company_id'] = self.env.company.id
 			
-			if 'journal_id' not in invoice_values:
-				journal = self.env['account.journal'].search([
-					('type', '=', 'purchase'),
-					('company_id', '=', log.company_id.id),
-				], limit=1)
+			if 'journal_id' not in invoice_values or sprzedaz:
+				journal = log._ksef_dziennik_odtworzenia()
 				if journal:
 					invoice_values['journal_id'] = journal.id
 
@@ -1508,6 +1563,11 @@ class CommunicationLog(models.Model):
 				invoice.ksef_log_id = log
 				if not invoice.ksef_invoice_hash:
 					invoice.ksef_invoice_hash = xml_hash
+
+				# Sprzedaż (#44): zaksięgowanie (numer z sekwencji dziennika) i wpis w historii
+				if sprzedaz:
+					ostrzezenie = log._ksef_zaksieguj_odtworzona(invoice)
+					log._ksef_wpis_odtworzenia(invoice, invoice.ref, ostrzezenie)
 
 				_logger.debug(
 					"## ZAPISANA invoice %s\nlog.ksef_status = %s\ninvoice.ksef_process_state = %s",
@@ -1978,8 +2038,11 @@ class CommunicationLog(models.Model):
 		
 		base_info = mapping.get(rodzaj_norm, mapping["VAT"])  # Domyślnie VAT
 		
+		move_type = base_info['move_type']
+		if self._ksef_odtwarzana_sprzedaz():		# #44: sprzedaż - out_invoice / out_refund
+			move_type = move_type.replace('in_', 'out_', 1)
 		result = {
-			'move_type': base_info['move_type'],
+			'move_type': move_type,
 			'name_field': base_info['name_field'],
 			'special_fields': {
 				'ksef_is_advance': base_info.get('is_advance', False),
@@ -2008,12 +2071,19 @@ class CommunicationLog(models.Model):
 		if rodzaj in ['KOR', 'KOR_ZAL', 'KOR_ROZ']:
 			corrected_number = self._extract_value_by_path(xml_root, './/NrKSeFFaKorygowanej')
 			if corrected_number:
-				corrected_invoice = self.env['account.move'].search([
+				domena = [
 					'|',
 					('ref', '=', corrected_number),
 					('ksef_number', '=', corrected_number),
 					('move_type', '=', 'in_invoice'),
-				], limit=1)
+				]
+				if self._ksef_odtwarzana_sprzedaz():		# #44: faktura sprzedaży tej firmy
+					domena = [
+						('ksef_number', '=', corrected_number),
+						('move_type', '=', 'out_invoice'),
+						('company_id', '=', self.company_id.id),
+					]
+				corrected_invoice = self.env['account.move'].search(domena, limit=1)
 				
 				if corrected_invoice:
 					fields['reversed_entry_id'] = corrected_invoice.id
@@ -2329,7 +2399,7 @@ class CommunicationLog(models.Model):
 		# 0. Nazwa podatku zgodna z TStawkaPodatku (np. "23", "zw", "np I") - #9
 		tax = self.env['account.tax'].search([
 			('name', '=', tax_name),
-			('type_tax_use', 'in', ['purchase', 'all']),
+			('type_tax_use', 'in', [self._ksef_typ_podatkow(), 'all']),
 			('company_id', '=', self.company_id.id),
 			('active', '=', True),
 		], limit=1)
@@ -2342,7 +2412,7 @@ class CommunicationLog(models.Model):
 			
 			tax = self.env['account.tax'].search([
 				('amount', '=', tax_rate),
-				('type_tax_use', 'in', ['purchase', 'all']),
+				('type_tax_use', 'in', [self._ksef_typ_podatkow(), 'all']),
 				('company_id', '=', self.company_id.id),
 				('active', '=', True),
 			], limit=1)
@@ -2363,7 +2433,7 @@ class CommunicationLog(models.Model):
 		for term in search_terms:
 			tax = self.env['account.tax'].search([
 				('name', 'ilike', term),
-				('type_tax_use', 'in', ['purchase', 'all']),
+				('type_tax_use', 'in', [self._ksef_typ_podatkow(), 'all']),
 				('company_id', '=', self.company_id.id),
 				('active', '=', True),
 			], limit=1)
@@ -2387,7 +2457,7 @@ class CommunicationLog(models.Model):
 				for odoo_name in odoo_names:
 					tax = self.env['account.tax'].search([
 						('name', 'ilike', odoo_name),
-						('type_tax_use', 'in', ['purchase', 'all']),
+						('type_tax_use', 'in', [self._ksef_typ_podatkow(), 'all']),
 						('company_id', '=', self.company_id.id),
 						('active', '=', True),
 					], limit=1)
@@ -2601,7 +2671,7 @@ class CommunicationLog(models.Model):
 		self.ensure_one()
 		Move = self.env['account.move']
 		domain = [
-			('move_type', 'in', ('in_invoice', 'in_refund')),
+			('move_type', 'in', self._ksef_typy_dokumentu()),
 			('company_id', '=', self.company_id.id),
 		]
 		if self.ksef_invoice_number:

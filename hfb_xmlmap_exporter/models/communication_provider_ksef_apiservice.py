@@ -1190,7 +1190,7 @@ class ProviderKsefApiService:
 	# --------------------- IMPORT INVOICE --------------------
 
 	def get_received_invoices(self, date_from, date_to=None, page_size=100, page_offset=0,
-			date_type="PermanentStorage", sort_order="Asc", subject_type="Subject2"):
+			date_type="PermanentStorage", sort_order="Asc", subject_type="Subject2", filtry=None):
 		"""
 		Pobiera jedną stronę listy metadanych faktur z KSeF (subject_type: Subject1 - wystawione,
 		Subject2 - otrzymane).
@@ -1215,6 +1215,7 @@ class ProviderKsefApiService:
 		payload = {
 			"subjectType": subject_type,
 			"dateRange": date_range,
+			**(filtry or {}),		# dodatkowe filtry InvoiceQueryFilters (odtworzenie sprzedaży, #44)
 		}
 
 		params = {
@@ -1238,7 +1239,8 @@ class ProviderKsefApiService:
 				"error": str(e),
 			}
 
-	def zlec_paczke_faktur(self, date_from, date_to, date_type="PermanentStorage", subject_type="Subject2"):
+	def zlec_paczke_faktur(self, date_from, date_to, date_type="PermanentStorage", subject_type="Subject2",
+			filtry=None):
 		"""
 		Zlecenie przygotowania paczki faktur (#32): POST /invoices/exports – filtr jak dla listy faktur,
 		paczka szyfrowana nowym kluczem AES-256 (klucz zaszyfrowany kluczem MF). KSeF przygotowuje paczkę
@@ -1258,6 +1260,7 @@ class ProviderKsefApiService:
 		filters = {
 			"subjectType": subject_type,
 			"dateRange": date_range,
+			**(filtry or {}),		# dodatkowe filtry InvoiceQueryFilters (odtworzenie sprzedaży, #44)
 		}
 		try:
 			klucz, iv, encryption = self._nowy_klucz_symetryczny()

@@ -622,7 +622,7 @@ class AccountMoveKsef(models.Model):
 
 		return "\n".join(lines) if lines else "Operacja zakończona błędem"
 
-	@api.depends('ksef_log_id.ksef_status', 'ksef_log_id.provider_message')
+	@api.depends('ksef_log_id.ksef_status', 'ksef_log_id.provider_message', 'ksef_odtworzona')
 	def _compute_ksef_ui_state(self):
 		for move in self:
 			log = move.ksef_log_id
@@ -663,7 +663,9 @@ class AccountMoveKsef(models.Model):
 			# 4. Sukces Import
 			if log.ksef_operation == 'completed' and log.direction == 'import':
 				move.ksef_process_state = 'imported'
-				if log.provider_type == 'localdir':
+				if move.ksef_odtworzona:
+					move.ksef_process_message = "Faktura odtworzona z KSeF"
+				elif log.provider_type == 'localdir':
 					move.ksef_process_message = "Faktura zaimportowana z katalogu LocalDir"
 				else:
 					move.ksef_process_message = "Faktura zaimportowana z KSeF"
