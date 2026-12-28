@@ -1,5 +1,15 @@
 # Historia zmian
 
+## [2.120] – 2026-12-28
+
+Wersja modułu: `20.0.2.120`. Firma zagraniczna z polskim NIP-em (#45).
+
+- Import: nowy kontrahent z polem `NIP` w XML i krajem innym niż Polska jest zapisywany z prefiksem `PL`. Bez prefiksu
+  Odoo przyjmowało numer np. jako niemiecki, a faktura sprzedaży dla tej firmy miała w XML VAT UE zamiast NIP.
+- Weryfikacja faktury ostrzega (bez blokowania), gdy numer nabywcy zagranicznego bez prefiksu wygląda na polski NIP.
+- Biała lista VAT: numer z prefiksem innego kraju nie jest wysyłany do MF jako polski NIP.
+- Istniejący kontrahenci bez zmian – prefiks `PL` trzeba dopisać na karcie. Bez migracji.
+
 ## [2.119] – 2026-12-28
 
 Wersja modułu: `20.0.2.119`. `AUTHOR.md` napisany od nowa.

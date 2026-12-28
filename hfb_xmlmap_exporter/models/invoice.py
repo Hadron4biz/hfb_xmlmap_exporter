@@ -42,6 +42,7 @@ from odoo import release
 import io
 import uuid
 from lxml import etree
+from stdnum.pl import nip as stdnum_nip
 import base64
 from markupsafe import Markup, escape
 
@@ -469,6 +470,22 @@ class AccountMove(models.Model):
 					) % {'numer': numer})
 		return errors
 
+	def _ksef_business_warnings(self):
+		"""Ostrzeżenia pokazywane przy weryfikacji - nie blokują dokumentu."""
+		self.ensure_one()
+		if self.move_type not in ('out_invoice', 'out_refund'):
+			return []
+		# #45: polski NIP firmy zagranicznej bez prefiksu PL trafia do XML jako numer zagraniczny (VAT UE)
+		nabywca = self.partner_id
+		numer = re.sub(r'[^0-9A-Z]', '', (nabywca.vat or nabywca.parent_id.vat or '').upper())
+		kraj = nabywca.country_id
+		if kraj and kraj.code != 'PL' and re.fullmatch(r'[0-9]{10}', numer) and stdnum_nip.is_valid(numer):
+			return [_(
+				"Numer %(vat)s nabywcy %(buyer)s (kraj: %(kraj)s) wygląda na polski NIP, a w XML jest numerem "
+				"zagranicznym. Jeśli to polski NIP, dopisz prefiks na karcie kontrahenta: PL%(vat)s."
+			) % {'vat': numer, 'buyer': nabywca.display_name, 'kraj': kraj.name}]
+		return []
+
 	def button_draft(self):
 		res = super().button_draft()
 		# 2.52: po cofnięciu do szkicu dane faktury mogą się zmienić - weryfikacja do powtórzenia przed wysyłką
@@ -586,6 +603,12 @@ class AccountMove(models.Model):
 			color = "danger"
 			_logger.warning("Faktura %s nie spełnia wymagań XSD, błędy: %s", self.name, len(raw_errors))
 			state = "invalid"
+
+		ostrzezenia = self._ksef_business_warnings()
+		if ostrzezenia:
+			msg += "\n\n" + "\n".join(f"⚠️ {o}" for o in ostrzezenia)
+			if state == "valid":
+				color = "warning"
 
 		if xml_bytes:
 			_logger.debug("źródło XML:\n%s", xml_bytes.decode("utf-8"))
