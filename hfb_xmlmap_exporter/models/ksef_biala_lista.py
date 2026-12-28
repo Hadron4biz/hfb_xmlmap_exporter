@@ -47,11 +47,9 @@ RODZAJE_ZAKUP = ("in_invoice", "in_refund")
 
 
 def normalizuj_nip(nip):
-	"""NIP: same cyfry, bez prefiksu kraju PL."""
-	nip = (nip or "").strip().upper()
-	if nip.startswith("PL"):
-		nip = nip[2:]
-	return re.sub(r"\D", "", nip)
+	"""NIP bez separatorów i prefiksu PL; numer z prefiksem innego kraju zachowuje litery (#45) - to nie polski NIP."""
+	nip = re.sub(r"[^0-9A-Z]", "", (nip or "").upper())
+	return nip[2:] if nip.startswith("PL") else nip
 
 
 def normalizuj_rachunek(rachunek):
@@ -91,7 +89,7 @@ class KsefBialaLista(models.Model):
 	def _ksef_zapytanie_mf(self, nip, rachunek, dzien):
 		"""Zapytanie do API MF. Zwraca słownik wartości rekordu (bez move_id). Bez wyjątków - błąd = status error."""
 		wynik = {"data_sprawdzenia": dzien, "nip": nip, "rachunek": rachunek}
-		if len(nip) != 10:
+		if not re.fullmatch(r"[0-9]{10}", nip):
 			return dict(wynik, status="error", komunikat=_("Niepoprawny NIP (%s) - sprawdzenie niemożliwe.") % (nip or "brak"))
 		if not rachunek:
 			return self._ksef_zapytanie_mf_nip(nip, dzien, wynik)

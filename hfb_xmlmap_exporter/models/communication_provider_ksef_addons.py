@@ -1217,6 +1217,10 @@ class CommunicationLog(models.Model):
 					], limit=1)
 					if country:
 						partner_vals['country_id'] = country.id
+						# Polski NIP firmy z siedzibą za granicą (#45): z prefiksem PL - bez niego Odoo może
+						# uznać 10 cyfr za numer krajowy (DE), a eksport dałby VAT UE zamiast NIP
+						if nip and country.code != 'PL' and nip.isdigit():
+							partner_vals['vat'] = f"PL{nip}"
 						_logger.debug("Mapped country code %s to %s", kod_kraju, country.name)
 					else:
 						_logger.warning("Country not found for code: %s", kod_kraju)
