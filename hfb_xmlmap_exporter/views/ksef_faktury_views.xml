@@ -23,6 +23,9 @@
 				<separator/>
 				<filter name="ksef_z_numerem" string="Z numerem KSeF" domain="[('ksef_number', '!=', False)]"/>
 				<filter name="ksef_bez_numeru" string="Bez numeru KSeF" domain="[('ksef_number', '=', False)]"/>
+				<filter name="ksef_odtworzone" string="Odtworzone z KSeF" domain="[('ksef_odtworzona', '=', True)]"/>
+				<filter name="ksef_odtworzone_projekt" string="Odtworzone z KSeF – niezaksięgowane"
+						domain="[('ksef_odtworzona', '=', True), ('state', '=', 'draft')]"/>
 				<filter name="group_ksef_rodzaj" string="Rodzaj faktury KSeF" context="{'group_by': 'ksef_rodzaj_faktury'}"/>
 			</xpath>
 		</field>

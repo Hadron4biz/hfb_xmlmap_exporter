@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+	<!-- „Odtwórz sprzedaż z KSeF” (#44, etap 2) -->
+	<record id="view_ksef_odtworzenie_sprzedazy_wizard_form" model="ir.ui.view">
+		<field name="name">ksef.odtworzenie.sprzedazy.wizard.form</field>
+		<field name="model">ksef.odtworzenie.sprzedazy.wizard</field>
+		<field name="arch" type="xml">
+			<form string="Odtwórz sprzedaż z KSeF">
+				<field name="konfiguracja_id" invisible="1"/>
+				<field name="firma_id" invisible="1"/>
+				<field name="wymaga_wyjatku" invisible="1"/>
+				<field name="twarda_blokada" invisible="1"/>
+				<p>
+					Moduł pobierze z KSeF faktury <strong>wystawione</strong> przez firmę w wybranym okresie dat wystawienia
+					i odtworzy je jako zaksięgowane faktury sprzedaży (numer z sekwencji dziennika, numer z dokumentu
+					w polu „Odnośnik”, data księgowania = data wystawienia), oznaczone jako wysłane do KSeF.
+					Faktury już obecne w Odoo z tym numerem KSeF są pomijane. Import zakupów działa bez zmian.
+				</p>
+				<group>
+					<group>
+						<field name="data_od"/>
+						<field name="data_do"/>
+						<field name="dziennik_id" options="{'no_create': True}"/>
+					</group>
+				</group>
+				<group string="Zawęź">
+					<group string="Rodzaje faktur">
+						<field name="rodzaj_vat"/>
+						<field name="rodzaj_kor"/>
+						<field name="rodzaj_zal"/>
+						<field name="rodzaj_roz"/>
+						<field name="rodzaj_upr"/>
+						<field name="rodzaj_kor_zal"/>
+						<field name="rodzaj_kor_roz"/>
+					</group>
+					<group string="Nabywca i numer">
+						<field name="nabywca_ids" widget="many2many_tags" options="{'no_create': True}"/>
+						<field name="numer_faktury" invisible="numer_ksef"/>
+						<field name="numer_ksef" invisible="numer_faktury"/>
+					</group>
+				</group>
+				<div class="alert alert-danger" role="alert" invisible="not twarda_blokada">
+					Okres obejmuje twarda data blokady – Odoo nie dopuszcza w nim księgowania. Wybierz okres po tej dacie.
+				</div>
+				<group string="Daty blokady" invisible="not blokady_opis">
+					<field name="blokady_opis" nolabel="1" colspan="2" readonly="1"/>
+					<field name="utworz_wyjatek" invisible="not wymaga_wyjatku or twarda_blokada"/>
+					<field name="waznosc_godz" invisible="not utworz_wyjatek"/>
+				</group>
+				<footer>
+					<button name="action_utworz_zadania" type="object" string="Utwórz zadania" class="btn-primary"/>
+					<button string="Anuluj" special="cancel" class="btn-secondary"/>
+				</footer>
+			</form>
+		</field>
+	</record>
+</odoo>

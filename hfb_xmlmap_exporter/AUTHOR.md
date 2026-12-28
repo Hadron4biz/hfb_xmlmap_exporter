@@ -1,50 +1,43 @@
 # Od autora
 
-### Niniejsze oprogramowanie powstało jako odpowiedź na brak uniwersalnego narzędzia do obsługi wysyłki i odbioru faktur poprzez KSeF w wersji 2.0 dla środowisk Odoo, obserwowany w październiku i listopadzie 2025 r.
+XET Base powstał, bo jesienią 2025 r. brakowało uniwersalnego narzędzia do wysyłki i odbioru faktur
+przez KSeF 2.0 w Odoo. Przepisy podatkowe w Polsce zmieniają się często, zmienia się też samo Odoo.
+Dlatego od początku chciałem, aby zmiana struktury dokumentu była zmianą konfiguracji, a nie kodu.
 
-Celem było stworzenie rozwiązania umożliwiającego spójne zarządzanie zmianami w konfiguracji eksportowanych dokumentów faktur w postaci plików XML, bez konieczności ingerencji w kod aplikacji.
+## Format XET
 
-Prace nad wersją prototypową zakończyły sie w styczniu 2026 r.
-Wersja 1.0, przeznaczona dla Odoo w wersjach 15, 16, 17 oraz 18+, została wydana w marcu 2026 r.
+Tak powstał XET – format szablonów, które łączą strukturę opisaną schematem XSD z danymi w Odoo.
+Szablon określa dla każdego elementu XML jego miejsce w dokumencie, warunek użycia, sposób ustalenia
+wartości i reguły walidacji. Szablony można eksportować, importować i przenosić między instancjami,
+a więc także wymieniać się nimi między zespołami wdrożeniowymi.
 
-Uwzględniając wysoką zmienność przepisów fiskalnych w Rzeczypospolitej Polskiej na przestrzeni ostatnich dekad, jak również zmienność samego oprogramowania, opracowałem format wymiany informacji XET.
-Format ten służy do generowania dokumentów w Odoo na podstawie schematów XSD.
-Pliki w formacie XET stanowią szablony mapowania struktur opisanych w XSD na struktury danych Odoo.
+## Otwarty kod
 
----
+XET Base jest i pozostaje projektem open source, na licencji AGPL-3.
 
-#### Elementy struktury XML jako węzły, dla których definiowane są
-- lokalizacja w strukturze wynikowej,
-- warunki walidacji,
-- warunki użycia (renderowania),
-- sposób ustalenia wartości zwracanej.
+Moduł, który wysyła faktury do systemu państwowego, powinien dać się sprawdzić. Każdy może przeczytać,
+co dokładnie trafia do KSeF, uruchomić moduł u siebie, dostosować go i rozwijać dalej na zasadach licencji.
+Firma, która go używa, nie jest uzależniona od jednego dostawcy.
 
-#### Przygotowane szablony mogą być eksportowane oraz importowane pomiędzy instancjami Odoo, co umożliwia
-- centralne przygotowanie konfiguracji,
-- przenoszenie konfiguracji pomiędzy środowiskami,
-- weryfikację poprawności generowanych dokumentów XML,
-- wymianę szablonów między zespołami wdrożeniowymi.
+Zgłoszenia błędów, uwagi i propozycje zmian są mile widziane:
+https://github.com/Hadron4biz/hfb_xmlmap_exporter
 
-#### Na oprogramowanie modułu składają się trzy główne komponenty
-- moduł zarządzania konfiguracją szablonów XET,
-- moduł dostawców i komunikacji API,
-- moduł generowania dokumentów XML.
+Nazwy „XET” i „Hadron for Business” są zastrzeżonymi znakami towarowymi. Zakres licencji opisują
+nagłówki plików źródłowych.
 
-#### Z uwagi na ograniczony czas realizacji oraz dostępne zasoby, wersja 1.0 obejmuje
-- dostawców API: lokalny katalog oraz KSeF,
-- podstawowy generator dokumentów XML oparty o XET na potrzeby KSeF,
-- klienta Java (oficjalne SDK Ministerstwa Finansów) do wysyłki i importu faktur VAT z KSeF,
-- wbudowanego klienta Odoo (Python) do wysyłki i importu faktur VAT z KSeF – oba klienty uwierzytelniają się podpisem XAdES certyfikatem KSeF,
-- obsługę certyfikatów KSeF generowanych w środowisku aplikacji KSeF Ministerstwa Finansów Rzeczypospolitej Polskiej.
+## Wersja 2.x
 
-#### Dalszy rozwój modułu
-- integracja z systemami LLM/ML w zakresie wspomagania procesu analizy XSD → XET, oferowania dokumentów kontekstowych, automatyzacji procesu komunikacji poprzez API dostawców,
-- wsparcie obsługi innych dostawców API
+Wersja 2.x jest rozwijana dla Odoo 18, 19 i 20. Obejmuje między innymi:
 
----
+- wysyłkę i import faktur FA(3) oraz UPO,
+- logowanie certyfikatem albo tokenem KSeF,
+- tryby offline z kodami QR, terminami dosłania i stanem KSeF z Latarni,
+- import listą i paczkami, z filtrem rodzajów faktur i dostawców,
+- odtwarzanie faktur sprzedaży z KSeF,
+- korekty, faktury zaliczkowe i rozliczeniowe oraz wiele podmiotów trzecich,
+- weryfikację rachunków na białej liście VAT.
 
-Uwzględniając powyższe, oprogramowanie w wersji 1.0 nie jest wolne od ograniczeń typowych dla wczesnego etapu rozwoju.
-Pomimo to, moduł realizuje założone funkcje i stanowi bazę do dalszego rozwoju.
+KSeF jest pierwszym zastosowaniem formatu XET, ale nie jedynym możliwym. Ten sam mechanizm może służyć
+do wymiany innych dokumentów XML i EDI.
 
 Andrzej Wiśniewski
-

@@ -35,7 +35,7 @@ class TestUpoIPodglad(KsefTestCommon):
 		return UPO_XML.replace(b"{numer}", faktura.ksef_number.encode()).replace(b"{faktura}", faktura.name.encode())
 
 	def test_upo_zalacznik_i_pobranie(self):
-		"""UPO po sprawdzeniu statusu: nazwa z numerem KSeF, typ XML, akcja 'UPO KSeF (pobierz)' je znajduje."""
+		"""UPO po sprawdzeniu statusu: nazwa z numerem KSeF, typ XML, akcja „Drukuj potwierdzenie odbioru (UPO)” je znajduje."""
 		faktura, log = self._wyslana()
 		numer = faktura.ksef_number
 		upo = self._upo(faktura)
@@ -109,6 +109,25 @@ class TestUpoIPodglad(KsefTestCommon):
 		except Exception as e:  # noqa: BLE001 - kontroler Odoo łapie każdy wyjątek i zwraca błąd raportu
 			self.fail(f"print_report_name „{raport.print_report_name}” nie jest poprawnym wyrażeniem: {e!r}")
 		self.assertEqual(nazwa, f"KSeF-{faktura.ksef_number}")
+
+	def test_wydruki_ksef_w_podmenu_drukuj(self):
+		"""2.111: wydruk faktury z kodem QR i UPO w podmenu „Drukuj” formularza faktury (binding_type report),
+		nie na liście akcji; nazwy bez emoji."""
+		oczekiwane = {
+			"hfb_xmlmap_exporter.action_ksef_invoice_print": "Drukuj fakturę KSeF z kodem QR",
+			"hfb_xmlmap_exporter.action_show_ksef_upo": "Drukuj potwierdzenie odbioru (UPO)",
+		}
+		przypiecia = self.env["ir.actions.actions"].get_bindings("account.move")
+		drukuj = {a["id"]: a for a in przypiecia.get("report", [])}
+		akcje = {a["id"] for a in przypiecia.get("action", [])}
+		for xmlid, nazwa in oczekiwane.items():
+			akcja = self.env.ref(xmlid)
+			self.assertEqual(akcja.binding_type, "report", xmlid)
+			self.assertIn(akcja.id, drukuj, xmlid)
+			self.assertNotIn(akcja.id, akcje, xmlid)
+			self.assertEqual(drukuj[akcja.id]["name"], nazwa)
+			self.assertEqual(drukuj[akcja.id]["binding_view_types"], "form")
+			self.assertNotIn("domain", drukuj[akcja.id])		# akcja serwerowa – bez filtra raportów w menu
 
 	def test_numer_ksef_z_upo_v4_3(self):
 		"""download_upo (Python) czyta NumerKSeFDokumentu z UPO v4-3 (przestrzeń nazw MF) i zapisuje go na fakturze."""

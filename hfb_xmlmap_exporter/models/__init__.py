@@ -81,4 +81,7 @@ from . import ksef_biala_lista						# Biała lista VAT (API MF) i ostrzeżenia M
 from . import ksef_api_limity						# Limity API KSeF: blokada po HTTP 429 (#33)
 from . import ksef_podmiot3						# Podmiot3 – wiele podmiotów trzecich (#35)
 from . import ksef_blokada_faktury				# Blokada edycji zatwierdzonej faktury (#37)
+from . import ksef_odtworzenie_sprzedazy			# Odtwarzanie faktur sprzedaży z KSeF (#44)
+from . import ksef_upo_reczne					# Ręczne pobranie UPO z KSeF (#44, 2.110)
+from . import ksef_filtr_importu				# Filtr importu faktur z KSeF (#46)
 #EoF

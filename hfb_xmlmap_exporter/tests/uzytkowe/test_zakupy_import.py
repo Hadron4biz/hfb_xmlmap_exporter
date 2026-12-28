@@ -1,6 +1,6 @@
 from odoo.tests import tagged
 
-from ..common import KsefTestCommon, znany_blad
+from ..common import KsefTestCommon
 
 
 @tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_uzytkowe")
@@ -57,12 +57,32 @@ class TestZakupyImport(KsefTestCommon):
 		self.assertEqual(zakup_kor.ksef_przyczyna_korekty, "Rabat po sprzedaży")
 		self.assertEqual(zakup_kor.reversed_entry_id, zakup)
 
-	@znany_blad("import KOR zakupu: in_refund z pozycjami 'przed' ujemnymi i 'po' dodatnimi (konwencja faktury) - "
-		"rabat 20 zł daje korektę -20/-4,60/-24,60, czyli zwiększa koszt i zobowiązanie zamiast je zmniejszać")
 	def test_import_korekty_kierunek_ksiegowania(self):
 		"""Obniżka ceny o 20 netto: korekta zakupu zmniejsza koszt o 20 i VAT naliczony o 4,60."""
 		zakup, zakup_kor = self._korekta_od_dostawcy()
 		self.assertEqual(zakup_kor.move_type, "in_refund")
+		self.assertAlmostEqual(zakup_kor.amount_untaxed, 20.0, places=2)
+		self.assertAlmostEqual(zakup_kor.amount_tax, 4.6, places=2)
+		self.assertAlmostEqual(zakup_kor.amount_total, 24.6, places=2)
+
+	def test_import_korekty_zwiekszajacej_jako_faktura(self):
+		"""Podwyżka ceny 100 -> 120 (2.106): korekta zwiększająca to faktura zakupu z rodzajem KOR, +20 netto."""
+		faktura = self.hfb_faktura(pozycje=((2, 10.0), (1, 100.0)))
+		self.hfb_nadaj_numer_ksef(faktura)
+		korekta = self.env["account.move"].browse(faktura.action_create_ksef_correction()["res_id"])
+		korekta.write({"invoice_date": "2026-11-10", "ref": "Dopłata", "ksef_correction_type": "2"})
+		korekta.invoice_line_ids.sorted("sequence")[1].price_unit = 120.0
+		korekta.action_post()
+		xml_korekta = self.hfb_xml(korekta)
+		provider = self.hfb_provider_importu()
+		self.hfb_jako_nabywca()
+
+		zakup_kor = self.hfb_importuj(xml_korekta, provider, "kor.xml")
+
+		self.assertEqual(zakup_kor.move_type, "in_invoice")
+		self.assertEqual(zakup_kor.ksef_rodzaj_faktury, "KOR")
+		self.assertFalse(zakup_kor.reversed_entry_id)
+		self.assertEqual(zakup_kor.ksef_numer_korygowanej, faktura.ksef_number)
 		self.assertAlmostEqual(zakup_kor.amount_untaxed, 20.0, places=2)
 		self.assertAlmostEqual(zakup_kor.amount_tax, 4.6, places=2)
 		self.assertAlmostEqual(zakup_kor.amount_total, 24.6, places=2)

@@ -250,7 +250,9 @@ class TestTabelaLimitowApi(KsefHttpCommon):
 		from lxml import etree
 		arch = self.env["communication.provider.ksef"].get_view(view_type="form")["arch"]
 		zakladki = [p.get("string") for p in etree.fromstring(arch).xpath("//notebook/page")]
-		self.assertEqual(zakladki.index("Limity API"), zakladki.index("Konfiguracja importu") + 1)
+		# #46: „Filtr importu” między „Konfiguracją importu” a „Limitami API”
+		self.assertEqual(zakladki.index("Filtr importu"), zakladki.index("Konfiguracja importu") + 1)
+		self.assertEqual(zakladki.index("Limity API"), zakladki.index("Filtr importu") + 1)
 		self.assertEqual(zakladki.index("Opcje"), zakladki.index("Limity API") + 1)
 		strona = etree.fromstring(arch).xpath("//page[@name='ksef_limity_api']")[0]
 		self.assertTrue(strona.xpath(".//button[@name='action_ksef_api_limity_przywroc']"))
