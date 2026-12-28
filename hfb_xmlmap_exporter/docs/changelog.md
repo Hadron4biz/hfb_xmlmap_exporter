@@ -1,5 +1,219 @@
 # Historia zmian
 
+## [2.119] – 2026-12-28
+
+Wersja modułu: `20.0.2.119`. `AUTHOR.md` napisany od nowa.
+
+- Tekst od autora dla wersji 2.x: format XET, otwarty kod (AGPL-3), zakres modułu.
+- `USER_GUIDE.md` i komentarz w kodzie importu z katalogu: przykładowy numer KSeF z NIP-em fikcyjnej firmy ACME.
+- Usunięta nieaktualna notatka `docs/other/import.info`.
+- Diagramy BPMN trybu offline: poprawiona przestrzeń nazw plików.
+- Bez zmian w kodzie, bez migracji.
+
+## [2.118] – 2026-12-28
+
+Wersja modułu: `20.0.2.118`. Instrukcja użytkownika – aktualny zrzut filtra importu (#47).
+
+- Strona 10 „Pobieranie zakupów”: zrzut zakładki **Filtr importu** z ostrzeżeniem w brzmieniu z 2.117.
+
+## [2.117] – 2026-12-28
+
+Wersja modułu: `20.0.2.117`. Filtr importu – ostrzeżenie zgodne z działaniem pobierania (#47).
+
+- Faktury odrzucone przez filtr mogą zostać pobrane po jego zmianie albo wyłączeniu, jeśli mieszczą się w okresie
+  **Dni wstecz**; starsze zwykle nie zostaną już pobrane. Wcześniejszy tekst mówił, że nie wrócą. Poprawione:
+  zakładka, podpowiedź pola **Użyj filtra importu**, USER_GUIDE 5.5 i instrukcja użytkownika (strona 10).
+- Działanie pobierania bez zmian. Bez migracji.
+
+## [2.116] – 2026-12-22
+
+Wersja modułu: `20.0.2.116`. Instrukcja użytkownika – zrzuty ekranu odtworzenia sprzedaży, menu Drukuj i filtra importu (#44, #46).
+
+- Strona 08 „Odtworzenie faktur sprzedaży z KSeF”: zrzuty przycisku **Odtwórz sprzedaż z KSeF** i okna kreatora.
+- Strona 03 „Czy faktura dotarła”: zrzut podmenu **Drukuj** z akcjami KSeF; usunięty nieużywany `menu-akcji-upo.png`.
+- Strona 10 „Pobieranie zakupów”: zrzut zakładki **Filtr importu**.
+
+## [2.115] – 2026-12-22
+
+Wersja modułu: `20.0.2.115`. Konfiguracja KSeF – czytelniejszy filtr importu i polski nagłówek ustawień importu (#46).
+
+- Zakładka **Filtr importu**: pole **Dostawcy** z etykietą i podpowiedzią „Wybierz dostawców…” (puste pole było
+  niewidoczne); nagłówek grupy **Sprzedawcy (faktury zakupowe)**.
+- Zakładka **Konfiguracja importu**: nagłówek „Automatic Import Settings” przetłumaczony – **Automatyczne
+  pobieranie faktur** (`i18n/pl.po`).
+- Bez migracji (widok i tłumaczenie).
+
+## [2.114] – 2026-12-22
+
+Wersja modułu: `20.0.2.114`. Filtr importu faktur z KSeF i lista nabywców w kreatorze odtworzenia sprzedaży (#46).
+
+- Konfiguracja KSeF, nowa zakładka **Filtr importu** (po „Konfiguracji importu”): przełącznik **Użyj filtra
+  importu**, **Rodzaje faktur** (filtr KSeF `invoiceTypes`) i **Dostawcy** – lista partnerów z polskim NIP-em
+  (tylko faktury zakupowe, filtr KSeF `sellerNip`). Filtr działa w zwykłym (automatycznym) pobieraniu.
+- KSeF przyjmuje jeden NIP sprzedawcy w zapytaniu: jeden dostawca – filtr w zapytaniu (lista i paczka); kilku –
+  zadanie pyta o każdego dostawcę osobno, zawsze w trybie listy faktur; **Lista pobrana do** = najwcześniejsza
+  data z zapytań (dostawca przerwany limitem stron nie traci faktur).
+- Zmiana filtra – wpis w historii konfiguracji (było / jest); komunikat zadania importu podaje użyty filtr;
+  ostrzeżenie na zakładce: faktury odrzucone przez filtr nie wracają po jego zmianie.
+- Kreator „Odtwórz sprzedaż z KSeF”: **Nabywcy** – lista partnerów; zadanie na każdą parę okno dat × nabywca.
+  Odtworzenie nie używa filtra importu.
+- Bez migracji (nowe pola). Dokumentacja: USER_GUIDE 5.5, strony użytkownika 08 i 10.
+- Testy: `TestFiltrImportu` (nowe), `TestKreatorOdtworzeniaSprzedazy.test_kilku_nabywcow_zadanie_na_okno_i_nabywce`;
+  kolejność zakładek w `TestTabelaLimitowApi.test_zakladka_w_formularzu`.
+
+## [2.113] – 2026-12-22
+
+Wersja modułu: `20.0.2.113`. Dokumentacja użytkownika: odtworzenie faktur sprzedaży z KSeF i ręczne pobranie UPO (#44).
+
+- Nowa strona **Odtworzenie faktur sprzedaży z KSeF** (`08-odtworzenie-sprzedazy`): uprawnienia, kreator „Odtwórz
+  sprzedaż z KSeF” krok po kroku (daty wystawienia, dziennik, daty blokady i czasowy wyjątek, zawężenie), sprawdzenie
+  wyniku filtrami, korekty, faktury pomijane, UPO odtworzonych faktur, komunikaty kreatora.
+- Panel Historia komunikacji, „Czy faktura dotarła”, „Coś nie działa”: przycisk **Pobierz UPO** zamiast zgłaszania
+  braku UPO administratorowi; komunikaty ręcznego pobrania UPO.
+- Strona startowa (mapa stron, filtr **Odtworzone z KSeF**) i słowniczek.
+- Kod modułu bez zmian.
+
+## [2.112] – 2026-12-22
+
+Wersja modułu: `20.0.2.112`. Filtr nabywcy kreatora odtworzenia sprzedaży – firma zagraniczna z polskim NIP (#45).
+
+- Kreator „Odtwórz sprzedaż z KSeF”, filtr **Nabywca** (#45): numer 10 cyfr bez prefiksu to polski NIP niezależnie
+  od kraju adresu (firma zagraniczna zarejestrowana do VAT w Polsce) – dotąd przy kraju innym niż PL szedł jako VAT UE
+  z kodem kraju i KSeF nie znajdował faktur. Prefiks `PL` – NIP (bez zmian), prefiks innego kraju UE – VAT UE.
+  Szablony eksportu FA(3) bez zmian.
+- Test `test_wyjatek_odwolany_po_zakonczeniu_zadan` nie zależy już od godziny uruchomienia (zamrożona data
+  w teście, stan wyjątku od daty blokady Odoo liczy z zegara bazy).
+- Test: `TestKreatorOdtworzeniaSprzedazy.test_nabywca_zagraniczny_z_polskim_nip`.
+- Test „nabywca spoza bazy” (#44) na fikcyjnym NIP `7777777777` – `PL1111111111` zostaje w bazie po teście importu
+  z katalogu (jak na 19.0 i 18.0 od 2.86).
+
+## [2.111] – 2026-12-22
+
+Wersja modułu: `20.0.2.111`. Wydruki KSeF faktury w podmenu „Drukuj”, nowe nazwy.
+
+- Akcje „🖨 Drukuj fakturę KSeF (z QR)” i „📎 UPO KSeF (pobierz)” przeniesione z listy akcji (menu ⋮) do podmenu
+  **Drukuj** formularza faktury (`binding_type = report`) jako **Drukuj fakturę KSeF z kodem QR** i **Drukuj
+  potwierdzenie odbioru (UPO)** – bez emoji; „pobierz” nie myli się z przyciskiem „Pobierz UPO” (2.110). Działanie
+  bez zmian.
+- Aktualizacja istniejącej bazy (z językiem polskim) zmienia nazwy i miejsce bez migracji.
+- Dokumentacja użytkownika (UPO, offline, scenariusz „nabywca pyta”): ścieżka ⋮ → Drukuj → …; nieaktualny zrzut
+  menu akcji usunięty ze strony UPO.
+- Test: `TestUpoIPodglad.test_wydruki_ksef_w_podmenu_drukuj`.
+
+## [2.110] – 2026-12-22
+
+Wersja modułu: `20.0.2.110`. Ręczne pobranie UPO faktury z numerem KSeF bez UPO (#44).
+
+- „Historia komunikacji” faktury sprzedaży: przy numerze KSeF bez pobranego UPO (także po błędzie pobrania) w miejscu
+  „Potwierdzenie Odbioru” przycisk **Pobierz UPO** – pobranie tylko na żądanie użytkownika (bez automatycznego
+  pobierania dla faktur odtworzonych z KSeF).
+- Pobranie: UPO zapisane już przy fakturze – tylko stan kroku; sesja znana z logu – UPO po numerze KSeF z tej sesji;
+  w przeciwnym razie wyszukanie sesji (`GET /sessions`, Online, potem Batch) utworzonej od 1 dnia przed datą
+  przesłania do tej daty i aktywnej po przesłaniu, dopasowanie po numerze KSeF (`GET /sessions/{ref}/invoices`),
+  UPO z `GET /sessions/{ref}/invoices/ksef/{numer}/upo`.
+- Zapis jak przy wysyłce: załącznik `UPO_<numer KSeF>.xml` (wydruk UPO bez zmian), stan i data kroku, numer sesji
+  w zakończonym logu faktury bez sesji, wpis w historii faktury.
+- Niepowodzenie (brak sesji, HTTP 403 – uprawnienie `InvoiceWrite`/`Introspection`, limit API, błąd logowania):
+  powiadomienie i wpis w historii faktury; stan kroku bez zmian, przycisk zostaje.
+- Bez migracji. Testy: `TestUpoReczne` (10).
+
+## [2.109] – 2026-12-22
+
+Wersja modułu: `20.0.2.109`. Kreator odtworzenia sprzedaży – zawężenie (filtry KSeF), etykiety typu faktur do importu (#44).
+
+- Kreator „Odtwórz sprzedaż z KSeF”: bez pól „Tryb pobierania” i „Liczba zadań”; sekcja „Zawęź” – rodzaje faktur
+  (VAT, KOR, ZAL, ROZ, UPR, KOR_ZAL, KOR_ROZ; `invoiceTypes`), nabywca (NIP albo VAT UE partnera;
+  `buyerIdentifier`), numer faktury (`invoiceNumber`) albo numer KSeF (`ksefNumber`); zawężenie we wpisie
+  w historii konfiguracji.
+- Zadania odtworzenia: filtry w parametrach zadania, zawsze `formType = FA`; przekazywane do listy faktur
+  i do zlecenia paczki, kontynuacja po limicie je przejmuje. Import zakupów bez zmian.
+- Pole „Typ faktur do importu”: „Faktury zakupowe (otrzymane)” / „Faktury sprzedażowe (wystawione)” (klucze bez
+  zmian) i podpowiedź: faktury sprzedażowe w automatycznym imporcie są odtwarzane jako zaksięgowane faktury
+  sprzedaży, odtworzenie za okres – kreatorem; `i18n/pl.po`, `USER_GUIDE.md`.
+- Testy: `TestKreatorOdtworzeniaSprzedazy` – 9 nowych (24).
+
+## [2.108] – 2026-12-22
+
+Wersja modułu: `20.0.2.108`. Odtwarzanie sprzedaży z KSeF – pomijanie faktur już obecnych w Odoo bez numeru KSeF (#44, etap 3).
+
+- Faktura sprzedaży firmy bez numeru KSeF, zaksięgowana albo anulowana, jest „już w Odoo”, gdy numer (`name` albo
+  `ref`) = P_2 (bez spacji na brzegach i wielkości liter) i kontrahent = nabywca: NIP / VAT UE partnera
+  (z prefiksem kraju albo bez), a gdy nabywca nie ma NIP ani VAT UE – nazwa partnera = nazwa nabywcy.
+- Lista faktur i paczka: zlecenie nie powstaje (metadane `invoiceNumber`, `buyer`), powód „istnieje w Odoo bez
+  numeru KSeF” w statystyce zadania.
+- Odtworzenie: ta sama kontrola na XML (P_2, Podmiot2) – log powiązany z fakturą z Odoo, nowa faktura nie powstaje.
+- Na fakturze z Odoo wpis w historii „W KSeF jest faktura o tym numerze – nie została odtworzona” (numer KSeF,
+  data przyjęcia, zadanie), raz na numer KSeF; pola faktury bez zmian.
+- Tylko odtwarzanie sprzedaży – import zakupów bez zmian.
+- Testy: `TestOdtworzenieSprzedazyPomijanie` (10).
+
+## [2.107] – 2026-12-22
+
+Wersja modułu: `20.0.2.107`. Kreator „Odtwórz sprzedaż z KSeF” (#44, etap 2).
+
+- Konfiguracja KSeF → karta „Konfiguracja importu” → „Odtwórz sprzedaż z KSeF” (Księgowość – Administrator):
+  okres dat wystawienia, dziennik sprzedaży; zadania odtworzenia w oknach najwyżej 99 dni (granice dni w czasie
+  polskim), parametry: faktury wystawione (Subject1), data wystawienia (Issue), dziennik z kreatora.
+- Daty blokady: twarda obejmująca okres – bez zadań; miękka (globalna, deklaracji VAT, sprzedaży) – zadania tylko
+  z czasowym wyjątkiem od daty blokady (`account.lock_exception`, wszyscy użytkownicy, dzień przed początkiem
+  okresu, ważność domyślnie 24 h); wyjątek odwoływany przez harmonogram po zakończeniu zadań i zleceń.
+- Wpis w historii konfiguracji KSeF: kto, okres, dziennik, liczba zadań, wyjątki.
+- Zadania odtworzenia nie zmieniają stanu importu zakupów (znacznik, kontynuacja, data ostatniego importu)
+  i nie wstrzymują harmonogramu importu zakupów.
+- Limit stron albo paczka ucięta: następne zadanie odtworzenia od początku dnia wystawienia ostatniej faktury
+  (paczka: `lastIssueDate`); gdy jeden dzień przekracza limit – bez kontynuacji, opis w zadaniu.
+- Nowe pola logu: `ksef_odtworzenie`, `ksef_wyjatek_blokady_ids` (bez migracji).
+- Testy: `TestKreatorOdtworzeniaSprzedazy` (15), w tym księgowanie faktury z datą wcześniejszą niż ostatnia
+  w dzienniku (Odoo przyjmuje, numer z sekwencji – wyższy niż faktury późniejszej).
+
+## [2.106] – 2026-12-21
+
+Wersja modułu: `20.0.2.106`. Kierunek korekty przy odtwarzaniu faktury z KSeF (zakup i sprzedaż, #44).
+
+- Korekta zmniejszająca (zmiana wartości ≤ 0): korekta Odoo (`in_refund` / `out_refund`) z kwotą dodatnią –
+  pozycje „stan przed” dodatnie, „stan po” ujemne. Dotąd znaki były odwrotne: rabat 20 zł dawał korektę
+  −20,00 / −4,60 / −24,60 (w zakupie zwiększała koszt i zobowiązanie, w sprzedaży Odoo jej nie księgował).
+- Korekta zwiększająca (zmiana > 0): faktura (`in_invoice` / `out_invoice`) z rodzajem KOR, bez powiązania
+  `reversed_entry_id` (numer faktury korygowanej w polu „Numer faktury korygowanej”).
+- Dotyczy KOR, KOR_ZAL i KOR_ROZ (`_ksef_ustaw_kierunek_korekty`).
+- Testy: zdjęte oznaczenia znanego błędu (`test_import_korekty_kierunek_ksiegowania`, korekta sprzedaży),
+  nowe testy korekty zwiększającej dla zakupu i sprzedaży.
+
+## [2.105] – 2026-12-21
+
+Wersja modułu: `20.0.2.105`. Odtwarzanie faktur sprzedaży z KSeF – etap 1: odtworzenie faktury (#44).
+Wymaga aktualizacji modułu (nowe pola), bez migracji danych.
+
+- Kierunek odtworzenia z zadania importu: typ podmiotu `Subject1` (faktury wystawione) – faktura sprzedaży
+  (`out_invoice` / `out_refund`); pozostałe zadania, katalog lokalny i import ręczny – zakup bez zmian.
+- Sprzedaż: sprzedawcą (Podmiot1) musi być firma, nabywca (Podmiot2) – inny podmiot (faktura wystawiona samemu
+  sobie odrzucana); kontrahent z Podmiot2 (odtwarzany z XML, gdy go nie ma); dziennik z zadania albo pierwszy
+  dziennik sprzedaży; podatki sprzedaży; faktura korygowana i istniejąca faktura szukane wśród faktur sprzedaży
+  firmy; dopasowanie VAT do P_14_x, linie rozliczenia ROZ i kontrola P_15 także dla sprzedaży.
+- Stan po odtworzeniu: numer z sekwencji dziennika (numer z dokumentu w `ref`), data księgowania = data
+  wystawienia (P_1); faktura zaksięgowana i oznaczona jako wysłana do KSeF – numer KSeF, data przesłania
+  (`invoicingDate`) i przyjęcia (`acquisitionDate`) z metadanych listy / paczki (nowe pole zlecenia
+  `ksef_metadane_faktury`).
+- Data wystawienia w okresie zamkniętym (data blokady) albo inny błąd księgowania: faktura nie jest księgowana
+  z inną datą – pozostaje projektem z opisem w historii i zadaniem „Odtworzenie z KSeF – do wyjaśnienia”.
+  Po odblokowaniu okresu (np. wyjątek od daty blokady) księgowana z datą wystawienia.
+- Oznaczenie: wpis „Faktura odtworzona z KSeF” w historii (numer KSeF, data przyjęcia, P_2, zadanie), pole
+  „Odtworzona z KSeF”, status obsługi „Faktura odtworzona z KSeF”, filtry „Odtworzone z KSeF” i „Odtworzone
+  z KSeF – niezaksięgowane”.
+- Znany błąd (poprawiony w 2.106): korekta zmniejszająca ma pozycje „przed” ujemne i „po” dodatnie –
+  w sprzedaży nie daje się zaksięgować (projekt z zadaniem), w zakupie ma odwrotny kierunek księgowania.
+- Testy: `tests/uzytkowe/test_odtworzenie_sprzedazy.py` (15).
+
+## [2.104] – 2026-12-21
+
+Wersja modułu: `20.0.2.104`. Testy utrwalające odtworzenie faktury zakupu przed odtwarzaniem faktur sprzedaży
+z KSeF (#44); bez zmian w działaniu modułu.
+
+- Nowy plik `tests/uzytkowe/test_utrwalenie_odtworzenie_sprzedazy.py` (6 testów): zakup jako projekt w dzienniku
+  zakupów z numerem KSeF, skrótem XML i załącznikiem `KSeF_<nr>.xml`; partner sprzedawcy odtwarzany z `Podmiot1`;
+  korekta bez faktury źródłowej (projekt, bez powiązania); KOR_ZAL i KOR_ROZ jako `in_refund`; faktura korygowana
+  szukana po numerze KSeF bez względu na typ; faktura sprzedaży z tym samym numerem KSeF nie jest duplikatem zakupu.
+
 ## [2.103] – 2026-12-17
 
 Wersja modułu: `20.0.2.103`. Opis modułu: numer wydania na początku strony.

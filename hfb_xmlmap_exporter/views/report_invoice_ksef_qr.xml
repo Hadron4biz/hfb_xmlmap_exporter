@@ -9,18 +9,22 @@
 
 
 	<record id="action_ksef_invoice_print" model="ir.actions.server">
-		<field name="name">🖨 Drukuj fakturę KSeF (z QR)</field>
+		<field name="name">Drukuj fakturę KSeF z kodem QR</field>
 		<field name="model_id" ref="account.model_account_move"/>
 		<field name="binding_model_id" ref="account.model_account_move"/>
+		<!-- w podmenu „Drukuj” formularza faktury (2.111), nie na liście akcji -->
+		<field name="binding_type">report</field>
 		<field name="binding_view_types">form</field>
 		<field name="state">code</field>
 		<field name="code">action = records.action_print_ksef_invoice()</field>
 	</record>
 
 	<record id="action_show_ksef_upo" model="ir.actions.server">
-		<field name="name">📎 UPO KSeF (pobierz)</field>
+		<field name="name">Drukuj potwierdzenie odbioru (UPO)</field>
 		<field name="model_id" ref="account.model_account_move"/>
 		<field name="binding_model_id" ref="account.model_account_move"/>
+		<!-- w podmenu „Drukuj” formularza faktury (2.111), nie na liście akcji -->
+		<field name="binding_type">report</field>
 		<field name="binding_view_types">form</field>
 		<field name="state">code</field>
 		<field name="code">action = records.action_show_ksef_upo()</field>

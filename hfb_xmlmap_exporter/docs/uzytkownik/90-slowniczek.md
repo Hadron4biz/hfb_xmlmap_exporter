@@ -20,4 +20,5 @@
 | **ROZ** | Faktura końcowa (rozliczeniowa) – po dostawie, rozlicza wcześniejsze zaliczki. |
 | **KOR_ZAL**, **KOR_ROZ** | Korekta faktury zaliczkowej albo końcowej. |
 | Szablon eksportu | Ustawienie na fakturze (pole **Szablon eksportu XML**), które mówi Odoo, jak przygotować fakturę dla KSeF. Administrator wskazuje je raz w ustawieniach; Odoo wstawia je na nowe faktury sprzedaży, duplikaty i korekty samo. |
+| Faktura odtworzona z KSeF | Faktura sprzedaży wysłana do KSeF wcześniej (z innego systemu albo poprzedniej bazy) i zapisana w Odoo na podstawie KSeF – filtr **Odtworzone z KSeF** na liście faktur. |
 | Dziennik Komunikacji | Przycisk nad fakturą – pełna historia wymiany z KSeF. Przydaje się administratorowi przy zgłoszeniu problemu. |

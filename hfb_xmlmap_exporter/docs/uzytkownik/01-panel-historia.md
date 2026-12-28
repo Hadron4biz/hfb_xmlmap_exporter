@@ -18,7 +18,7 @@ na fakturze sprzedaży po prawej stronie, obok numeru faktury.
 | **Weryfikacja** | **Pozytywna** | **Błędna** | Odoo sprawdziło fakturę przed wysłaniem. |
 | **Wysłanie do KSeF** | **Wysłano** | **Błąd wysyłki** | Faktura została przesłana do KSeF. Ta data to data wystawienia faktury. |
 | **Przyjęcie przez KSeF** | **Przyjęto przez KSeF** | **Błąd przyjęcia przez KSeF** | KSeF przyjął fakturę i nadał jej numer. Od tej chwili nabywca ma ją w KSeF. |
-| **Potwierdzenie Odbioru** | **UPO pobrane** | **Błąd pobrania UPO** | Odoo pobrało z KSeF potwierdzenie przyjęcia (UPO). |
+| **Potwierdzenie Odbioru** | **UPO pobrane** | **Błąd pobrania UPO** | Odoo pobrało z KSeF potwierdzenie przyjęcia (UPO). Gdy faktura ma **Nr KSeF**, a UPO nie ma, zamiast nazwy kroku widać przycisk **Pobierz UPO**. |
 
 > **Efekt:** cztery zielone kroki oznaczają, że faktura jest w KSeF, a potwierdzenie przyjęcia jest zapisane w Odoo.
 
@@ -28,9 +28,9 @@ na fakturze sprzedaży po prawej stronie, obok numeru faktury.
 | **Weryfikacja** – **Błędna** | Popraw fakturę według listy błędów i kliknij **Błędy Weryfikacji POWTÓRZ** – [Wysyłanie faktury](02-wysylka.md). |
 | **Wysłanie do KSeF** – **Błąd wysyłki** | Faktura nie trafiła do KSeF i nie jest wystawiona. Nie wystawiaj nowej faktury na tę samą sprzedaż – zgłoś administratorowi numer faktury i datę z panelu. |
 | **Przyjęcie przez KSeF** – **Błąd przyjęcia przez KSeF** | KSeF nie przyjął faktury. Zgłoś administratorowi – sprawdzi powód w **Dziennik Komunikacji**. |
-| **Potwierdzenie Odbioru** – **Błąd pobrania UPO** | Faktura jest w KSeF, jeśli ma **Nr KSeF**. Brakuje tylko potwierdzenia – zgłoś administratorowi. |
+| **Pobierz UPO** w miejscu kroku **Potwierdzenie Odbioru** | Faktura jest w KSeF, brakuje tylko potwierdzenia (np. faktura [odtworzona z KSeF](08-odtworzenie-sprzedazy.md)). Kliknij **Pobierz UPO**. Gdy się nie uda, przyczynę zobaczysz w komunikacie i w historii faktury – [Coś nie działa](20-cos-nie-dziala.md). |
 
 ## Dobrze wiedzieć
 - Panel widać tylko na fakturze, która ma ustawienia KSeF. Jeśli go nie ma, zobacz [Coś nie działa](20-cos-nie-dziala.md).
 - Panel nie odświeża się sam. Po kliknięciu **Wyślij Teraz 🚀** odśwież stronę klawiszem F5.
-- Faktury wysłane przed włączeniem panelu mogą pokazywać szare kroki, mimo że mają **Nr KSeF**. O tym, czy faktura jest w KSeF, rozstrzyga **Nr KSeF**.
+- Faktury wysłane przed włączeniem panelu mogą pokazywać szare kroki, mimo że mają **Nr KSeF**. O tym, czy faktura jest w KSeF, rozstrzyga **Nr KSeF**. UPO takiej faktury pobierzesz przyciskiem **Pobierz UPO**.

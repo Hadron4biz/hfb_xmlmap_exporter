@@ -436,7 +436,7 @@ class CommunicationProviderLocalDir(models.Model):
 			log.mark_error(f"Błąd sprawdzania statusu: {str(e)}", operation="status")
 			return False
 	
-	# Numer KSeF w nazwie pliku, np. 7491003186-20251222-010040BD5D51-78
+	# Numer KSeF w nazwie pliku, np. 3313130851-20251222-010040BD5D51-78
 	KSEF_NUMBER_RE = re.compile(r'\d{10}-\d{8}-[0-9A-F]{12}-[0-9A-F]{2}', re.IGNORECASE)
 
 	def fetch_documents(self, channel):

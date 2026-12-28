@@ -50,3 +50,4 @@ access_ksef_api_wywolanie_system,ksef.api.wywolanie system,ksef.api.wywolanie,ba
 access_ksef_podmiot3_user,account.move.ksef.podmiot3 user,account.move.ksef.podmiot3,account.group_account_invoice,crud,
 access_ksef_podmiot3_readonly,account.move.ksef.podmiot3 readonly,account.move.ksef.podmiot3,account.group_account_readonly,r,
 access_ksef_token_odnow_wizard_system,ksef.token.odnow.wizard system,ksef.token.odnow.wizard,base.group_system,crud,
+access_ksef_odtworzenie_sprzedazy_wizard_manager,ksef.odtworzenie.sprzedazy.wizard manager,ksef.odtworzenie.sprzedazy.wizard,account.group_account_manager,crud,

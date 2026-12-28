@@ -21,7 +21,7 @@ do KSeF w terminie.
    ![Zakładka KSeF – sekcja Tryb wysyłki z polami Tryb wystawienia KSeF, Rodzaj trybu OFFLINE (KSeF) i Uzasadnienie](img/offline-zakladka-ksef.png)
 4. Kliknij **Wystaw fakturę OFFLINE** i potwierdź ostrzeżenie.
    > **Efekt:** pole **Tryb wystawienia KSeF** zmienia się na **KSeF – offline**, a na liście faktur **Status obsługi** to **Offline**. W historii faktury pojawia się wpis o wystawieniu w trybie offline.
-5. Przekaż nabywcy wydruk z kodem QR: menu **⋮** obok numeru faktury → **🖨 Drukuj fakturę KSeF (z QR)**.
+5. Przekaż nabywcy wydruk z kodem QR: menu **⋮** obok numeru faktury → **Drukuj** → **Drukuj fakturę KSeF z kodem QR**.
 6. Dopilnuj dosłania faktury do KSeF (zob. niżej). Po dosłaniu faktura dostaje **Nr KSeF**.
 
 ## Dosłanie do KSeF

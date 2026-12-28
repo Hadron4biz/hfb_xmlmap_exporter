@@ -8,9 +8,9 @@
 2. Sprawdź, czy pod numerem faktury jest **Nr KSeF**.
    ![Górna część faktury: numer faktury, Rodzaj faktury KSeF i Nr KSeF](img/nr-ksef-pod-numerem.png)
 3. Jeśli jest – faktura dotarła. Podaj klientowi **Nr KSeF**: po nim znajdzie fakturę w swoim KSeF albo w swoim programie księgowym.
-4. Jeśli klient chce dokumentu, wybierz w menu **⋮** obok numeru faktury:
-   - **📎 UPO KSeF (pobierz)** – urzędowe potwierdzenie przyjęcia faktury przez KSeF,
-   - **🖨 Drukuj fakturę KSeF (z QR)** – wydruk z kodem QR, którym klient sprawdzi fakturę w KSeF.
+4. Jeśli klient chce dokumentu, wybierz w menu **⋮** obok numeru faktury → **Drukuj**:
+   - **Drukuj potwierdzenie odbioru (UPO)** – urzędowe potwierdzenie przyjęcia faktury przez KSeF,
+   - **Drukuj fakturę KSeF z kodem QR** – wydruk z kodem QR, którym klient sprawdzi fakturę w KSeF.
 5. Jeśli **Nr KSeF** nie ma – faktura nie dotarła. Sprawdź [panel Historia komunikacji](01-panel-historia.md) i dokończ wysyłkę albo zgłoś problem administratorowi.
 
 ## Terminy i prawo

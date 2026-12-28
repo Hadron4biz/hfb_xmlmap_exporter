@@ -975,7 +975,7 @@ msgstr ""
 #. module: hfb_xmlmap_exporter
 #: model_terms:ir.ui.view,arch_db:hfb_xmlmap_exporter.view_communication_provider_ksef_form
 msgid "Automatic Import Settings"
-msgstr ""
+msgstr "Automatyczne pobieranie faktur"
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_provider__auto_retry
@@ -2036,12 +2036,12 @@ msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.model.fields.selection,name:hfb_xmlmap_exporter.selection__communication_provider_ksef__import_subject_type__subject2
-msgid "Faktury odebrane"
+msgid "Faktury zakupowe (otrzymane)"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.model.fields.selection,name:hfb_xmlmap_exporter.selection__communication_provider_ksef__import_subject_type__subject1
-msgid "Faktury wystawione"
+msgid "Faktury sprzedażowe (wystawione)"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
@@ -4932,7 +4932,11 @@ msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.model.fields,help:hfb_xmlmap_exporter.field_communication_provider_ksef__import_subject_type
-msgid "SUBJECT2 = faktury które do nas przyszły (odebrane)"
+msgid ""
+"Faktury zakupowe (otrzymane) – faktury, w których firma jest nabywcą (KSeF: Podmiot 2).\n"
+"Faktury sprzedażowe (wystawione) – faktury, w których firma jest sprzedawcą (KSeF: Podmiot 1). "
+"UWAGA: automatyczny import odtwarza je w Odoo jako zaksięgowane faktury sprzedaży (pierwszy dziennik "
+"sprzedaży). Jednorazowe odtworzenie sprzedaży za okres – przyciskiem „Odtwórz sprzedaż z KSeF”."
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
@@ -6746,7 +6750,7 @@ msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.actions.server,name:hfb_xmlmap_exporter.action_show_ksef_upo
-msgid "📎 UPO KSeF (pobierz)"
+msgid "Drukuj potwierdzenie odbioru (UPO)"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter
@@ -6766,7 +6770,7 @@ msgstr ""
 
 #. module: hfb_xmlmap_exporter
 #: model:ir.actions.server,name:hfb_xmlmap_exporter.action_ksef_invoice_print
-msgid "🖨 Drukuj fakturę KSeF (z QR)"
+msgid "Drukuj fakturę KSeF z kodem QR"
 msgstr ""
 
 #. module: hfb_xmlmap_exporter

@@ -25,11 +25,19 @@ Znaczenie kroków, kolorów i napisów: [Panel Historia komunikacji](01-panel-hi
 
 ## Krok 3. Pobierz UPO
 UPO (Urzędowe Poświadczenie Odbioru) to potwierdzenie z KSeF, że faktura została przyjęta.
-Odoo pobiera je samo po przyjęciu faktury. Możesz je pobrać jako PDF do archiwum albo wysłać nabywcy.
+Odoo pobiera je samo po przyjęciu faktury. Możesz je wydrukować jako PDF do archiwum albo wysłać nabywcy.
+
+Jeśli w panelu **Historia komunikacji** w miejscu **Potwierdzenie Odbioru** jest przycisk **Pobierz UPO**,
+Odoo nie ma jeszcze UPO tej faktury (np. faktura [odtworzona z KSeF](08-odtworzenie-sprzedazy.md)). Kliknij
+**Pobierz UPO**.
+> **Efekt:** komunikat „Pobrano UPO z KSeF.”, krok **Potwierdzenie Odbioru** robi się zielony z napisem
+> **UPO pobrane**, a w historii faktury pojawia się wpis o pobraniu.
+
+Gdy UPO jest w Odoo:
 
 1. Kliknij ikonę **⋮** (trzy kropki) obok numeru faktury, w lewym górnym rogu.
-2. Wybierz **📎 UPO KSeF (pobierz)**.
-   ![Menu akcji faktury z pozycjami Drukuj fakturę KSeF (z QR) i UPO KSeF (pobierz)](img/menu-akcji-upo.png)
+2. Wybierz **Drukuj** → **Drukuj potwierdzenie odbioru (UPO)**.
+   ![Menu ⋮ na fakturze, rozwinięte podmenu Drukuj z pozycjami Drukuj fakturę KSeF z kodem QR i Drukuj potwierdzenie odbioru (UPO)](img/03-menu-drukuj.png)
    > **Efekt:** Odoo otwiera albo pobiera UPO w formacie PDF.
 
 > **Wskazówka:** Oryginalny plik UPO z KSeF jest zapisany jako załącznik faktury o nazwie
@@ -41,7 +49,7 @@ Odoo pobiera je samo po przyjęciu faktury. Możesz je pobrać jako PDF do archi
    > **Efekt:** otwiera się PDF z fakturą w takiej postaci, w jakiej została wysłana do KSeF. Porównaj kwoty, NIP nabywcy i daty z fakturą w Odoo.
 
 > **Wskazówka:** Jeśli chcesz wysłać nabywcy wydruk faktury z kodem QR do sprawdzenia w KSeF,
-> wybierz w menu **⋮** pozycję **🖨 Drukuj fakturę KSeF (z QR)**.
+> wybierz w menu **⋮** → **Drukuj** pozycję **Drukuj fakturę KSeF z kodem QR**.
 
 ## Sprawdzenie wielu faktur naraz
 Na liście faktur (**Księgowość** → **Klienci** → **Faktury**) są kolumny **Nr KSeF** i

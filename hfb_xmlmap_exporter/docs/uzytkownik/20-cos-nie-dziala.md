@@ -27,7 +27,11 @@ administratorowi – podaj numer faktury, treść komunikatu i godzinę.
 | Komunikat | Co to znaczy | Co zrobić |
 |---|---|---|
 | „Faktura nie posiada numeru KSeF.” | KSeF jeszcze nie przyjął faktury. | Sprawdź [panel Historia komunikacji](01-panel-historia.md). |
-| „Brak załącznika UPO.” | Faktura jest w KSeF, ale Odoo nie pobrało jeszcze potwierdzenia. | Spróbuj za kilka minut. Jeśli nie pomaga – zgłoś administratorowi. |
+| „Brak załącznika UPO.” | Faktura jest w KSeF, ale Odoo nie ma jeszcze potwierdzenia. | Kliknij **Pobierz UPO** w panelu **Historia komunikacji**. |
+| „Nie znaleziono w KSeF sesji wysyłki faktury …” (po **Pobierz UPO**) | Faktura została wysłana do KSeF z innego systemu albo przez inny podmiot. UPO jest w systemie, z którego ją wysłano. | Poproś o UPO tam, skąd faktura była wysyłana. |
+| „KSeF odmówił dostępu (… HTTP 403). …” (po **Pobierz UPO**) | Połączenie z KSeF nie ma uprawnienia do odczytu wysyłek. | Zgłoś administratorowi – token KSeF potrzebuje uprawnienia podanego w komunikacie. |
+| „Limit KSeF – spróbuj po …” | KSeF chwilowo ogranicza liczbę zapytań. | Kliknij ponownie po podanej godzinie. |
+| „Faktura nie ma daty przesłania do KSeF …” | Odoo nie wie, kiedy faktura trafiła do KSeF, więc nie znajdzie potwierdzenia. | Zgłoś administratorowi. |
 | „Nie znaleziono pliku XML KSeF dla tej faktury.” | Odoo nie ma zapisanej treści faktury z KSeF. | Zgłoś administratorowi. |
 | „Ta faktura nie ma wygenerowanego kodu QR KSeF.” | Wydruk z kodem QR wymaga wcześniejszego przygotowania kodu. | Zgłoś administratorowi. |
 

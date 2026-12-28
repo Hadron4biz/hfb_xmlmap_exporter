@@ -29,6 +29,7 @@ faktury i panel **Historia komunikacji**, który pokazuje, na jakim etapie jest 
 | [Korekta faktury wysłanej do KSeF](05-korekta.md) | Na wysłanej fakturze jest pomyłka. |
 | [Gdy KSeF nie działa – tryb offline](06-offline.md) | Wysyłka do KSeF nie przechodzi, a faktura jest potrzebna teraz. |
 | [Zaliczka i faktura końcowa w sprzedaży](07-zaliczki-sprzedaz.md) | Klient płaci przed dostawą. |
+| [Odtworzenie faktur sprzedaży z KSeF](08-odtworzenie-sprzedazy.md) | Zaczynasz pracę w nowej bazie Odoo, a faktury sprzedaży były wysyłane do KSeF wcześniej. |
 | [Faktury zakupowe z KSeF](10-pobieranie-zakupow.md) | Szukasz faktur od dostawców. |
 | [Sprawdzenie faktury zakupowej](11-sprawdzenie-zakupu.md) | Zatwierdzasz fakturę pobraną z KSeF. |
 | [Zaliczka i faktura końcowa od dostawcy](12-zaliczki-zakup.md) | Dostałeś fakturę zaliczkową lub końcową. |
@@ -58,8 +59,8 @@ faktury i panel **Historia komunikacji**, który pokazuje, na jakim etapie jest 
   technicznych przy korektach). **Księgowość** → **Dostawcy** → **Faktury KSeF** – faktury zakupu pobrane
   z KSeF. Obie pozycje są na początku menu, nad zwykłymi fakturami.
 - Na listach faktur w wyszukiwarce są filtry **KSeF: VAT**, **KSeF: KOR**, **KSeF: ZAL**, **KSeF: ROZ** i
-  pozostałe rodzaje, **KSeF: korekty (KOR, KOR_ZAL, KOR_ROZ)**, **Z numerem KSeF**, **Bez numeru KSeF**
-  oraz grupowanie **Rodzaj faktury KSeF**.
+  pozostałe rodzaje, **KSeF: korekty (KOR, KOR_ZAL, KOR_ROZ)**, **Z numerem KSeF**, **Bez numeru KSeF**,
+  **Odtworzone z KSeF** oraz grupowanie **Rodzaj faktury KSeF**.
   ![Menu Klienci: pozycja Faktury KSeF na początku, nad zwykłymi Fakturami](img/menu-faktury-ksef.png)
   ![Filtry KSeF w wyszukiwarce listy faktur: rodzaje faktur, korekty, z numerem i bez numeru KSeF, biała lista i MPP](img/filtry-ksef.png)
 - Okna KSeF (np. korekta, wystawienie offline, import certyfikatów) mają u góry ramkę ze znakiem „?”

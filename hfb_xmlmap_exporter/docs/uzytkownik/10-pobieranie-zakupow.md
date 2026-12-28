@@ -18,10 +18,13 @@ w wersji roboczej. Twoje zadanie to sprawdzić każdą i zatwierdzić – nie mu
 - Rachunek bankowy dostawcy z faktury KSeF Odoo wpisuje na fakturę samo (a gdy dostawca nie ma go jeszcze w Odoo – dopisuje do jego karty). Możesz go od razu sprawdzić na białej liście – [Biała lista VAT i MPP](14-biala-lista-mpp.md).
 - Ta sama faktura nie zostanie pobrana dwa razy – Odoo rozpoznaje ją po numerze KSeF.
 - Faktura, w której sprzedawcą jest Twoja firma, nie jest pobierana jako zakup.
+- Administrator może ograniczyć pobieranie do wybranych dostawców albo rodzajów faktur (filtr importu). Faktury spoza filtra nie są pobierane. Po zmianie albo wyłączeniu filtra Odoo może pobrać te z ostatnich dni (okres „Dni wstecz” ustawia administrator); starszych zwykle już nie pobierze.
+
+  ![Zakładka Filtr importu w konfiguracji KSeF: włączony filtr, rodzaje faktur, pole Dostawcy z jednym dostawcą i wpis o zmianie filtra w historii](img/10-filtr-importu.png)
 
 ## Jeśli coś nie działa
 | Co widzisz | Co to znaczy | Co zrobić |
 |---|---|---|
-| Dostawca mówi, że wystawił fakturę, a w Odoo jej nie ma | Pobieranie jeszcze nie nastąpiło albo nie jest włączone. | Poproś dostawcę o **Nr KSeF** i poczekaj do następnego pobrania. Jeśli faktury nadal nie ma – zgłoś administratorowi z numerem KSeF. |
+| Dostawca mówi, że wystawił fakturę, a w Odoo jej nie ma | Pobieranie jeszcze nie nastąpiło, nie jest włączone albo filtr importu pomija tego dostawcę lub ten rodzaj faktury. | Poproś dostawcę o **Nr KSeF** i poczekaj do następnego pobrania. Jeśli faktury nadal nie ma – zgłoś administratorowi z numerem KSeF. |
 | Faktura zakupu z **Nr KSeF**, ale **Status obsługi** = **Brak procesu** | Faktura wprowadzona ręcznie, nie pobrana z KSeF. | Sprawdź, czy nie dubluje się z fakturą pobraną z KSeF. |
 | Na liście nie widać kolumn **Nr KSeF** ani **Status obsługi** | Kolumny są ukryte. | Włącz je ikoną ustawień kolumn na końcu nagłówka listy. |
