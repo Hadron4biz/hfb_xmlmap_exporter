@@ -304,6 +304,9 @@ Wynik:
 - **Błędy Weryfikacji POWTÓRZ** – lista błędów znajduje się w **Historii walidacji**
   na zakładce **Szablon Eksportu**; po poprawieniu danych weryfikację należy powtórzyć.
 
+Nabywca z siedzibą za granicą i polskim NIP-em: numer na karcie kontrahenta wpisz z prefiksem `PL`. Bez prefiksu
+faktura ma w XML numer VAT UE zamiast NIP; weryfikacja pokazuje wtedy ostrzeżenie, ale nie blokuje faktury.
+
 ### 6.2. Wysyłka
 
 1. **Zatwierdź wysłanie** – tworzy log komunikacji i umieszcza fakturę w kolejce.
