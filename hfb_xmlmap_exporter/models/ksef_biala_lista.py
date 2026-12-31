@@ -16,12 +16,13 @@ Biała lista VAT (Wykaz podatników VAT, API MF) i ostrzeżenia MPP (2.62).
 - Ostrzeżenia (bez blokad) na fakturze i w oknie płatności: kwota brutto >= próg białej listy
   bez pozytywnego sprawdzenia; kwota >= próg MPP, pozycje z zał. 15, brak P_18A = 1.
 
-API (https://wl-api.mf.gov.pl, „API Rejestr WL” 1.6.2): GET /api/check/nip/{nip}/bank-account/{rachunek}?date=RRRR-MM-DD;
+API (https://wykazpodatnikowvat.mf.gov.pl, do 2.217 wl-api.mf.gov.pl; „API Rejestr WL” 1.6.2): GET /api/check/nip/{nip}/bank-account/{rachunek}?date=RRRR-MM-DD;
 200 -> {"result": {"accountAssigned": "TAK"|"NIE", "requestDateTime", "requestId"}},
 400 -> {"code": "WL-1xx", "message": ...}.
 Faktura bez rachunku (2.64): GET /api/search/nip/{nip}?date= -> {"result": {"subject": {"statusVat":
 "Czynny"|"Zwolniony"|"Niezarejestrowany", ...} | null, "requestDateTime", "requestId"}} - status VAT podmiotu.
 """
+import json
 import logging
 import re
 
@@ -34,8 +35,19 @@ from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
 
-WL_API_URL = "https://wl-api.mf.gov.pl"
+# 2.218: MF przeniósł API wykazu (15.10.2026); wl-api.mf.gov.pl wyłączony – te same ścieżki /api/...
+WL_API_URL = "https://wykazpodatnikowvat.mf.gov.pl"
+WL_API_URL_TEST = "https://wykazpodatnikowvat-test.mf.gov.pl"
+# 2.218: adres API w Ustawieniach (parametr systemowy, wspólny dla bazy); brak wpisu – produkcja
+WL_PARAM_SRODOWISKO = "hfb_xmlmap_exporter.wl_api_srodowisko"
+WL_PARAM_URL = "hfb_xmlmap_exporter.wl_api_url"
+WL_SRODOWISKA = [
+	("prod", "Produkcja"),
+	("test", "Test"),
+	("inny", "Inny adres"),
+]
 WL_API_TIMEOUT = 15
+WL_ODPOWIEDZ_MAX = 50000  # 2.219: pełna odpowiedź (lista rachunków podmiotu), wcześniej 4000
 STANY = [
 	("brak", "Nie sprawdzono"),
 	("correct", "Rachunek na białej liście"),
@@ -84,6 +96,116 @@ class KsefBialaLista(models.Model):
 	czas_odpowiedzi = fields.Char("Czas odpowiedzi MF", readonly=True)
 	komunikat = fields.Char("Komunikat", readonly=True)
 	odpowiedz = fields.Text("Pełna odpowiedź MF", readonly=True)
+	# 2.219: prezentacja dla użytkownika (pola wyliczane, bez zapisu)
+	wynik_etykieta = fields.Char("Wynik sprawdzenia", compute="_compute_prezentacja")
+	opis = fields.Char("Podsumowanie", compute="_compute_prezentacja")
+	dane_wykazu = fields.Html("Dane z wykazu podatników VAT", compute="_compute_prezentacja", sanitize=False)
+	odpowiedz_sformatowana = fields.Text("Odpowiedź MF (sformatowana)", compute="_compute_prezentacja")
+
+	# ------------------------------------------------------------------
+	# 2.219: prezentacja wyniku dla użytkownika
+	# ------------------------------------------------------------------
+	def _dane_odpowiedzi(self):
+		try:
+			dane = json.loads(self.odpowiedz or "")
+		except ValueError:
+			return {}
+		return dane if isinstance(dane, dict) else {}
+
+	def _data_pl(self, data):
+		return data.strftime("%d.%m.%Y") if data else ""
+
+	def _blad_dla_uzytkownika(self):
+		"""Komunikat błędu bez szczegółów technicznych (te – w zakładce „Szczegóły techniczne”)."""
+		komunikat = self.komunikat or ""
+		if komunikat.startswith("Brak połączenia z API MF"):
+			return _("Nie udało się połączyć z serwisem Ministerstwa Finansów – spróbuj ponownie później. Jeśli błąd się "
+				"powtarza, sprawdź Ustawienia → Biała lista VAT i MPP → API białej listy VAT albo połączenie serwera z internetem.")
+		kod_http = re.match(r"API MF: HTTP (\d+)(?: (WL-\d+))?(?: - (.*))?", komunikat)
+		if kod_http:
+			status, kod, tresc = int(kod_http.group(1)), kod_http.group(2), kod_http.group(3)
+			if status >= 500:
+				return _("Serwis Ministerstwa Finansów jest chwilowo niedostępny (błąd %s) – spróbuj ponownie później.") % status
+			if tresc or kod:
+				return _("Ministerstwo Finansów odrzuciło zapytanie: %(tresc)s%(kod)s.",
+					tresc=(tresc or "").rstrip("."), kod=" (%s)" % kod if kod else "")
+			return _("Ministerstwo Finansów odrzuciło zapytanie (błąd %s).") % status
+		return komunikat or _("Nie udało się sprawdzić.")
+
+	def _dane_wykazu_html(self, podmiot):
+		if not podmiot:
+			return False
+		wiersze = [
+			(_("Nazwa"), podmiot.get("name")),
+			(_("NIP"), podmiot.get("nip")),
+			(_("Status VAT"), podmiot.get("statusVat")),
+			(_("REGON"), podmiot.get("regon")),
+			(_("KRS"), podmiot.get("krs")),
+			(_("Adres siedziby"), podmiot.get("residenceAddress")),
+			(_("Adres prowadzenia działalności"), podmiot.get("workingAddress")),
+			(_("Data rejestracji jako podatnik VAT"), podmiot.get("registrationLegalDate")),
+		]
+		tresc = Markup("").join(
+			Markup("<tr><th class='pe-3 text-nowrap'>%s</th><td>%s</td></tr>") % (etykieta, wartosc)
+			for etykieta, wartosc in wiersze if wartosc)
+		rachunki = podmiot.get("accountNumbers") or []
+		if rachunki:
+			pozycje = Markup("").join(
+				Markup("<li>%s%s</li>") % (numer, Markup(" <strong>– rachunek z faktury</strong>")
+					if self.rachunek and numer == self.rachunek else "")
+				for numer in rachunki)
+			tresc += Markup("<tr><th class='pe-3 text-nowrap'>%s</th><td><ul class='mb-0 ps-3'>%s</ul></td></tr>") % (
+				_("Rachunki w wykazie (%s)") % len(rachunki), pozycje)
+		return Markup("<table class='table table-sm mb-0'>%s</table>") % tresc
+
+	@api.depends("status", "rachunek", "status_vat", "komunikat", "odpowiedz", "nip", "data_sprawdzenia")
+	def _compute_prezentacja(self):
+		for spr in self:
+			dane = spr._dane_odpowiedzi()
+			wynik = dane.get("result") if isinstance(dane.get("result"), dict) else {}
+			podmiot = wynik.get("subject") or {}
+			nazwa = podmiot.get("name")
+			kto = ("%s (NIP %s)" % (nazwa, spr.nip)) if nazwa else (_("NIP %s") % (spr.nip or "-"))
+			dzien = spr._data_pl(spr.data_sprawdzenia)
+			if spr.status == "error":
+				spr.wynik_etykieta = _("Nie udało się sprawdzić")
+				spr.opis = spr._blad_dla_uzytkownika()
+			elif not spr.rachunek:
+				if spr.status == "correct":
+					spr.wynik_etykieta = _("Czynny podatnik VAT (bez rachunku)")
+					spr.opis = _("%(kto)s – czynny podatnik VAT na dzień %(dzien)s. Faktura bez rachunku – rachunku nie sprawdzano.",
+						kto=kto, dzien=dzien)
+				elif podmiot:
+					spr.wynik_etykieta = _("Nie jest czynnym podatnikiem VAT")
+					spr.opis = _("%(kto)s – status VAT na dzień %(dzien)s: %(status)s. Faktura bez rachunku – rachunku nie sprawdzano.",
+						kto=kto, dzien=dzien, status=spr.status_vat or "-")
+				else:
+					spr.wynik_etykieta = _("Brak w wykazie podatników VAT")
+					spr.opis = _("%(kto)s – podmiotu nie ma w wykazie podatników VAT na dzień %(dzien)s.", kto=kto, dzien=dzien)
+			elif spr.status == "correct":
+				spr.wynik_etykieta = _("Rachunek na białej liście")
+				spr.opis = _("Rachunek %(rachunek)s jest przypisany do czynnego podatnika VAT %(kto)s na dzień %(dzien)s.",
+					rachunek=spr.rachunek, kto=kto, dzien=dzien)
+			else:
+				spr.wynik_etykieta = _("Rachunku nie ma na białej liście")
+				spr.opis = _("Rachunku %(rachunek)s nie ma w wykazie dla %(kto)s na dzień %(dzien)s – przed przelewem "
+					"potwierdź rachunek u kontrahenta.", rachunek=spr.rachunek, kto=kto, dzien=dzien)
+			spr.dane_wykazu = spr._dane_wykazu_html(podmiot)
+			spr.odpowiedz_sformatowana = json.dumps(dane, indent=2, ensure_ascii=False) if dane else (spr.odpowiedz or False)
+
+	@api.model
+	def _ksef_wl_api_url(self):
+		"""2.218: adres API wykazu podatników VAT z Ustawień – produkcja (domyślnie), test albo własny adres https."""
+		parametry = self.env["ir.config_parameter"].sudo()
+		czytaj = getattr(parametry, "get_str", None) or parametry.get_param  # Odoo 20: get_str; do 19: get_param
+		srodowisko = czytaj(WL_PARAM_SRODOWISKO) or "prod"
+		if srodowisko == "test":
+			return WL_API_URL_TEST
+		if srodowisko == "inny":
+			adres = (czytaj(WL_PARAM_URL) or "").strip().rstrip("/")
+			if adres.startswith("https://"):
+				return adres
+		return WL_API_URL
 
 	@api.model
 	def _ksef_zapytanie_mf(self, nip, rachunek, dzien):
@@ -96,14 +218,14 @@ class KsefBialaLista(models.Model):
 		if not re.fullmatch(r"\d{26}", rachunek or ""):
 			return dict(wynik, status="error",
 				komunikat=_("Rachunek %s nie jest polskim numerem NRB (26 cyfr) - sprawdzenie niemożliwe.") % (rachunek or "brak"))
-		url = "%s/api/check/nip/%s/bank-account/%s" % (WL_API_URL, nip, rachunek)
+		url = "%s/api/check/nip/%s/bank-account/%s" % (self._ksef_wl_api_url(), nip, rachunek)
 		try:
 			odp = requests.get(url, params={"date": fields.Date.to_string(dzien)},
 				headers={"Accept": "application/json"}, timeout=WL_API_TIMEOUT)
 		except requests.RequestException as e:
 			_logger.warning("Biała lista VAT: brak połączenia z API MF: %s", e)
 			return dict(wynik, status="error", komunikat=_("Brak połączenia z API MF: %s") % e)
-		wynik["odpowiedz"] = (odp.text or "")[:4000]
+		wynik["odpowiedz"] = (odp.text or "")[:WL_ODPOWIEDZ_MAX]
 		try:
 			dane = odp.json()
 		except ValueError:
@@ -127,14 +249,14 @@ class KsefBialaLista(models.Model):
 	@api.model
 	def _ksef_zapytanie_mf_nip(self, nip, dzien, wynik):
 		"""Sam NIP (faktura bez rachunku): status VAT podmiotu na dzień - czynny = correct."""
-		url = "%s/api/search/nip/%s" % (WL_API_URL, nip)
+		url = "%s/api/search/nip/%s" % (self._ksef_wl_api_url(), nip)
 		try:
 			odp = requests.get(url, params={"date": fields.Date.to_string(dzien)},
 				headers={"Accept": "application/json"}, timeout=WL_API_TIMEOUT)
 		except requests.RequestException as e:
 			_logger.warning("Biała lista VAT: brak połączenia z API MF: %s", e)
 			return dict(wynik, status="error", komunikat=_("Brak połączenia z API MF: %s") % e)
-		wynik["odpowiedz"] = (odp.text or "")[:4000]
+		wynik["odpowiedz"] = (odp.text or "")[:WL_ODPOWIEDZ_MAX]
 		try:
 			dane = odp.json()
 		except ValueError:
@@ -353,3 +475,21 @@ class AccountPaymentRegisterBialaLista(models.TransientModel):
 					teksty.append(_("%s: %s Sprawdź, czy płatność powinna być w mechanizmie podzielonej płatności.")
 						% (move.display_name, move.ksef_mpp_ostrzezenie))
 			wizard.ksef_ostrzezenia = "\n".join(teksty) or False
+
+
+class ResConfigSettingsBialaLista(models.TransientModel):
+	_inherit = "res.config.settings"
+
+	ksef_wl_api_srodowisko = fields.Selection(
+		WL_SRODOWISKA, string="API białej listy VAT", config_parameter=WL_PARAM_SRODOWISKO, default="prod",
+		help="Adres API wykazu podatników VAT (MF): produkcja %s, test %s albo własny adres https "
+			 "(np. po zmianie adresu przez MF). Ustawienie wspólne dla całej bazy." % (WL_API_URL, WL_API_URL_TEST),
+	)
+	ksef_wl_api_url = fields.Char(string="Adres API białej listy", config_parameter=WL_PARAM_URL)
+
+	def set_values(self):
+		for ustawienia in self:
+			if ustawienia.ksef_wl_api_srodowisko == "inny" and \
+					not (ustawienia.ksef_wl_api_url or "").strip().startswith("https://"):
+				raise UserError(_("Adres API białej listy musi zaczynać się od https://."))
+		return super().set_values()

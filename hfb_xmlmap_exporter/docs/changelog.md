@@ -1,5 +1,23 @@
 # Historia zmian
 
+## [2.122] – 2026-12-31
+
+Wersja modułu: `19.0.2.122`. Zakładka „Documentation” w Odoo Apps.
+
+- Nowy plik `doc/index.rst` (reStructuredText) – Odoo Apps buduje z niego zakładkę „Documentation”: opis modułu, najważniejsze funkcje, wymagania, instalacja, gdzie szukać dokumentacji, licencja.
+
+## [2.121] – 2026-12-31
+
+Wersja modułu: `19.0.2.121` (port z 20.0.2.218–2.219). Biała lista VAT – nowy adres API MF (pilne) i czytelny wynik sprawdzenia.
+
+- **Biała lista VAT**: zapytania do API wykazu podatników VAT pod nowym adresem MF `https://wykazpodatnikowvat.mf.gov.pl` (te same ścieżki `/api/check/...`, `/api/search/...`). Poprzedni adres `wl-api.mf.gov.pl` MF wyłączył – sprawdzenie kończyło się błędem „Brak połączenia z API MF … Failed to resolve 'wl-api.mf.gov.pl'”.
+- **Ustawienia → Księgowość → Biała lista VAT i MPP → API białej listy VAT**: *Produkcja* (domyślnie), *Test* (`wykazpodatnikowvat-test.mf.gov.pl`, wynik nie potwierdza rachunków do prawdziwych płatności) albo *Inny adres* (https) – na wypadek kolejnej zmiany adresu przez MF. Ustawienie wspólne dla całej bazy.
+- Okno sprawdzenia na białej liście: na górze wynik jednym zdaniem (zielony / czerwony / żółty). Faktura bez rachunku: wynik „Czynny podatnik VAT (bez rachunku)” zamiast mylącego „Rachunek na białej liście” (zapisany stan, ostrzeżenia i progi bez zmian).
+- Zakładka „Dane z wykazu podatników VAT”: nazwa, NIP, status VAT, REGON, KRS, adresy, data rejestracji i rachunki z wykazu (rachunek z faktury oznaczony).
+- Zakładka „Szczegóły techniczne” (tylko administrator): identyfikator zapytania, czas odpowiedzi, komunikat techniczny i sformatowana odpowiedź MF.
+- Błędy po polsku: brak połączenia z MF, niedostępność serwisu (HTTP 5xx), odrzucenie zapytania z kodem WL-xxx.
+- Lista sprawdzeń: kolumna „Wynik” z tą samą etykietą. Pełna odpowiedź MF zapisywana do 50 000 znaków (wcześniej 4 000).
+
 ## [2.120] – 2026-12-28
 
 Wersja modułu: `19.0.2.120`. Firma zagraniczna z polskim NIP-em (#45).
