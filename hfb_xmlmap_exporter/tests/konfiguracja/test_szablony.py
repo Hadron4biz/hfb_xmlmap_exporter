@@ -60,3 +60,4 @@ class TestSzablony(KsefTestCommon):
 		root = etree.fromstring(self.hfb_xml(faktura))
 		p7 = root.find(f".//{{{FA3_NS}}}P_7")
 		self.assertTrue(p7 is not None and p7.text, "brak nazwy towaru w P_7")
+

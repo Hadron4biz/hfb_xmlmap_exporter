@@ -296,33 +296,34 @@
 				<field name="xsd_validation_state" invisible="1" />
 				<field name="ksef_issue_mode" invisible="1" />
 				<field name="ksef_number" invisible="1"/>
+				<field name="ksef_wystawiana" invisible="1"/>
 
 				<button name="action_validate_template"
 						string="Wymaga Weryfikacji"
 						type="object"
 						class="btn-success"
 						icon="check_circle" icon_class="oi-filled"
-						invisible="move_type in ['in_invoice', 'in_refund'] or xsd_validation_state in ['valid','invalid']" />
+						invisible="not ksef_wystawiana or xsd_validation_state in ['valid','invalid']" />
 
 				<button name="action_validate_template"
 						string="Weryfikacja Poprawna"
 						type="object"
 						class="btn-primary"
 						icon="check_circle" icon_class="oi-filled"
-						invisible="move_type in ['in_invoice', 'in_refund'] or xsd_validation_state in ['none','invalid'] " />
+						invisible="not ksef_wystawiana or xsd_validation_state in ['none','invalid'] " />
 
 				<button name="action_validate_template"
 						string="Błędy Weryfikacji POWTÓRZ"
 						type="object"
 						class="btn-warning"
 						icon="check_circle" icon_class="oi-filled"
-						invisible="move_type in ['in_invoice', 'in_refund'] or xsd_validation_state in ['none','valid'] " />
+						invisible="not ksef_wystawiana or xsd_validation_state in ['none','valid'] " />
 
 				<button name="action_zatwierdz_wyslanie"
 						type="object"
 						string="Zatwierdź wysłanie"
 						class="btn-success"
-						invisible="log_count or (move_type in ['in_invoice', 'in_refund'] or xsd_validation_state != 'valid')"/>
+						invisible="log_count or (not ksef_wystawiana or xsd_validation_state != 'valid')"/>
 				
 				<button name="action_open_ksef_offline_wizard"
 						type="object"

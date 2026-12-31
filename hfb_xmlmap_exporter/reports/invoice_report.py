@@ -300,8 +300,92 @@ class KSeFParserFA3:
 			),
 			"payment": self._parse_payment(),
 		}
-		
+
+		# 2.217: faktura VAT RR (FA_RR(1)) – węzeł FakturaRR zamiast Fa; ścieżka FA(3) bez zmian
+		if self._rr_node() is not None:
+			result.update(self._parse_rr())
+
 		return result
+
+	# ==============================================================================================
+	# 2.217: faktura VAT RR – FA_RR(1)
+	# ==============================================================================================
+	RR_TYPES = ("VAT_RR", "KOR_VAT_RR")
+
+	def _rr_node(self):
+		return self.tree.find("fa:FakturaRR", namespaces=self.ns)
+
+	def _format_rr_rate(self, rate):
+		"""Stawka zryczałtowanego zwrotu podatku: 7 -> 7%, 6.5 -> 6,5%."""
+		if rate in (None, ""):
+			return ""
+		return "%s%%" % str(rate).strip().replace(".", ",")
+
+	def _parse_rr(self):
+		"""Dane faktury VAT RR. Podmiot1 – sprzedawca (rolnik ryczałtowy), Podmiot2 – nabywca, który wystawia fakturę."""
+		rr = self._rr_node()
+		invoice_type = self._safe(rr, "RodzajFaktury") or "VAT_RR"
+		currency = self._safe(rr, "KodWaluty") or "PLN"
+		lines = []
+		for node in rr.findall("fa:FakturaRRWiersz", namespaces=self.ns):
+			lines.append({
+				"line_number": self._safe(node, "NrWierszaFa"),
+				"purchase_date": self._safe(node, "P_4AA"),
+				"name": self._safe(node, "P_5"),
+				"unit": self._safe(node, "P_6A"),
+				"qty": self._format_optional_amount(self._safe(node, "P_6B")),
+				"quality": self._safe(node, "P_6C"),
+				"price": self._format_optional_amount(self._safe(node, "P_7")),
+				"net": self._format_optional_amount(self._safe(node, "P_8")),
+				"rate": self._safe(node, "P_9"),
+				"rate_label": self._format_rr_rate(self._safe(node, "P_9")),
+				"refund": self._format_optional_amount(self._safe(node, "P_10")),
+				"gross": self._format_optional_amount(self._safe(node, "P_11")),
+				"exchange_rate": self._safe(node, "KursWaluty"),
+			})
+		totals = {
+			"net": self._format_optional_amount(self._safe(rr, "P_11_1")),
+			"refund": self._format_optional_amount(self._safe(rr, "P_11_2")),
+			"gross": self._format_optional_amount(self._safe(rr, "P_12_1")),
+			"net_pln": self._format_optional_amount(self._safe(rr, "P_11_1W")),
+			"refund_pln": self._format_optional_amount(self._safe(rr, "P_11_2W")),
+			"gross_pln": self._format_optional_amount(self._safe(rr, "P_12_1W")),
+			"in_words": self._safe(rr, "P_12_2"),
+			"vat_breakdown": [],
+		}
+		payment = {}
+		platnosc = rr.find("fa:Platnosc", namespaces=self.ns)
+		if platnosc is not None:
+			if self._safe(platnosc, "FormaPlatnosci") == "1":
+				forma = "Przelew"
+			elif self._safe(platnosc, "PlatnoscInna") == "1":
+				forma = self._safe(platnosc, "OpisPlatnosci") or "Inna"
+			else:
+				forma = ""
+			payment = {
+				"exists": True,
+				"rr": True,
+				"method_label": forma,
+				"farmer_accounts": [self._parse_bank_account(n) for n in platnosc.findall("fa:RachunekBankowy1", namespaces=self.ns)],
+				"buyer_accounts": [self._parse_bank_account(n) for n in platnosc.findall("fa:RachunekBankowy2", namespaces=self.ns)],
+				"ipksef": self._safe(platnosc, "IPKSeF"),
+			}
+		return {
+			"type": invoice_type,
+			"is_rr": True,
+			"form_label": "FA_RR(1)",
+			"invoice": {
+				"number": self._safe(rr, "P_4C"),
+				"issue_date": self._safe(rr, "P_4B"),
+				"purchase_date": self._safe(rr, "P_4A"),
+				"place_issue": self._safe(rr, "P_1M"),
+				"currency": currency,
+				"type": invoice_type,
+			},
+			"lines": lines,
+			"totals": totals,
+			"payment": payment,
+		}
 
 	# Dodatkowe helpery
 	def _parse_correction_tax_analysis(self, invoice_type):

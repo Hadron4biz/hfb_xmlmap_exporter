@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fikcyjny schemat testowy w stylu UBL: elementy przez ref= z innych plików i przestrzeni nazw. -->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+	xmlns="urn:test:dokument" xmlns:cac="urn:test:cac" xmlns:cbc="urn:test:cbc"
+	targetNamespace="urn:test:dokument" elementFormDefault="qualified">
+	<xsd:import namespace="urn:test:cac" schemaLocation="./bazowe/cac.xsd"/>
+	<xsd:import namespace="urn:test:cbc" schemaLocation="./bazowe/cbc.xsd"/>
+	<xsd:element name="Dokument" type="DokumentType"/>
+	<xsd:complexType name="DokumentType">
+		<xsd:sequence>
+			<xsd:element ref="cbc:ID"/>
+			<xsd:element ref="cac:Strona" maxOccurs="unbounded"/>
+			<xsd:element ref="cbc:Kwota" minOccurs="0"/>
+		</xsd:sequence>
+	</xsd:complexType>
+</xsd:schema>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="view_xml_xsd_schema_wizard_form" model="ir.ui.view">
+    <field name="name">xml.xsd.schema.wizard.form</field>
+    <field name="model">xml.xsd.schema.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Import schematu XSD">
+        <field name="state" invisible="1"/>
+        <field name="missing_count" invisible="1"/>
+        <group string="Plik">
+          <field name="xsd_file" filename="xsd_filename" readonly="state == 'ready'"/>
+          <field name="xsd_filename" invisible="1"/>
+        </group>
+        <group string="Schemat" invisible="state != 'ready'">
+          <field name="target_namespace"/>
+          <field name="root_options"/>
+          <field name="root_tag" required="state == 'ready'"/>
+          <field name="estimated_nodes"/>
+        </group>
+        <group string="Pliki zależne" invisible="state != 'ready'">
+          <field name="line_ids" nolabel="1" colspan="2">
+            <list decoration-danger="state == 'missing'" decoration-muted="state == 'database'">
+              <field name="name"/>
+              <field name="state"/>
+              <field name="url"/>
+              <field name="note"/>
+            </list>
+          </field>
+          <field name="extra_file_ids" widget="many2many_binary" invisible="missing_count == 0"/>
+        </group>
+        <group string="Szablon" invisible="state != 'ready'">
+          <field name="template_id" options="{'no_create': True}"/>
+          <field name="name" required="state == 'ready'"/>
+          <field name="doc_direction"/>
+          <field name="model_id" options="{'no_create': True, 'no_open': True}"/>
+        </group>
+        <footer>
+          <button name="action_analyze" type="object" string="Analizuj"
+                  class="oe_highlight" invisible="state != 'draft'"/>
+          <button name="action_create_template" type="object" string="Utwórz szablon"
+                  class="oe_highlight" invisible="state != 'ready' or template_id"/>
+          <button name="action_create_template" type="object" string="Aktualizuj szablon"
+                  class="oe_highlight" invisible="state != 'ready' or not template_id"
+                  confirm="Struktura szablonu zostanie zbudowana z nowego schematu. Ustawienia węzłów o tej samej ścieżce zostaną przeniesione, węzły spoza schematu – usunięte. Kontynuować?"/>
+          <button name="action_analyze" type="object" string="Analizuj ponownie"
+                  invisible="state != 'ready'"/>
+          <button name="action_back" type="object" string="Zmień plik"
+                  invisible="state != 'ready'"/>
+          <button string="Anuluj" special="cancel" class="oe_link"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+
+  <record id="action_xml_xsd_schema_wizard" model="ir.actions.act_window">
+    <field name="name">Import schematu XSD</field>
+    <field name="res_model">xml.xsd.schema.wizard</field>
+    <field name="view_mode">form</field>
+    <field name="target">new</field>
+  </record>
+</odoo>

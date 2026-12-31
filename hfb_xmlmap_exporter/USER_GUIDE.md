@@ -129,13 +129,17 @@ Szablon rozpoznaje stawkę VAT po **nazwie podatku** – patrz [5.7. Podatki KSe
 
 ### 4.2. Tworzenie szablonu ze schematu XSD
 
-1. Utwórz szablon (**XET Base → Szablony → Nowy**) lub użyj kreatora
-   **XET Base → Kreatory → Konwersja XSD → XET**.
-2. Kliknij **Wgraj schemę (XSD)** i wskaż plik schematu FA(3).
-3. Kliknij **Import struktury z XSD** – moduł utworzy drzewo węzłów.
-4. Opcjonalnie **Import typów XSD** – typy i ograniczenia służą do formatowania wartości.
-5. Uzupełnij w węzłach źródło wartości (pole, stała, wyrażenie) i warunki użycia.
-6. Sprawdź szablon przyciskiem **Walidacja pełna**.
+1. Otwórz kreator **XET Base → Kreatory → Import schematu XSD** i wskaż plik schematu (np. FA(3), FA_RR(1)).
+2. Kliknij **Analizuj** – kreator odczyta przestrzeń nazw i element główny, wyszuka pliki zależne
+   (import/include) w bazie albo pobierze je ze strony wydawcy schematu. Brakujące pliki można dodać ręcznie.
+3. Uzupełnij nazwę szablonu, kierunek dokumentu i model, kliknij **Utwórz szablon** – powstaje szablon
+   z plikami XSD, typami i drzewem węzłów.
+4. Uzupełnij w węzłach źródło wartości (pole, stała, wyrażenie) i warunki użycia.
+5. Sprawdź szablon przyciskiem **Walidacja pełna**.
+
+Szablon bez schematu: przycisk **Wgraj schemat XSD** w formularzu szablonu otwiera ten sam kreator.
+Nowa wersja schematu: **Aktualizuj schemat XSD** – mapowania węzłów o tej samej ścieżce zostają,
+węzły spoza nowego schematu są usuwane (lista w historii szablonu).
 
 Gotowy szablon można przenieść do innej instancji przyciskiem **Eksportuj JSON**.
 

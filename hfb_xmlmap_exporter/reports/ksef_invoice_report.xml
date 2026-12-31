@@ -77,6 +77,8 @@
 			   'ROZ': 'Faktura Rozliczeniowa',
 			   'KOR': 'Korekta faktury',
 			   'KOR_ZAL': 'Korekta faktury zaliczkowej',
+			   'VAT_RR': 'Faktura VAT RR',
+			   'KOR_VAT_RR': 'Faktura VAT RR KOREKTA',
 		   }"/>
 		<t t-set="invoice_type_display"
 		   t-value="invoice_type_map.get(
@@ -1276,6 +1278,165 @@
 
 	</template>
 
+	<!-- 2.217: faktura VAT RR (FA_RR(1)) – układ jak wydruk KSeF -->
+	<template id="ksef_report_rr_party">
+		<address class="ksef-party-address">
+			<strong class="ksef-party-name"><t t-out="podmiot.get('name') or 'Brak'"/></strong><br/>
+			<t t-if="podmiot.get('nip')">NIP: <t t-out="podmiot.get('nip')"/><br/></t>
+			<t t-if="podmiot.get('address', {}).get('line1')"><t t-out="podmiot['address']['line1']"/><br/></t>
+			<t t-if="podmiot.get('address', {}).get('line2')"><t t-out="podmiot['address']['line2']"/><br/></t>
+			<t t-if="podmiot.get('address', {}).get('country_code')">
+				Kraj: <t t-out="podmiot['address']['country_code']"/><br/>
+			</t>
+			<t t-if="podmiot.get('email')">E-mail: <t t-out="podmiot.get('email')"/><br/></t>
+			<t t-if="podmiot.get('phone')">Telefon: <t t-out="podmiot.get('phone')"/><br/></t>
+		</address>
+	</template>
+
+	<template id="ksef_report_rr_parties">
+		<div class="row ksef-parties">
+			<div class="col-6 ksef-party-block">
+				<h4>Sprzedawca</h4>
+				<div class="text-muted ksef-small-text">rolnik ryczałtowy</div>
+				<t t-set="podmiot" t-value="ksef.get('issuer', {})"/>
+				<t t-call="hfb_xmlmap_exporter.ksef_report_rr_party"/>
+			</div>
+			<div class="col-6 ksef-party-block">
+				<h4>Nabywca</h4>
+				<div class="text-muted ksef-small-text">wystawca faktury VAT RR</div>
+				<t t-set="podmiot" t-value="ksef.get('recipient', {})"/>
+				<t t-call="hfb_xmlmap_exporter.ksef_report_rr_party"/>
+			</div>
+		</div>
+	</template>
+
+	<template id="ksef_report_rr_meta">
+		<t t-set="faktura" t-value="ksef.get('invoice', {})"/>
+		<div class="row mt-4">
+			<div class="col-3">
+				<strong>Data wystawienia:</strong><br/>
+				<t t-out="faktura.get('issue_date') or 'Brak'"/>
+			</div>
+			<div class="col-3">
+				<strong>Miejsce wystawienia:</strong><br/>
+				<t t-out="faktura.get('place_issue') or 'Brak'"/>
+			</div>
+			<div class="col-3">
+				<strong>Data nabycia:</strong><br/>
+				<t t-if="faktura.get('purchase_date')" t-out="faktura.get('purchase_date')"/>
+				<t t-elif="any(l.get('purchase_date') for l in ksef.get('lines', []))">w pozycjach</t>
+				<t t-else="">-</t>
+			</div>
+			<div class="col-3">
+				<strong>Waluta:</strong><br/>
+				<t t-out="faktura.get('currency') or 'PLN'"/>
+			</div>
+		</div>
+	</template>
+
+	<template id="ksef_report_rr_lines">
+		<hr/>
+		<t t-set="linie" t-value="ksef.get('lines', [])"/>
+		<t t-set="daty_pozycji" t-value="any(l.get('purchase_date') for l in linie)"/>
+		<t t-set="kurs_pozycji" t-value="any(l.get('exchange_rate') for l in linie)"/>
+		<div class="mt-4">
+			<h4>Pozycje</h4>
+			<table class="table table-bordered">
+				<thead>
+					<tr>
+						<th class="text-center">Lp.</th>
+						<th>Nazwa</th>
+						<th class="text-center" t-if="daty_pozycji">Data nabycia</th>
+						<th class="text-center">Miara</th>
+						<th class="text-center">Ilość</th>
+						<th class="text-center">Opis klasy lub jakości</th>
+						<th class="text-right">Cena jedn.</th>
+						<th class="text-right">Wartość bez ZZP</th>
+						<th class="text-center">Stawka ZZP</th>
+						<th class="text-right">Kwota ZZP</th>
+						<th class="text-right">Wartość z ZZP</th>
+						<th class="text-right" t-if="kurs_pozycji">Kurs waluty</th>
+					</tr>
+				</thead>
+				<tbody>
+					<t t-foreach="linie" t-as="line">
+						<tr>
+							<td class="text-center"><t t-out="line.get('line_number') or line_index + 1"/></td>
+							<td><t t-out="line.get('name') or ''"/></td>
+							<td class="text-center" t-if="daty_pozycji"><t t-out="line.get('purchase_date') or '-'"/></td>
+							<td class="text-center"><t t-out="line.get('unit') or '-'"/></td>
+							<td class="text-center"><t t-out="line.get('qty') or '-'"/></td>
+							<td class="text-center"><t t-out="line.get('quality') or '-'"/></td>
+							<td class="text-right"><t t-out="line.get('price') or '-'"/></td>
+							<td class="text-right"><t t-out="line.get('net') or '-'"/></td>
+							<td class="text-center"><t t-out="line.get('rate_label') or '-'"/></td>
+							<td class="text-right"><t t-out="line.get('refund') or '-'"/></td>
+							<td class="text-right"><t t-out="line.get('gross') or '-'"/></td>
+							<td class="text-right" t-if="kurs_pozycji"><t t-out="line.get('exchange_rate') or '-'"/></td>
+						</tr>
+					</t>
+					<tr t-if="not linie">
+						<td colspan="12" class="text-center">Brak pozycji</td>
+					</tr>
+				</tbody>
+			</table>
+			<p class="text-muted ksef-small-text">ZZP – zryczałtowany zwrot podatku</p>
+		</div>
+	</template>
+
+	<template id="ksef_report_rr_totals">
+		<t t-set="sumy" t-value="ksef.get('totals', {})"/>
+		<t t-set="waluta" t-value="ksef.get('invoice', {}).get('currency') or 'PLN'"/>
+		<table style="width: 100%; margin-top: 14px; margin-bottom: 16px; border: 1px solid #d0d0d0;
+				border-collapse: collapse; background-color: #f3f3f3; page-break-inside: avoid;">
+			<tr>
+				<td style="padding: 6px 14px; text-align: right;">Wartość nabytych produktów rolnych lub wykonanych usług rolniczych:</td>
+				<td style="padding: 6px 14px; white-space: nowrap;">
+					<t t-out="sumy.get('net') or '-'"/> <t t-out="waluta"/>
+					<t t-if="sumy.get('net_pln')">(<t t-out="sumy.get('net_pln')"/> PLN)</t>
+				</td>
+			</tr>
+			<tr>
+				<td style="padding: 6px 14px; text-align: right;">Kwota zryczałtowanego zwrotu podatku:</td>
+				<td style="padding: 6px 14px; white-space: nowrap;">
+					<t t-out="sumy.get('refund') or '-'"/> <t t-out="waluta"/>
+					<t t-if="sumy.get('refund_pln')">(<t t-out="sumy.get('refund_pln')"/> PLN)</t>
+				</td>
+			</tr>
+			<tr>
+				<td style="padding: 10px 14px; text-align: right; font-size: 16px; font-weight: 600;">Kwota należności ogółem:</td>
+				<td style="padding: 10px 14px; white-space: nowrap; font-size: 18px; font-weight: 700;">
+					<t t-out="sumy.get('gross') or '-'"/> <t t-out="waluta"/>
+					<t t-if="sumy.get('gross_pln')">(<t t-out="sumy.get('gross_pln')"/> PLN)</t>
+				</td>
+			</tr>
+			<tr t-if="sumy.get('in_words')">
+				<td style="padding: 6px 14px; text-align: right;">Słownie:</td>
+				<td style="padding: 6px 14px;"><t t-out="sumy.get('in_words')"/></td>
+			</tr>
+		</table>
+	</template>
+
+	<template id="ksef_report_rr_payment">
+		<t t-set="platnosc" t-value="ksef.get('payment', {})"/>
+		<div class="mt-3" t-if="platnosc.get('exists')">
+			<h4>Płatność</h4>
+			<p t-if="platnosc.get('method_label')"><strong>Forma płatności:</strong> <t t-out="platnosc.get('method_label')"/></p>
+			<t t-foreach="[('Rachunek bankowy rolnika', platnosc.get('farmer_accounts') or []),
+					('Rachunek bankowy nabywcy', platnosc.get('buyer_accounts') or [])]" t-as="grupa">
+				<t t-foreach="grupa[1]" t-as="rachunek">
+					<p>
+						<strong><t t-out="grupa[0]"/>:</strong> <t t-out="rachunek.get('number')"/>
+						<t t-if="rachunek.get('swift')">, SWIFT: <t t-out="rachunek.get('swift')"/></t>
+						<t t-if="rachunek.get('bank_name')">, <t t-out="rachunek.get('bank_name')"/></t>
+						<t t-if="rachunek.get('description')"> (<t t-out="rachunek.get('description')"/>)</t>
+					</p>
+				</t>
+			</t>
+			<p t-if="platnosc.get('ipksef')"><strong>Identyfikator płatności KSeF:</strong> <t t-out="platnosc.get('ipksef')"/></p>
+		</div>
+	</template>
+
 	<!--
 		Stopka KSeF
 	-->
@@ -1309,13 +1470,13 @@
 				line-height: 1.2;
 			">
 				<t t-set="base_module"
-				   t-value="env['ir.module.module'].search(
-					   [('name', '=', 'base')],
+				   t-value="env['ir.module.module'].sudo().search(
+					   [('name', '=', 'hfb_xmlmap_exporter')],
 					   limit=1
 				   )"/>
 
 				<div>
-					Źródło: KSeF XML (FA3); Hadron for Business 2026
+					Źródło: KSeF XML (<t t-out="(context.get('ksef_preview_data') or {}).get('form_label') or 'FA3'"/>); Hadron for Business 2026
 				</div>
 
 				<div>
@@ -1671,7 +1832,17 @@
 				<t t-set="ksef" t-value="context.get('ksef_preview_data', {})"/>
 				<t t-set="lang" t-value="'pl_PL'"/>
 
-				<div class="page ksef-report">
+				<div class="page ksef-report" t-if="ksef.get('is_rr')">
+					<!-- 2.217: faktura VAT RR (FA_RR(1)) -->
+					<t t-call="hfb_xmlmap_exporter.ksef_report_header"/>
+					<t t-call="hfb_xmlmap_exporter.ksef_report_rr_parties"/>
+					<t t-call="hfb_xmlmap_exporter.ksef_report_rr_meta"/>
+					<t t-call="hfb_xmlmap_exporter.ksef_report_rr_lines"/>
+					<t t-call="hfb_xmlmap_exporter.ksef_report_rr_totals"/>
+					<t t-call="hfb_xmlmap_exporter.ksef_report_rr_payment"/>
+					<t t-call="hfb_xmlmap_exporter.ksef_report_qr"/>
+				</div>
+				<div class="page ksef-report" t-else="">
 					<!-- Functional sections -->
 					<t t-call="hfb_xmlmap_exporter.ksef_report_header"/>
 					<t t-call="hfb_xmlmap_exporter.ksef_report_correction"/>

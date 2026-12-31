@@ -49,7 +49,7 @@
 								<field name="ksef_rodzaj_faktury" 
 									readonly="1"
 									string="Rodzaj faktury KSeF" 
-									invisible="not ksef_number and not xml_export_template_id" />
+									invisible="ksef_vat_rr or (not ksef_number and not xml_export_template_id)" />
 								<field name="ksef_is_upr"
 									string="Faktura uproszczona (UPR)"
 									invisible="
@@ -264,9 +264,9 @@
 											<!-- numer KSeF bez pobranego UPO (np. faktura odtworzona z KSeF) – pobranie na żądanie (#44) -->
 											<button name="action_ksef_pobierz_upo" type="object" string="Pobierz UPO"
 													class="btn btn-link p-0 o_ksef_pobierz_upo"
-													invisible="not ksef_number or ksef_upo_state == 'success' or move_type in ('in_invoice', 'in_refund')"/>
+													invisible="not ksef_number or ksef_upo_state == 'success' or not ksef_wystawiana"/>
 											<span class="o_ksef-prototype-title-none"
-												  invisible="ksef_upo_state == 'success' or ksef_upo_state == 'error' or (ksef_number and move_type not in ('in_invoice', 'in_refund'))">
+												  invisible="ksef_upo_state == 'success' or ksef_upo_state == 'error' or (ksef_number and ksef_wystawiana)">
 												Potwierdzenie Odbioru
 											</span>
 											<span class="o_ksef-prototype-title-success"
@@ -274,7 +274,7 @@
 												Potwierdzenie Odbioru
 											</span>
 											<span class="o_ksef-prototype-title-error"
-												  invisible="ksef_upo_state != 'error' or (ksef_number and move_type not in ('in_invoice', 'in_refund'))">
+												  invisible="ksef_upo_state != 'error' or (ksef_number and ksef_wystawiana)">
 												Potwierdzenie Odbioru
 											</span>
 										</div>

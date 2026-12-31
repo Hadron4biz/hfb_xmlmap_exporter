@@ -1530,8 +1530,8 @@ class AccountMoveKsef(models.Model):
 class ResPartnerKsef(models.Model):
 	_inherit = "res.partner"
 
-	ksef_address_line = fields.Char(compute="_compute_ksef_address_line", store=True, copy=False,)
-	ksef_is_foreign = fields.Boolean(compute="_compute_ksef_is_foreign", store=True, copy=False,)
+	ksef_address_line = fields.Char(string="Adres w KSeF", compute="_compute_ksef_address_line", store=True, copy=False,)
+	ksef_is_foreign = fields.Boolean(string="Podmiot zagraniczny", compute="_compute_ksef_is_foreign", store=True, copy=False,)
 
 	@api.depends("street", "street2", "zip", "city")
 	def _compute_ksef_address_line(self):
@@ -1555,8 +1555,8 @@ class ResPartnerKsef(models.Model):
 class ResCompanyKsef(models.Model):
 	_inherit = "res.company"
 
-	vat_clean = fields.Char(compute="_compute_vat_clean", store=True, copy=False,)
-	ksef_address_line = fields.Char(compute="_compute_ksef_address_line", store=True, copy=False,)
+	vat_clean = fields.Char(string="NIP bez prefiksu", compute="_compute_vat_clean", store=True, copy=False,)
+	ksef_address_line = fields.Char(string="Adres w KSeF", compute="_compute_ksef_address_line", store=True, copy=False,)
 
 	@api.depends("vat")
 	def _compute_vat_clean(self):

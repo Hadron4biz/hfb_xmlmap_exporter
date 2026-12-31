@@ -2589,8 +2589,8 @@ class CommunicationLog(models.Model):
 						status_code = data.get('status', {}).get('code')
 						status_desc = data.get('status', {}).get('description', '')
 						
-						# Błędy krytyczne - faktura odrzucona
-						if status_code in [130, 140, 330, 400, 440, 441, 442, 443, 444, 445, 446]:
+						# Błędy krytyczne - faktura odrzucona (2.216: wszystkie kody kończące przetwarzanie)
+						if self._ksef_status_faktury_odrzucona(status_code):
 							# 440 (duplikat): sukces tylko przy ponownej wysyłce tej samej faktury (#20, wariant b)
 							szczegoly_440 = data.get('status', {}).get('details', []) if status_code == 440 else []
 							if status_code == 440 and self._ksef_duplikat_ponowna_wysylka(szczegoly_440):
@@ -2633,6 +2633,9 @@ class CommunicationLog(models.Model):
 								status_desc = "Duplikat faktury – numer %s jest już w KSeF. %s%s" % (
 									faktura.name if faktura else '?', status_desc,
 									(" (%s)" % "; ".join(str(x) for x in szczegoly_440)) if szczegoly_440 else "")
+							else:
+								status_desc = self._ksef_opis_odrzucenia(status_code, status_desc,
+									data.get('status', {}).get('details') or [])
 							self.mark_error(f"KSeF error {status_code}: {status_desc}", operation='status')
 							next_operation = 'failed'
 							_logger.error("[KSeF] Invoice rejected with code %s: %s", status_code, status_desc)
@@ -3013,8 +3016,8 @@ class CommunicationLog(models.Model):
 					return "download_upo"	  # mamy URL, pobierz UPO
 				else:
 					return "check_status"	  # nie ma URL, sprawdź ponownie
-			elif status_code in [130, 140, 330, 440, 441, 442, 443, 444, 445, 446]:
-				return "failed"				# błąd krytyczny
+			elif self._ksef_status_faktury_odrzucona(status_code):
+				return "failed"				# błąd krytyczny (2.216: 405–550)
 			else:
 				return "check_status"		  # inne kody - ponów
 		
@@ -4233,6 +4236,33 @@ class CommunicationLog(models.Model):
 			return False
 		numery = self._KSEF_NUMER_RE.findall(" ".join(str(x) for x in (szczegoly or [])))
 		return not numery or faktura.ksef_number in numery
+
+	@staticmethod
+	def _ksef_status_faktury_odrzucona(kod):
+		"""2.216: kod statusu faktury KSeF kończący przetwarzanie bez sukcesu.
+
+		KSeF 2.0 (InvoiceStatusInfo): 100/150 – przetwarzanie, 200 – sukces, 405, 410, 415, 430, 435,
+		440, 450, 500, 550 – koniec bez przyjęcia. Także dawne kody 130/140/330. Brak kodu – czekamy.
+		"""
+		try:
+			kod = int(kod)
+		except (TypeError, ValueError):
+			return False
+		return kod in (130, 140, 330) or kod >= 400
+
+	def _ksef_opis_odrzucenia(self, kod, opis, szczegoly):
+		"""2.216: opis odrzucenia faktury z kodem, opisem i szczegółami KSeF; 410 przy fakturze VAT RR –
+		brak uprawnienia RRInvoicing (stan uprawnienia rolnika → „Brak”)."""
+		tekst = opis or ""
+		if szczegoly:
+			tekst += " (%s)" % "; ".join(str(x) for x in szczegoly)
+		faktura = self._ksef_faktura_dokumentu()
+		if kod == 410 and faktura and hasattr(faktura, "_ksef_vat_rr") and faktura._ksef_vat_rr():
+			rolnik = faktura.partner_id.commercial_partner_id
+			rolnik.with_company(faktura.company_id).sudo().write({"ksef_rr_uprawnienie": "brak"})
+			tekst = _("Rolnik %s nie nadał firmie w KSeF uprawnienia do wystawiania faktur VAT RR "
+				"(RRInvoicing) – stan uprawnienia ustawiony na „Brak”. ") % rolnik.display_name + tekst
+		return tekst
 
 	def _ksef_stan_przyjecia(self, dane):
 		"""

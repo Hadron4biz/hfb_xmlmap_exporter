@@ -1,0 +1,167 @@
+Faktura	element	1	1	complex		0
+Faktura/Naglowek	element	1	1	complex	TNaglowek	0
+Faktura/Naglowek/KodFormularza	element	1	1	simple	TKodFormularza	0
+Faktura/Naglowek/KodFormularza/kodSystemowy	attribute	1	1	builtin		0
+Faktura/Naglowek/KodFormularza/wersjaSchemy	attribute	1	1	builtin		0
+Faktura/Naglowek/WariantFormularza	element	1	1	builtin		1
+Faktura/Naglowek/DataWytworzeniaFa	element	1	1	simple	TDataCzas	0
+Faktura/Naglowek/SystemInfo	element	0	1	simple	TZnakowy	0
+Faktura/Podmiot1	element	1	1	complex		0
+Faktura/Podmiot1/DaneIdentyfikacyjne	element	1	1	complex	TPodmiot1	0
+Faktura/Podmiot1/DaneIdentyfikacyjne/NIP	element	1	1	simple	TNrNIP	0
+Faktura/Podmiot1/DaneIdentyfikacyjne/Nazwa	element	1	1	simple	TZnakowy512	0
+Faktura/Podmiot1/Adres	element	1	1	complex	TAdres	0
+Faktura/Podmiot1/Adres/KodKraju	element	1	1	simple	TKodKraju	0
+Faktura/Podmiot1/Adres/AdresL1	element	1	1	simple	TZnakowy512	0
+Faktura/Podmiot1/Adres/AdresL2	element	0	1	simple	TZnakowy512	0
+Faktura/Podmiot1/Adres/GLN	element	0	1	simple	TGLN	0
+Faktura/Podmiot1/AdresKoresp	element	0	1	complex	TAdres	0
+Faktura/Podmiot1/AdresKoresp/KodKraju	element	1	1	simple	TKodKraju	0
+Faktura/Podmiot1/AdresKoresp/AdresL1	element	1	1	simple	TZnakowy512	0
+Faktura/Podmiot1/AdresKoresp/AdresL2	element	0	1	simple	TZnakowy512	0
+Faktura/Podmiot1/AdresKoresp/GLN	element	0	1	simple	TGLN	0
+Faktura/Podmiot1/DaneKontaktowe	element	0	3	complex		0
+Faktura/Podmiot1/DaneKontaktowe/Email	element	0	1	simple	TAdresEmail	0
+Faktura/Podmiot1/DaneKontaktowe/Telefon	element	0	1	simple	TNumerTelefonu	0
+Faktura/Podmiot1/NrKontrahenta	element	0	1	simple	TZnakowy	0
+Faktura/Podmiot2	element	1	1	complex		0
+Faktura/Podmiot2/DaneIdentyfikacyjne	element	1	1	complex	TPodmiot1	0
+Faktura/Podmiot2/DaneIdentyfikacyjne/NIP	element	1	1	simple	TNrNIP	0
+Faktura/Podmiot2/DaneIdentyfikacyjne/Nazwa	element	1	1	simple	TZnakowy512	0
+Faktura/Podmiot2/Adres	element	1	1	complex	TAdres	0
+Faktura/Podmiot2/Adres/KodKraju	element	1	1	simple	TKodKraju	0
+Faktura/Podmiot2/Adres/AdresL1	element	1	1	simple	TZnakowy512	0
+Faktura/Podmiot2/Adres/AdresL2	element	0	1	simple	TZnakowy512	0
+Faktura/Podmiot2/Adres/GLN	element	0	1	simple	TGLN	0
+Faktura/Podmiot2/AdresKoresp	element	0	1	complex	TAdres	0
+Faktura/Podmiot2/AdresKoresp/KodKraju	element	1	1	simple	TKodKraju	0
+Faktura/Podmiot2/AdresKoresp/AdresL1	element	1	1	simple	TZnakowy512	0
+Faktura/Podmiot2/AdresKoresp/AdresL2	element	0	1	simple	TZnakowy512	0
+Faktura/Podmiot2/AdresKoresp/GLN	element	0	1	simple	TGLN	0
+Faktura/Podmiot2/DaneKontaktowe	element	0	3	complex		0
+Faktura/Podmiot2/DaneKontaktowe/Email	element	0	1	simple	TAdresEmail	0
+Faktura/Podmiot2/DaneKontaktowe/Telefon	element	0	1	simple	TNumerTelefonu	0
+Faktura/Podmiot2/StatusInfoPodatnika	element	0	1	simple	TStatusInfoPodatnika	4
+Faktura/Podmiot3	element	0	100	complex		0
+Faktura/Podmiot3/DaneIdentyfikacyjne	element	1	1	complex	TPodmiot3	0
+Faktura/Podmiot3/DaneIdentyfikacyjne/NIP	element	1	1	simple	TNrNIP	0
+Faktura/Podmiot3/DaneIdentyfikacyjne/IDWew	element	1	1	simple	TNIPIdWew	0
+Faktura/Podmiot3/DaneIdentyfikacyjne/BrakID	element	1	1	simple	TWybor1	0
+Faktura/Podmiot3/DaneIdentyfikacyjne/Nazwa	element	1	1	simple	TZnakowy512	0
+Faktura/Podmiot3/Adres	element	0	1	complex	TAdres	0
+Faktura/Podmiot3/Adres/KodKraju	element	1	1	simple	TKodKraju	0
+Faktura/Podmiot3/Adres/AdresL1	element	1	1	simple	TZnakowy512	0
+Faktura/Podmiot3/Adres/AdresL2	element	0	1	simple	TZnakowy512	0
+Faktura/Podmiot3/Adres/GLN	element	0	1	simple	TGLN	0
+Faktura/Podmiot3/AdresKoresp	element	0	1	complex	TAdres	0
+Faktura/Podmiot3/AdresKoresp/KodKraju	element	1	1	simple	TKodKraju	0
+Faktura/Podmiot3/AdresKoresp/AdresL1	element	1	1	simple	TZnakowy512	0
+Faktura/Podmiot3/AdresKoresp/AdresL2	element	0	1	simple	TZnakowy512	0
+Faktura/Podmiot3/AdresKoresp/GLN	element	0	1	simple	TGLN	0
+Faktura/Podmiot3/DaneKontaktowe	element	0	3	complex		0
+Faktura/Podmiot3/DaneKontaktowe/Email	element	0	1	simple	TAdresEmail	0
+Faktura/Podmiot3/DaneKontaktowe/Telefon	element	0	1	simple	TNumerTelefonu	0
+Faktura/Podmiot3/Rola	element	1	1	simple	TRolaPodmiotu3	10
+Faktura/Podmiot3/RolaInna	element	1	1	simple	TWybor1	0
+Faktura/Podmiot3/OpisRoli	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR	element	1	1	complex		0
+Faktura/FakturaRR/KodWaluty	element	1	1	simple	TKodWaluty	182
+Faktura/FakturaRR/P_1M	element	0	1	simple	TZnakowy	0
+Faktura/FakturaRR/P_4A	element	0	1	simple	TDataT	0
+Faktura/FakturaRR/P_4B	element	1	1	simple	TDataT	0
+Faktura/FakturaRR/P_4C	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/P_11_1	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/P_11_1W	element	0	1	simple	TKwotowy	0
+Faktura/FakturaRR/P_11_2	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/P_11_2W	element	0	1	simple	TKwotowy	0
+Faktura/FakturaRR/P_12_1	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/P_12_1W	element	0	1	simple	TKwotowy	0
+Faktura/FakturaRR/P_12_2	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/RodzajFaktury	element	1	1	simple	TRodzajFaktury	2
+Faktura/FakturaRR/PrzyczynaKorekty	element	0	1	simple	TZnakowy	0
+Faktura/FakturaRR/TypKorekty	element	0	1	simple	TTypKorekty	4
+Faktura/FakturaRR/DaneFaKorygowanej	element	1	50000	complex		0
+Faktura/FakturaRR/DaneFaKorygowanej/DataWystFaKorygowanej	element	1	1	simple	TDataT	0
+Faktura/FakturaRR/DaneFaKorygowanej/NrFaKorygowanej	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/DaneFaKorygowanej/NrKSeF	element	1	1	simple	TWybor1	0
+Faktura/FakturaRR/DaneFaKorygowanej/NrKSeFFaKorygowanej	element	1	1	simple	TNumerKSeF	0
+Faktura/FakturaRR/DaneFaKorygowanej/NrKSeFN	element	1	1	simple	TWybor1	0
+Faktura/FakturaRR/NrFaKorygowany	element	0	1	simple	TZnakowy	0
+Faktura/FakturaRR/Podmiot1K	element	0	1	complex		0
+Faktura/FakturaRR/Podmiot1K/DaneIdentyfikacyjne	element	1	1	complex	TPodmiot1	0
+Faktura/FakturaRR/Podmiot1K/DaneIdentyfikacyjne/NIP	element	1	1	simple	TNrNIP	0
+Faktura/FakturaRR/Podmiot1K/DaneIdentyfikacyjne/Nazwa	element	1	1	simple	TZnakowy512	0
+Faktura/FakturaRR/Podmiot1K/Adres	element	1	1	complex	TAdres	0
+Faktura/FakturaRR/Podmiot1K/Adres/KodKraju	element	1	1	simple	TKodKraju	0
+Faktura/FakturaRR/Podmiot1K/Adres/AdresL1	element	1	1	simple	TZnakowy512	0
+Faktura/FakturaRR/Podmiot1K/Adres/AdresL2	element	0	1	simple	TZnakowy512	0
+Faktura/FakturaRR/Podmiot1K/Adres/GLN	element	0	1	simple	TGLN	0
+Faktura/FakturaRR/Podmiot2K	element	0	1	complex		0
+Faktura/FakturaRR/Podmiot2K/DaneIdentyfikacyjne	element	1	1	complex	TPodmiot1	0
+Faktura/FakturaRR/Podmiot2K/DaneIdentyfikacyjne/NIP	element	1	1	simple	TNrNIP	0
+Faktura/FakturaRR/Podmiot2K/DaneIdentyfikacyjne/Nazwa	element	1	1	simple	TZnakowy512	0
+Faktura/FakturaRR/Podmiot2K/Adres	element	1	1	complex	TAdres	0
+Faktura/FakturaRR/Podmiot2K/Adres/KodKraju	element	1	1	simple	TKodKraju	0
+Faktura/FakturaRR/Podmiot2K/Adres/AdresL1	element	1	1	simple	TZnakowy512	0
+Faktura/FakturaRR/Podmiot2K/Adres/AdresL2	element	0	1	simple	TZnakowy512	0
+Faktura/FakturaRR/Podmiot2K/Adres/GLN	element	0	1	simple	TGLN	0
+Faktura/FakturaRR/DokumentZaplaty	element	0	50	complex		0
+Faktura/FakturaRR/DokumentZaplaty/NrDokumentu	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/DokumentZaplaty/DataDokumentu	element	0	1	simple	TData	0
+Faktura/FakturaRR/DodatkowyOpis	element	0	10000	complex	TKluczWartosc	0
+Faktura/FakturaRR/DodatkowyOpis/NrWiersza	element	0	1	simple	TNaturalny	0
+Faktura/FakturaRR/DodatkowyOpis/Klucz	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/DodatkowyOpis/Wartosc	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/FakturaRRWiersz	element	0	10000	complex		0
+Faktura/FakturaRR/FakturaRRWiersz/NrWierszaFa	element	1	1	simple	TNaturalny	0
+Faktura/FakturaRR/FakturaRRWiersz/UU_ID	element	0	1	simple	TZnakowy50	0
+Faktura/FakturaRR/FakturaRRWiersz/P_4AA	element	0	1	simple	TDataT	0
+Faktura/FakturaRR/FakturaRRWiersz/P_5	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/FakturaRRWiersz/GTIN	element	0	1	simple	TZnakowy20	0
+Faktura/FakturaRR/FakturaRRWiersz/PKWiU	element	0	1	simple	TZnakowy50	0
+Faktura/FakturaRR/FakturaRRWiersz/CN	element	0	1	simple	TZnakowy50	0
+Faktura/FakturaRR/FakturaRRWiersz/P_6A	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/FakturaRRWiersz/P_6B	element	1	1	simple	TIlosci	0
+Faktura/FakturaRR/FakturaRRWiersz/P_6C	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/FakturaRRWiersz/P_7	element	1	1	simple	TKwotowy2	0
+Faktura/FakturaRR/FakturaRRWiersz/P_8	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/FakturaRRWiersz/P_9	element	1	1	simple	TStawkaPodatku	2
+Faktura/FakturaRR/FakturaRRWiersz/P_10	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/FakturaRRWiersz/P_11	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/FakturaRRWiersz/StanPrzed	element	0	1	simple	TWybor1	0
+Faktura/FakturaRR/FakturaRRWiersz/KursWaluty	element	0	1	simple	TIlosci	0
+Faktura/FakturaRR/Rozliczenie	element	0	1	complex		0
+Faktura/FakturaRR/Rozliczenie/Obciazenia	element	0	100	complex		0
+Faktura/FakturaRR/Rozliczenie/Obciazenia/Kwota	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/Rozliczenie/Obciazenia/Powod	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/Rozliczenie/SumaObciazen	element	0	1	simple	TKwotowy	0
+Faktura/FakturaRR/Rozliczenie/Odliczenia	element	0	100	complex		0
+Faktura/FakturaRR/Rozliczenie/Odliczenia/Kwota	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/Rozliczenie/Odliczenia/Powod	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/Rozliczenie/SumaOdliczen	element	0	1	simple	TKwotowy	0
+Faktura/FakturaRR/Rozliczenie/DoZaplaty	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/Rozliczenie/DoRozliczenia	element	1	1	simple	TKwotowy	0
+Faktura/FakturaRR/Platnosc	element	0	1	complex		0
+Faktura/FakturaRR/Platnosc/FormaPlatnosci	element	1	1	simple	TFormaPlatnosci	1
+Faktura/FakturaRR/Platnosc/PlatnoscInna	element	1	1	simple	TWybor1	0
+Faktura/FakturaRR/Platnosc/OpisPlatnosci	element	1	1	simple	TZnakowy	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy1	element	0	3	complex	TRachunekBankowy	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy1/NrRB	element	1	1	simple	TNrRB	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy1/SWIFT	element	0	1	simple	SWIFT_Type	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy1/NazwaBanku	element	0	1	simple	TZnakowy	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy1/OpisRachunku	element	0	1	simple	TZnakowy	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy2	element	0	3	complex	TRachunekBankowy	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy2/NrRB	element	1	1	simple	TNrRB	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy2/SWIFT	element	0	1	simple	SWIFT_Type	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy2/NazwaBanku	element	0	1	simple	TZnakowy	0
+Faktura/FakturaRR/Platnosc/RachunekBankowy2/OpisRachunku	element	0	1	simple	TZnakowy	0
+Faktura/FakturaRR/Platnosc/IPKSeF	element	0	1	simple	TZnakowy20	0
+Faktura/FakturaRR/Platnosc/LinkDoPlatnosci	element	0	1	simple	TZnakowy512	0
+Faktura/Stopka	element	0	1	complex		0
+Faktura/Stopka/Informacje	element	0	3	complex		0
+Faktura/Stopka/Informacje/StopkaFaktury	element	0	1	simple	TTekstowy	0
+Faktura/Stopka/Rejestry	element	0	100	complex		0
+Faktura/Stopka/Rejestry/PelnaNazwa	element	0	1	simple	TZnakowy	0
+Faktura/Stopka/Rejestry/KRS	element	0	1	simple	TNrKRS	0
+Faktura/Stopka/Rejestry/REGON	element	0	1	simple	TNrREGON	0
+Faktura/Stopka/Rejestry/BDO	element	0	1	simple	TZnakowy	0

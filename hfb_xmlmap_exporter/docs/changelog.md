@@ -1,5 +1,204 @@
 # Historia zmian
 
+## [2.220] – 2026-12-31
+
+Wersja modułu: `20.0.2.220`. Zakładka „Documentation” w Odoo Apps.
+
+- Nowy plik `doc/index.rst` (reStructuredText) – Odoo Apps buduje z niego zakładkę „Documentation”: opis modułu, najważniejsze funkcje, wymagania, instalacja, gdzie szukać dokumentacji, licencja.
+
+## [2.219] – 2026-12-30
+
+Wersja modułu: `20.0.2.219`. Biała lista VAT – czytelny wynik sprawdzenia.
+
+- Okno sprawdzenia na białej liście: na górze wynik jednym zdaniem (zielony / czerwony / żółty), np. „ACME SP. Z O.O. (NIP …) – czynny podatnik VAT na dzień 10.12.2026. Faktura bez rachunku – rachunku nie sprawdzano.”
+- Faktura bez rachunku: wynik „Czynny podatnik VAT (bez rachunku)” zamiast mylącego „Rachunek na białej liście” (zapisany stan, ostrzeżenia i progi bez zmian).
+- Zakładka „Dane z wykazu podatników VAT”: nazwa, NIP, status VAT, REGON, KRS, adresy, data rejestracji i rachunki z wykazu (rachunek z faktury oznaczony).
+- Zakładka „Szczegóły techniczne” (tylko administrator): identyfikator zapytania, czas odpowiedzi, komunikat techniczny i sformatowana odpowiedź MF (zawijana, bez poziomego przewijania).
+- Błędy po polsku: brak połączenia z MF, niedostępność serwisu (HTTP 5xx), odrzucenie zapytania z kodem WL-xxx; treść techniczna – w zakładce administratora.
+- Lista sprawdzeń: kolumna „Wynik” z tą samą etykietą. Pełna odpowiedź MF zapisywana do 50 000 znaków (wcześniej 4 000 – długa lista rachunków była ucinana).
+
+## [2.218] – 2026-12-30
+
+Wersja modułu: `20.0.2.218`. Biała lista VAT – nowy adres API MF (pilne).
+
+- **Biała lista VAT**: zapytania do API wykazu podatników VAT pod nowym adresem MF `https://wykazpodatnikowvat.mf.gov.pl` (te same ścieżki `/api/check/...`, `/api/search/...`). Poprzedni adres `wl-api.mf.gov.pl` MF wyłączył – sprawdzenie kończyło się błędem „Brak połączenia z API MF … Failed to resolve 'wl-api.mf.gov.pl'”.
+- **Ustawienia → Księgowość → Biała lista VAT i MPP → API białej listy VAT**: *Produkcja* (domyślnie), *Test* (`wykazpodatnikowvat-test.mf.gov.pl`, wynik nie potwierdza rachunków do prawdziwych płatności) albo *Inny adres* (https) – na wypadek kolejnej zmiany adresu przez MF. Ustawienie wspólne dla całej bazy.
+- Faktura VAT RR: przy wyniku sprawdzenia innym niż pozytywny dopisek, że rolnik ryczałtowy zwykle nie figuruje na białej liście jako czynny podatnik VAT (przycisk „Sprawdź na białej liście” bez zmian).
+
+## [2.217] – 2026-12-30
+
+Wersja modułu: `20.0.2.217`. Wydruk faktury VAT RR (#49).
+
+- **Faktura KSeF** (wydruk PDF) dla faktury VAT RR z XML FA_RR(1) – układ jak wydruk KSeF: „Faktura VAT RR”, **Sprzedawca** (rolnik ryczałtowy) i **Nabywca** (wystawca faktury), data i miejsce wystawienia, data nabycia, waluta; pozycje z kolumnami *Opis klasy lub jakości*, *Wartość bez ZZP*, *Stawka ZZP*, *Kwota ZZP*, *Wartość z ZZP* (oraz data nabycia i kurs waluty w pozycjach, gdy występują); wartość nabytych produktów, kwota zryczałtowanego zwrotu podatku, kwota należności ogółem (przy walucie obcej także w PLN), słownie; płatność (forma, rachunki rolnika i nabywcy); kod QR jak dotąd. Wcześniej wydruk faktury VAT RR był pusty („Brak w XML”, „Brak pozycji”).
+- Stopka wydruków: wersja modułu XET Base (wcześniej wersja modułu `base` Odoo) i źródło XML – FA3 albo FA_RR(1).
+- Wydruk faktur FA(3) bez zmian.
+
+## [2.216] – 2026-12-30
+
+Wersja modułu: `20.0.2.216`. Status faktury KSeF – odrzucenie zamiast ponawiania; poprawki faktury VAT RR po teście KSeF TE (#49).
+
+- Sprawdzanie statusu faktury (KSeF 2.0) kończy się błędem dla każdego kodu oznaczającego koniec przetwarzania bez przyjęcia: 405, 410, 415, 430, 435, 440, 450, 500, 550 (wcześniej tylko część kodów – pozostałe, np. 410 „Nieprawidłowy zakres uprawnień” czy 450 „Błąd weryfikacji semantyki”, powodowały ponawianie co kilka minut i log w stanie „Wysłano”). Kody 100 i 150 – oczekiwanie, jak dotąd. Duplikat (440) przy ponownej wysyłce tej samej faktury – bez zmian.
+- Komunikat błędu w logu i na fakturze zawiera opis i szczegóły KSeF.
+- Faktura VAT RR odrzucona kodem 410: komunikat, że rolnik nie nadał firmie uprawnienia do wystawiania faktur VAT RR (RRInvoicing); stan uprawnienia u rolnika ustawiany na „Brak”.
+- Faktura VAT RR przyjęta przez KSeF (numer KSeF): stan uprawnienia u rolnika „Nadane” z datą, bez ostrzeżeń o uprawnieniu na fakturze.
+- Podatki „7% RR” i „6,5% RR” we własnych grupach podatków „VAT RR 7%” i „VAT RR 6,5%” (wcześniej grupa 23% – podsumowanie faktury pokazywało „VAT 23%”). **Uzupełnij podatki KSeF** przenosi także istniejące podatki RR.
+- Faktura VAT RR: pole „Rodzaj faktury KSeF” ukryte (rodzaj VAT_RR wynika z szablonu FA_RR); odnośnik płatności po zatwierdzeniu – numer faktury (nie numer KSeF).
+
+## [2.215] – 2026-12-30
+
+Wersja modułu: `20.0.2.215`. Faktura VAT RR (#49) – poprawki po pierwszym teście.
+
+- Kontrahent, sekcja „Dane KSeF”: pole **Uprawnienie do faktur VAT RR w KSeF** w pełnej szerokości, przycisk **Sprawdź w KSeF** w osobnym wierszu pod polem (wcześniej lista i przycisk łamały się w wąskiej kolumnie).
+- Polskie etykiety pól: **Adres w KSeF** (kontrahent, firma), **Podmiot zagraniczny** (kontrahent), **NIP bez prefiksu** (firma).
+- Zaksięgowana faktura dostawcy poza dziennikiem VAT RR – od rolnika ryczałtowego albo z szablonem FA_RR – pokazuje ostrzeżenie, że nie zostanie wysłana do KSeF jako faktura VAT RR; faktury VAT RR wystawia się w dzienniku zakupów z zaznaczonym „Faktury VAT RR (KSeF)”.
+
+## [2.214] – 2026-12-30
+
+Wersja modułu: `20.0.2.214`. Import XSD (#48) – jeden kreator „Import schematu XSD”.
+
+- Szablon ze schematu XSD tworzy się wyłącznie kreatorem **Kreatory → Import schematu XSD** (pliki zależne, typy i struktura w jednym kroku). Szablon bez schematu: przycisk **Wgraj schemat XSD** w formularzu szablonu otwiera ten sam kreator; **Aktualizuj schemat XSD** – bez zmian.
+- Usunięte: kreator **Konwersja XSD → XET** (menu Kreatory), przyciski **Wgraj schemę (XSD)**, **Import struktury z XSD**, **Import typów XSD** (także **Importuj typy XSD** w zakładce „Typy XSD”) i kreator pobierania plików zależnych XSD otwierany z tych przycisków.
+- Zabezpieczenia pobierania plików zależnych bez zmian (tylko publiczne adresy http(s), bez danych logowania, do 3 przekierowań, do 10 MB na plik) – teraz w kreatorze importu schematu.
+- Istniejące szablony, węzły i faktury bez zmian. Bez migracji (usunięte modele są tymczasowe).
+
+## [2.213] – 2026-12-30
+
+Wersja modułu: `20.0.2.213`. Faktura VAT RR (FA_RR(1), #49) – wysyłka do KSeF i blokada edycji.
+
+- Faktura VAT RR (faktura dostawcy w dzienniku VAT RR) przechodzi ten sam przebieg co faktura sprzedaży: przyciski weryfikacji, **Zatwierdź wysłanie**, stan Latarni KSeF przed wysyłką, oś KSeF z UPO, **Pobierz UPO**. Do wysyłki szablon FA_RR musi mieć wskazanego providera KSeF (pole **Provider** szablonu).
+- Blokada edycji jak dla sprzedaży (#37): po zatwierdzeniu dane faktury i pozycji tylko do odczytu, przed wysłaniem – **Przywróć do projektu**; po wysłaniu (numer KSeF) – tylko korekta. Tytuł płatności pozostaje edytowalny.
+- Menu **Dostawcy → Faktury VAT RR**: faktury i noty w dziennikach VAT RR; nowa faktura z tego menu – w dzienniku VAT RR.
+- Zwykłe faktury dostawcy i faktury sprzedaży bez zmian. Bez migracji.
+
+## [2.212] – 2026-12-30
+
+Wersja modułu: `20.0.2.212`. Faktura VAT RR (FA_RR(1), #49) – szablon FA_RR(1) dostarczany z modułem.
+
+- Nowy szablon `templates/ksef-fa_rr-1.xet.json` (import: **Kreatory → Import szablonu XET JSON**, następnie wskazanie w dzienniku VAT RR jako **Szablon FA_RR**). Zawiera schemę FA_RR(1) i schematy zależne (walidacja bez sieci).
+- Mapowanie: Podmiot1 – rolnik (NIP, nazwa, adres, opcjonalnie e-mail i telefon), Podmiot2 – firma; data wystawienia i numer faktury z dziennika VAT RR; wartość, zwrot podatku i należność (P_11_1, P_11_2, P_12_1) oraz kwota słownie (P_12_2); pozycje: nazwa, jednostka, ilość, klasa/jakość, cena, wartość, stawka i kwota zwrotu; data nabycia wspólna (P_4A) albo na pozycjach (P_4AA); przelew na rachunek rolnika, gdy jest na fakturze.
+- Waluta obca: kwoty w PLN (P_11_1W, P_11_2W, P_12_1W) i kurs na pozycjach (KursWaluty) według kursu faktury.
+- Rodzaj faktury VAT_RR; korekta KOR_VAT_RR – w kolejnej wersji.
+- Szablon powstaje z XSD i mapowania (test generatora); XML faktury VAT RR zgodny ze schemą FA_RR(1) i z wzorcami w testach.
+- Bez migracji (pola wyliczane bez zapisu w bazie).
+
+## [2.211] – 2026-12-30
+
+Wersja modułu: `20.0.2.211`. Faktura VAT RR (FA_RR(1), #49) – dane faktury i kontrole przed wysyłką.
+
+- Podatki zryczałtowanego zwrotu: **Uzupełnij podatki KSeF** tworzy podatki zakupu **7% RR** i **6,5% RR**, gdy firma ma dziennik VAT RR (na wzór podatku zakupu 23% z planu kont l10n_pl – sprawdź konta i znaczniki raportu VAT). Podatek ma oznaczenie **Zryczałtowany zwrot podatku (VAT RR)**.
+- Produkt: pole **Klasa/jakość (VAT RR)**; na pozycji faktury VAT RR podpowiadane z produktu, do zmiany na pozycji.
+- Faktura VAT RR: **Data nabycia (P_4A)** – faktyczna data nabycia (zwykle dzień odbioru albo wydania towaru), nieobowiązkowa. Gdy pozycje mają różne daty – **Data nabycia (P_4AA)** na pozycji; pozycja bez daty bierze datę z faktury.
+- Kwota należności słownie (P_12_2), np. „tysiąc siedemdziesiąt zł 00/100”; waluta obca – kod waluty.
+- Kontrole przed wysyłką faktury VAT RR: NIP (10 cyfr) i adres rolnika, rolnik inny niż firma, szablon FA_RR w dzienniku, na każdej pozycji jeden podatek zwrotu RR i klasa/jakość, komplet dat nabycia przy różnych datach, kurs przy fakturze w walucie obcej.
+- Bez migracji (nowe pola).
+
+## [2.210] – 2026-12-30
+
+Wersja modułu: `20.0.2.210`. Faktura VAT RR (FA_RR(1), #49) – uprawnienie rolnika w KSeF i ostrzeżenia.
+
+- Kontrahent – rolnik ryczałtowy: pole **Uprawnienie do faktur VAT RR w KSeF** (nie wiadomo / nadane / brak, osobno dla każdej firmy) i przycisk **Sprawdź w KSeF**. Sprawdzenie odczytuje w KSeF, czy rolnik nadał firmie uprawnienie do wystawiania faktur VAT RR (`RRInvoicing`); wynik i data trafiają na kartę, wpis w historii kontrahenta. Stan można też ustawić ręcznie.
+- Faktura VAT RR: przycisk **Sprawdź uprawnienie VAT RR** i ostrzeżenia (bez blokady) – uprawnienie nieznane albo brak, dostawca nieoznaczony jako rolnik; zwykła faktura dostawcy od rolnika – „czy to faktura VAT RR?”. Ostrzeżenia także przy weryfikacji faktury.
+- Sprawdzenie wymaga uprawnienia tokenu KSeF **przeglądanie uprawnień** (CredentialsRead) albo logowania certyfikatem właściciela. Gdy firma ma dziennik VAT RR, sprawdzenie tokenu nie zgłasza CredentialsRead jako nadmiarowego, a przy jego braku podpowiada je jako zalecane.
+- Bez migracji (nowe pola).
+
+## [2.209] – 2026-12-30
+
+Wersja modułu: `20.0.2.209`. Faktura VAT RR (FA_RR(1), #49) – dziennik VAT RR i rolnik ryczałtowy.
+
+- Dziennik zakupów: pole **Faktury VAT RR (KSeF)** i **Szablon FA_RR**. Faktura i nota dostawcy w takim dzienniku są fakturą VAT RR (pole **Faktura VAT RR** w formularzu); szablon XET pochodzi z dziennika. Pole tylko dla dzienników zakupów.
+- Kontrahent: pole **Rolnik ryczałtowy (faktury VAT RR)** (sekcja „Dane KSeF”). Na nowej fakturze dostawcy wybór rolnika podpowiada dziennik VAT RR – można go zmienić.
+- Dziennik VAT RR nie jest wybierany domyślnie dla zwykłych faktur dostawcy (także gdy jest pierwszy na liście dzienników).
+- Przebieg wysyłki faktury VAT RR – w kolejnych wersjach. Faktury FA(3) bez zmian. Bez migracji (nowe pola).
+
+## [2.208] – 2026-12-30
+
+Wersja modułu: `20.0.2.208`. FA_RR(1) (#49) – kod formularza sesji KSeF z faktury.
+
+- Sesja KSeF dla faktury otwierana jest z kodem formularza z nagłówka XML tej faktury (`Naglowek/KodFormularza`: kod systemowy, wersja schematu, wartość) – np. `FA (3)` / `1-0E` / `FA` albo `FA_RR (1)` / `1-1E` / `FA_RR`. Dotąd zawsze `FA (3)`.
+- Gdy XML nie ma pełnego nagłówka (albo zadanie nie ma pliku) – jak dotąd `FA (3)` / `1-0E` / `FA`. Faktury FA(3) bez zmian. Bez migracji.
+
+## [2.207] – 2026-12-30
+
+Wersja modułu: `20.0.2.207`. Testy utrwalające przed obsługą FA_RR(1) (#49). Bez zmian w działaniu modułu.
+
+- Wynik parsera wydruku „Faktura KSeF” dla wzorcowych faktur FA(3) zapisany we wzorcach (`tests/data/wzorce/wydruk_*.json`).
+- Utrwalone zachowanie faktury dostawcy: eksport do KSeF tylko dla faktur sprzedaży, zatwierdzona faktura dostawcy bez numeru KSeF bez blokady edycji.
+
+## [2.206] – 2026-12-29
+
+Wersja modułu: `20.0.2.206`. Kreator „Import schematu XSD” – aktualizacja istniejącego szablonu.
+
+- Przycisk **Aktualizuj schemat XSD** w formularzu szablonu (uprawnienie **Szablony XET**) otwiera kreator dla tego szablonu; w kreatorze pole **Aktualizuj szablon** (puste – nowy szablon).
+- **Aktualizuj szablon** wczytuje nowe pliki schematu i typy XSD oraz buduje strukturę z nowego schematu. Ustawienia węzłów o tej samej ścieżce zostają: źródło wartości, pola, stałe, wyrażenia, warunki, pętle, emisja pustych, formatowanie.
+- Węzły, których nie ma w nowym schemacie, są usuwane; historia szablonu wymienia te z mapowaniem (ścieżka i źródło wartości).
+- Gałęzie rozwinięte przyciskiem **Rozwiń** (duże schematy) są po aktualizacji rozwijane ponownie.
+- Poprzednie pliki schematu szablonu są usuwane, jeśli nie korzysta z nich inny szablon. Bez migracji.
+
+## [2.205] – 2026-12-29
+
+Wersja modułu: `20.0.2.205`. Import struktury z XSD – sekwencje zagnieżdżone i atrybuty.
+
+- **Import struktury z XSD** tworzy także elementy z sekwencji zagnieżdżonych w sekwencji i w wariancie wyboru. W FA(3) m.in. blok korekty (`DaneFaKorygowanej`, `TypKorekty`, `Podmiot1K`, `Podmiot2K`…), `P_13_x`/`P_14_x`, `Nazwa` nabywcy i podmiotu trzeciego, `RachunekBankowy/NrRB`, część `WarunkiTransakcji` i `Zalacznik/BlokDanych/Tabela`; w FA_RR(1) m.in. `P_11_x`/`P_12_x` i blok korekty.
+- Atrybuty elementów o treści prostej (np. `kodSystemowy` i `wersjaSchemy` w `KodFormularza`) są importowane także z głównego pliku XSD.
+- Obsługa `complexContent/restriction`.
+- Import FA(3) obejmuje wszystkie ścieżki szablonu FA(3) dostarczanego z modułem. Istniejące szablony bez zmian (zmienia się dopiero ponowny import struktury). Bez migracji.
+
+## [2.204] – 2026-12-29
+
+Wersja modułu: `20.0.2.204`. Kreator „Import schematu XSD”.
+
+- Nowy kreator **XET Base → Kreatory → Import schematu XSD**: wybór pliku XSD, **Analizuj**, **Utwórz szablon**. Szablon powstaje z plikami schematu, typami XSD i strukturą w jednym kroku.
+- Analiza pokazuje przestrzeń nazw, element główny, wielkość struktury (import pełny albo do 3 poziomów) i listę plików zależnych ze stanem: **wczytany**, **w bazie**, **pobrany**, **brak**.
+- Pliki zależne są brane kolejno: z plików wczytanych w kreatorze, z innych szablonów w bazie, z adresu w schemacie albo – dla ścieżek względnych – ze znanego źródła schematu (PEF(3): repozytorium MF CIRFMF/ksef-api). Brakujące pliki można wczytać w kreatorze (kilka naraz) i ponowić analizę.
+- Nazwa szablonu jest podpowiadana z kodu formularza w schemacie MF (`FA (3)` → `fa-3`, `FA_RR (1)` → `fa_rr-1`) albo z nazwy pliku (np. `Schemat_PEF(3)` → `pef-3`) i z kierunku dokumentu.
+- Kreator jest dostępny dla użytkowników z uprawnieniem **XET / KSeF → Szablony XET** (Administrator szablonów XET); ta grupa ma też dostęp do typów XSD szablonów. Bez migracji.
+
+## [2.203] – 2026-12-29
+
+Wersja modułu: `20.0.2.203`. XML – ustawienie „Emisja pustych” w węzłach.
+
+- Element bez wartości, atrybutów i dzieci jest wypisywany zgodnie z polem węzła **Emisja pustych**:
+  - **Jeśli wymagane (XSD)** (domyślne) – pomijany, gdy schemat dopuszcza jego brak (minOccurs = 0); wymagany zostaje,
+  - **Nigdy** – pomijany zawsze,
+  - **Zawsze** – wypisywany zawsze.
+- Węzeł bez wartości minOccurs (np. dodany ręcznie) jest traktowany jak wymagany.
+- Szablony zbudowane importem z XSD (np. PEF, FA_RR) nie wypisują pustych elementów opcjonalnych. Bez migracji.
+
+## [2.202] – 2026-12-29
+
+Wersja modułu: `20.0.2.202`. Import struktury dużych schematów XSD – ograniczona głębokość i „Rozwiń”.
+
+- **Import struktury z XSD** najpierw liczy węzły. Schemat do 5000 węzłów (np. FA(3), FA_RR(1)) importuje się w całości, jak dotąd.
+- Większy schemat (np. UBL/PEF) importuje się do 3 poziomów pod elementem głównym; węzły złożone na ostatnim poziomie są oznaczone **Do rozwinięcia**, a historia szablonu podaje ich liczbę.
+- Przycisk **Rozwiń** przy węźle na liście węzłów dodaje z XSD jeden poziom dzieci i atrybutów tego węzła; pozostałe węzły i ich mapowania zostają bez zmian.
+- Nowe pole węzła **Do rozwinięcia** (domyślnie puste). Bez migracji.
+
+## [2.201] – 2026-12-29
+
+Wersja modułu: `20.0.2.201`. Import struktury z XSD – schematy wieloplikowe i przestrzenie nazw.
+
+- **Import struktury z XSD** korzysta także z plików w zakładce „Pliki Typów XSD”: elementy wskazane przez `ref=` z innych plików (np. UBL/PEF – `cbc:`, `cac:`) tworzą węzły razem z ich dziećmi i atrybutami.
+- Węzeł z innej przestrzeni nazw niż szablon dostaje **URI NS** i **Prefiks**; XML używa tej przestrzeni, a element główny deklaruje jej prefiks.
+- Pusty **Główny XMLNS** szablonu jest uzupełniany przestrzenią nazw schematu.
+- Odwołania bez definicji w dołączonych plikach są wymieniane w historii szablonu (zamiast pomijania bez komunikatu).
+- Import przerywa się z komunikatem, gdy schemat dałby ponad 10 000 węzłów.
+- Szablony FA(3) i FA_RR(1) importują się bez zmian. Bez migracji.
+
+## [2.200] – 2026-12-29
+
+Wersja modułu: `20.0.2.200`. Testy importu schematu XSD do szablonu XET.
+
+- Testy importu struktury i typów dla schematów FA(3) i FA_RR(1) – wynik porównywany z wzorcami.
+- Testy schematu wieloplikowego z elementami z innych przestrzeni nazw (jak UBL).
+- Bez zmian w działaniu modułu.
+
+## [2.121] – 2026-12-29
+
+Wersja modułu: `20.0.2.121`. Kreator „Konwersja XSD → XET” – wersja Odoo 20.
+
+- Pole **Odoo major** ma pozycję `20` i domyślnie ją podpowiada (lista kończyła się na 19).
+- Wartość wpływa tylko na nazwę tworzonego szablonu. Bez migracji.
+
 ## [2.120] – 2026-12-28
 
 Wersja modułu: `20.0.2.120`. Firma zagraniczna z polskim NIP-em (#45).

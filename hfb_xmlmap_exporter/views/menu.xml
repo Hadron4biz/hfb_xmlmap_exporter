@@ -26,12 +26,13 @@
             sequence="20"
             groups="base.group_user"/>
 
-  <menuitem id="menu_xml_template_name_wizard"
-            name="💠 Konwersja XSD → XET"
+  <menuitem id="menu_xml_xsd_schema_wizard"
+            name="📥 Import schematu XSD"
             parent="menu_xml_export_wizards"
-            sequence="10"
-            action="action_xml_template_name_wizard"
-            groups="base.group_user"/>
+            sequence="5"
+            action="action_xml_xsd_schema_wizard"
+            groups="hfb_xmlmap_exporter.group_xml_export_admin"/>
+
 
   <!-- Logi eksportu/importu -->
   <menuitem id="menu_communication_logs"

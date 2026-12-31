@@ -72,7 +72,7 @@ class AccountMoveKsefUpoReczne(models.Model):
 			raise UserError(_("Pobranie UPO wymaga uprawnień do faktur (Księgowość – Fakturowanie)."))
 		if not self.ksef_number:
 			raise UserError(_("Faktura nie ma numeru KSeF – brak UPO do pobrania."))
-		if self.move_type in ("in_invoice", "in_refund"):
+		if self.move_type in ("in_invoice", "in_refund") and not self._ksef_wystawiana():
 			raise UserError(_("UPO otrzymuje wystawca faktury – dla faktury zakupu nie jest dostępne."))
 
 		zalacznik = self._ksef_upo_zalacznik()

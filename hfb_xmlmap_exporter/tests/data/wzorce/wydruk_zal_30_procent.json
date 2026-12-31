@@ -1,0 +1,175 @@
+{
+ "additional_info": [],
+ "advance": {
+  "advance_invoices": [],
+  "exists": true,
+  "order_lines": [
+   {
+    "discount": "",
+    "exchange_rate": "",
+    "gross": "1230.00",
+    "identifiers": [],
+    "is_before_correction": false,
+    "line_number": "1",
+    "name": "Usługa testowa",
+    "net": "1000.00",
+    "price": "500.00",
+    "price_gross": "",
+    "qty": "2.00",
+    "unit": "Units",
+    "vat": "230.00",
+    "vat_rate": "23",
+    "vat_rate_label": "23%"
+   }
+  ],
+  "order_value": "1230.00",
+  "partial_advances": []
+ },
+ "annotations": {
+  "cash_accounting": false,
+  "exempt": false,
+  "exemption_basis": "",
+  "margin": false,
+  "margin_type": "",
+  "new_transport": false,
+  "reverse_charge": false,
+  "self_billing": false,
+  "simplified_triangular": false,
+  "split_payment": false
+ },
+ "correction": {},
+ "correction_tax_analysis": {},
+ "counterparty": {
+  "address": {
+   "country_code": "PL",
+   "line1": "ul. Przykładowa 2, 00-002 Warszawa",
+   "line2": null
+  },
+  "country_code": null,
+  "customer_number": null,
+  "email": null,
+  "foreign_tax_id": null,
+  "is_domestic": true,
+  "is_gv": false,
+  "is_jst": false,
+  "name": "Klient Testowy Sp. z o.o.",
+  "nip": "2222222222",
+  "no_tax_id": false,
+  "phone": null
+ },
+ "invoice": {
+  "currency": "PLN",
+  "issue_date": "2026-11-02",
+  "number": "INV/2026/00001",
+  "order_value": "1230.00",
+  "place_issue": "Warszawa",
+  "sale_date": null,
+  "type": "ZAL"
+ },
+ "issuer": {
+  "address": {
+   "country_code": "PL",
+   "line1": "ul. Testowa 1, 00-001 Warszawa",
+   "line2": null
+  },
+  "country_code": null,
+  "customer_number": null,
+  "email": null,
+  "foreign_tax_id": null,
+  "is_domestic": true,
+  "is_gv": false,
+  "is_jst": false,
+  "name": "Firma Testowa Sp. z o.o.",
+  "nip": "1234563218",
+  "no_tax_id": false,
+  "phone": null
+ },
+ "lines": [
+  {
+   "discount": "",
+   "exchange_rate": "",
+   "gross": "369.00",
+   "identifiers": [],
+   "is_before_correction": false,
+   "line_number": "1",
+   "name": "Zaliczka KSeF – stawka 23%",
+   "net": "300.00",
+   "price": "300.00",
+   "price_gross": "",
+   "qty": "1",
+   "source": "vat_summary",
+   "synthetic": true,
+   "unit": "",
+   "vat": "69.00",
+   "vat_rate": "23",
+   "vat_rate_label": "23%"
+  }
+ ],
+ "original_invoice": {},
+ "our_company": {
+  "address": {
+   "country_code": "PL",
+   "line1": "ul. Testowa 1, 00-001 Warszawa",
+   "line2": null
+  },
+  "country_code": null,
+  "customer_number": null,
+  "email": null,
+  "foreign_tax_id": null,
+  "is_domestic": true,
+  "is_gv": false,
+  "is_jst": false,
+  "name": "Firma Testowa Sp. z o.o.",
+  "nip": "1234563218",
+  "no_tax_id": false,
+  "phone": null
+ },
+ "our_role": "issuer",
+ "payment": {},
+ "recipient": {
+  "address": {
+   "country_code": "PL",
+   "line1": "ul. Przykładowa 2, 00-002 Warszawa",
+   "line2": null
+  },
+  "country_code": null,
+  "customer_number": null,
+  "email": null,
+  "foreign_tax_id": null,
+  "is_domestic": true,
+  "is_gv": false,
+  "is_jst": false,
+  "name": "Klient Testowy Sp. z o.o.",
+  "nip": "2222222222",
+  "no_tax_id": false,
+  "phone": null
+ },
+ "registries": {},
+ "settlement": {},
+ "third_parties": [],
+ "totals": {
+  "currency_rate": null,
+  "gross": "369.00",
+  "net": "300.00",
+  "vat": "69.00",
+  "vat_breakdown": [
+   {
+    "description": "Sprzedaż opodatkowana stawką podstawową",
+    "gross": "369.00",
+    "net": "300.00",
+    "net_field": "P_13_1",
+    "rate": "23",
+    "rate_label": "23%",
+    "source": "summary",
+    "vat": "69.00",
+    "vat_field": "P_14_1",
+    "vat_pln_field": "P_14_1W"
+   }
+  ]
+ },
+ "transaction_conditions": {
+  "orders": [],
+  "wz_documents": []
+ },
+ "type": "ZAL"
+}

@@ -106,20 +106,21 @@ class AccountMove(models.Model):
 	# Reguły
 	# ------------------------------------------------------------------
 	def _ksef_blokada(self):
-		"""Dane faktury zablokowane: zatwierdzona faktura sprzedaży firmy z PL albo zakupu z numerem KSeF."""
+		"""Dane faktury zablokowane: zatwierdzona faktura wystawiana przez firmę z PL (sprzedaż, VAT RR)
+		albo zakupu z numerem KSeF."""
 		self.ensure_one()
 		if self.state != "posted":
 			return False
-		if self.move_type in SPRZEDAZ:
+		if self._ksef_wystawiana():
 			return self.company_id.account_fiscal_country_id.code == "PL"
 		if self.move_type in ZAKUP:
 			return bool(self.ksef_number)
 		return False
 
 	def _ksef_po_wysylce(self):
-		"""Faktura sprzedaży w KSeF (numer), wystawiona offline albo w trakcie wysyłki – tylko korekta."""
+		"""Faktura wystawiana przez firmę w KSeF (numer), wystawiona offline albo w trakcie wysyłki – tylko korekta."""
 		self.ensure_one()
-		if self.move_type not in SPRZEDAZ:
+		if not self._ksef_wystawiana():
 			return False
 		return bool(self.ksef_number) or self.ksef_issue_mode == "offline" \
 			or self.ksef_process_state in W_TRAKCIE_WYSYLKI
@@ -137,7 +138,7 @@ class AccountMove(models.Model):
 		self.ensure_one()
 		rekord = rekord if rekord is not None else self
 		etykiety = ", ".join(sorted(rekord._fields[p]._description_string(self.env) for p in pola))
-		if self.move_type in ZAKUP:
+		if self.move_type in ZAKUP and not self._ksef_wystawiana():
 			return _("Faktura zakupu %(f)s z KSeF (nr %(nr)s) jest zatwierdzona – dane z faktury nie mogą się "
 				"zmienić: %(pola)s. Dekretacja (konta, analityka) pozostaje edytowalna.",
 				f=self.name, nr=self.ksef_number, pola=etykiety)
@@ -201,7 +202,7 @@ class AccountMove(models.Model):
 			for move in self:
 				if move._ksef_po_wysylce():
 					raise UserError(move._ksef_komunikat_po_wysylce())
-		do_historii = self.filtered(lambda m: m.move_type in SPRZEDAZ and m._ksef_blokada())
+		do_historii = self.filtered(lambda m: m._ksef_wystawiana() and m._ksef_blokada())
 		res = super().button_draft()
 		for move in do_historii:
 			move.message_post(body=_("Faktura przywrócona do projektu przed wysłaniem do KSeF – dane faktury można "
@@ -260,7 +261,8 @@ class AccountMoveLine(models.Model):
 				move = line.move_id
 				if line.display_type not in POZYCJE or not move._ksef_blokada():
 					continue
-				pola = self._ksef_pola_blokady_pozycji(zakup=move.move_type in ZAKUP) & set(vals)
+				zakup = move.move_type in ZAKUP and not move._ksef_wystawiana()
+				pola = self._ksef_pola_blokady_pozycji(zakup=zakup) & set(vals)
 				zmienione = [p for p in pola if Move._field_will_change(line, vals, p)]
 				if zmienione:
 					raise UserError(_("Pozycja „%(poz)s”: %(komunikat)s",

@@ -1,0 +1,113 @@
+SWIFT_Type	simple		xsd:string	[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3}){0,1}	0	0	0
+TAdres	complex				0	0	4
+TAdres1	complex				0	0	2
+TAdresEmail	simple		xsd:token	(.)+@(.)+	3	255	0
+TAdresPolski	complex				0	0	10
+TAdresPolski1	complex				0	0	9
+TAdresZagraniczny	complex				0	0	6
+TCalkowity	simple		xsd:int		0	0	0
+TCelZlozenia	simple		xsd:byte		0	0	0
+TData	simple		etd:TData		0	0	0
+TDataCzas	simple		etd:TDataCzas		0	0	0
+TDataT	simple		etd:TData		0	0	0
+TDataU	simple		etd:TData		0	0	0
+TFormaPlatnosci	simple		xsd:integer		0	0	0
+TGLN	simple		xsd:token		1	13	0
+TGTU	simple		tns:TZnakowy		0	0	0
+TIdentyfikatorOsobyFizycznej	complex				0	0	5
+TIdentyfikatorOsobyFizycznej1	complex				0	0	5
+TIdentyfikatorOsobyFizycznej2	complex				0	0	4
+TIdentyfikatorOsobyFizycznejPelny	complex				0	0	7
+TIdentyfikatorOsobyFizycznejZagranicznej	complex				0	0	7
+TIdentyfikatorOsobyNiefizycznej	complex				0	0	3
+TIdentyfikatorOsobyNiefizycznej1	complex				0	0	2
+TIdentyfikatorOsobyNiefizycznejPelny	complex				0	0	4
+TIdentyfikatorOsobyNiefizycznejZagranicznej	complex				0	0	3
+TIlosci	simple		xsd:decimal	-?([1-9]\d{0,15}|0)(\.\d{1,6})?	0	0	0
+TImie	simple		xsd:token		1	30	0
+TJednAdmin	simple		xsd:token		1	36	0
+TKluczWartosc	complex				0	0	3
+TKodFormularza	simple		xsd:string		0	0	0
+TKodKraju	simple		xsd:normalizedString		0	0	0
+TKodKrajuUrodzenia	simple		xsd:string	[A-Z]{2}	0	0	0
+TKodKrajuWydania	simple		etd:TKodKraju		0	0	0
+TKodPocztowy	simple		etd:TZnakowy		0	8	0
+TKodWaluty	simple		xsd:normalizedString		0	0	0
+TKodyKrajowUE	simple		xsd:normalizedString		0	0	0
+TKwartal	simple		xsd:byte		0	0	0
+TKwota2	simple		xsd:decimal		0	0	0
+TKwota2Nieujemna	simple		etd:TKwota2		0	0	0
+TKwotaC	simple		xsd:integer		0	0	0
+TKwotaCNieujemna	simple		etd:TKwotaC		0	0	0
+TKwotowy	simple		xsd:decimal	-?([1-9]\d{0,15}|0)(\.\d{1,2})?	0	0	0
+TKwotowy2	simple		xsd:decimal	-?([1-9]\d{0,13}|0)(\.\d{1,8})?	0	0	0
+TLadunek	simple		xsd:integer		0	0	0
+TMiejscowosc	simple		xsd:token		1	56	0
+TMiesiac	simple		xsd:byte		0	0	0
+TNIPIdWew	simple		tns:TZnakowy20	[1-9]((\d[1-9])|([1-9]\d))\d{7}-\d{5}	0	0	0
+TNaglowek	complex				0	0	4
+TNaturalny	simple		etd:TNaturalny		0	0	0
+TNazwisko	simple		xsd:token		1	81	0
+TNrAKC	simple		xsd:string	[A-Z]{2}\d{11}	0	0	0
+TNrBudynku	simple		etd:TZnakowy		0	9	0
+TNrDokumentu	simple		etd:TZnakowy	\d{2}/\d{2}	0	0	0
+TNrDokumentuStwierdzajacegoTozsamosc	simple		xsd:string		1	50	0
+TNrIdentyfikacjiPodatkowej	simple		xsd:string		1	50	0
+TNrKRS	simple		xsd:string	\d{10}	0	0	0
+TNrLokalu	simple		etd:TZnakowy		0	10	0
+TNrNIP	simple		xsd:string	[1-9]((\d[1-9])|([1-9]\d))\d{7}	0	0	0
+TNrPESEL	simple		xsd:string	\d{11}	0	0	0
+TNrRB	simple		xsd:string		10	34	0
+TNrREGON	simple				0	0	0
+TNrVatUE	simple		xsd:string	(\d|[A-Z]|\+|\*){1,12}	0	0	0
+TNumerKSeF	simple		xsd:token	([1-9]((\d[1-9])|([1-9]\d))\d{7}|M\d{9}|[A-Z]{3}\d{7})-(20[2-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})(0[1-9]|1[0-2])(0[1-9]|[1-2][0-9]|3[0-1])-([0-9A-F]{6})-?([0-9A-F]{6})-([0-9A-F]{2})	0	0	0
+TNumerTelefonu	simple		tns:TZnakowy		0	16	0
+TOsobaFizyczna	complex				0	0	2
+TOsobaFizyczna1	complex				0	0	2
+TOsobaFizyczna2	complex				0	0	2
+TOsobaFizyczna3	complex				0	0	2
+TOsobaFizyczna4	complex				0	0	2
+TOsobaFizyczna5	complex				0	0	2
+TOsobaFizycznaPelna	complex				0	0	2
+TOsobaFizycznaPelna1	complex				0	0	2
+TOsobaNiefizyczna	complex				0	0	2
+TOsobaNiefizyczna1	complex				0	0	2
+TOsobaNiefizyczna2	complex				0	0	2
+TOsobaNiefizycznaPelna	complex				0	0	2
+TOsobaNiefizycznaPelna1	complex				0	0	2
+TOznaczenieProcedury	simple		tns:TZnakowy		0	0	0
+TOznaczenieProceduryZ	simple		tns:TZnakowy		0	0	0
+TPodmiot1	complex				0	0	2
+TPodmiot2	complex				0	0	7
+TPodmiot3	complex				0	0	8
+TPodmiotDowolny	complex				0	0	3
+TPodmiotDowolny1	complex				0	0	3
+TPodmiotDowolny2	complex				0	0	3
+TPodmiotDowolnyBezAdresu	complex				0	0	2
+TPodmiotDowolnyBezAdresu1	complex				0	0	2
+TPodmiotDowolnyBezAdresu2	complex				0	0	2
+TPodmiotDowolnyBezAdresu3	complex				0	0	2
+TPodmiotDowolnyPelny	complex				0	0	3
+TPodmiotDowolnyPelny1	complex				0	0	3
+TProcentowy	simple		xsd:decimal		0	0	0
+TRachunekBankowy	complex				0	0	5
+TRachunekWlasnyBanku	simple		xsd:integer		0	0	0
+TRodzajFaktury	simple		tns:TZnakowy		0	0	0
+TRodzajTransportu	simple		xsd:integer		0	0	0
+TRok	simple		xsd:gYear		0	0	0
+TRolaPodmiotu3	simple		xsd:integer		0	0	0
+TRolaPodmiotuUpowaznionego	simple		xsd:integer		0	0	0
+TRzeczywisty	simple		etd:TKwota2		0	0	0
+TStatusInfoPodatnika	simple		xsd:integer		0	0	0
+TStawkaPodatku	simple		tns:TZnakowy		0	0	0
+TTekstowy	simple		xsd:string		1	3500	0
+TTypKorekty	simple		xsd:integer		0	0	0
+TUlica	simple		etd:TZnakowy		0	65	0
+TWybor1	simple		xsd:byte		0	0	0
+TWybor1_2	simple		xsd:byte		0	0	0
+TWybor1_3	simple		xsd:byte		0	0	0
+TZnakowy	simple		xsd:token		1	256	0
+TZnakowy2	simple		xsd:token		0	256	0
+TZnakowy20	simple		xsd:token		1	20	0
+TZnakowy50	simple		xsd:token		1	50	0
+TZnakowy512	simple		xsd:token		1	512	0

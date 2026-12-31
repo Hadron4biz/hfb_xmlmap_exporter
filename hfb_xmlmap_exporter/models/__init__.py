@@ -37,7 +37,6 @@ from . import xml_template
 from . import xml_xsd_value_formatter
 from . import xml_export_template
 from . import xml_validation_log
-from . import xml_xsd_import_wizard
 
 # 2. MODELE CORE (komunikacja bazowa)
 from . import communication_provider				# Model bazowy providerów
@@ -84,4 +83,5 @@ from . import ksef_blokada_faktury				# Blokada edycji zatwierdzonej faktury (#3
 from . import ksef_odtworzenie_sprzedazy			# Odtwarzanie faktur sprzedaży z KSeF (#44)
 from . import ksef_upo_reczne					# Ręczne pobranie UPO z KSeF (#44, 2.110)
 from . import ksef_filtr_importu				# Filtr importu faktur z KSeF (#46)
+from . import ksef_vat_rr						# Faktura VAT RR (FA_RR) – dziennik VAT RR, rolnik (#49)
 #EoF

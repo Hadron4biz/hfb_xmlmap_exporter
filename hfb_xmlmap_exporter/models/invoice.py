@@ -129,6 +129,22 @@ class AccountMove(models.Model):
 	# tworzona przez Korektę KSeF) i faktury zakupu nie dostają szablonu.
 	_KSEF_EXPORT_MOVE_TYPES = ("out_invoice",)
 
+	ksef_wystawiana = fields.Boolean(
+		string="Wystawia firma (KSeF)", compute="_compute_ksef_wystawiana",
+		help="Dokument wystawiany i wysyłany do KSeF przez firmę: faktura sprzedaży, a także faktura VAT RR "
+			 "(faktura dostawcy w dzienniku VAT RR). Weryfikacja, wysyłka, UPO i blokada jak dla sprzedaży.",
+	)
+
+	@api.depends("move_type", "journal_id")
+	def _compute_ksef_wystawiana(self):
+		for move in self:
+			move.ksef_wystawiana = move._ksef_wystawiana()
+
+	def _ksef_wystawiana(self):
+		"""Dokument wystawiany przez firmę (przebieg wysyłki do KSeF): faktura i nota sprzedaży."""
+		self.ensure_one()
+		return self.move_type in ("out_invoice", "out_refund")
+
 	@api.model
 	def _ksef_provider_export_template(self, company, provider=None):
 		"""Szablon eksportu ('Domyślny szablon') providera danej firmy.

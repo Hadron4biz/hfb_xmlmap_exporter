@@ -282,7 +282,7 @@
 				<field name="ksef_number" invisible="1"/>
 				<field name="ksef_issue_mode" invisible="1"/>
 				<div class="o_ksef_latarnia"
-					 invisible="move_type not in ('out_invoice', 'out_refund') or ksef_number or ksef_issue_mode != 'online' or not ksef_stan_latarni">
+					 invisible="not ksef_wystawiana or ksef_number or ksef_issue_mode != 'online' or not ksef_stan_latarni">
 					<div class="o_ksef_latarnia-stan alert alert-success" role="status" invisible="ksef_stan_latarni != 'available'">
 						KSeF dostępny
 					</div>

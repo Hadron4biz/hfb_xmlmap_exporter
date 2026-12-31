@@ -58,12 +58,22 @@
 					<field name="state" invisible="1"/>
 					<field name="xsd_attachment_id" invisible="1"/>
 
-					<button name="action_open_xsd_upload_wizard"
+
+					<button name="action_open_xsd_schema_wizard"
 							type="object"
-							string="Wgraj schemę (XSD)"
+							string="Wgraj schemat XSD"
 							class="oe_highlight"
-							icon="account_tree"
+							icon="upload"
+							groups="hfb_xmlmap_exporter.group_xml_export_admin"
 							invisible="xsd_attachment_id != False"/>
+
+					<button name="action_open_xsd_schema_wizard"
+							type="object"
+							string="Aktualizuj schemat XSD"
+							class="btn-outline-secondary"
+							icon="upload"
+							groups="hfb_xmlmap_exporter.group_xml_export_admin"
+							invisible="xsd_attachment_id == False"/>
 
 					<button name="action_reset_nodes"
 							type="object"
@@ -73,21 +83,7 @@
 							confirm="Czy na pewno chcesz usunąć wszystkie węzły XML?"
 							invisible="xsd_attachment_id == False"/>
 
-					<button name="action_import_from_schema"
-							type="object"
-							string="Import struktury z XSD"
-							class="btn-outline-secondary"
-							icon="account_tree"
-							invisible="xsd_attachment_id == False"
-							confirm="Czy na pewno chcesz zaimportować strukturę z XSD? Istniejące węzły zostaną usunięte."/>
 
-					<button name="action_import_xsd_types"
-							type="object"
-							string="Import typów XSD"
-							class="btn-outline-secondary"
-							icon="database"
-							confirm="Czy na pewno chcesz zaimportować elementy Type z XSD?"
-							invisible="xsd_attachment_id == False"/>
 
 					<button name="action_validate_template_full"
 							type="object"
@@ -208,6 +204,13 @@
 								<field name="node_kind" />
 								<field name="xsd_type_kind"/>
 								<field name="src_rel_path" />
+								<field name="xsd_expandable" column_invisible="1"/>
+								<button name="action_expand_xsd_node"
+									type="object"
+									icon="unfold_more"
+									title="Rozwiń – dodaj z XSD jeden poziom"
+									class="btn-link"
+									invisible="not xsd_expandable"/>
 								<button name="action_open_node_form"
 									type="object"
 									icon="edit" icon_class="oi-filled"
@@ -272,13 +275,6 @@
 									<field name="pattern"/>
 								</list>
 							</field>
-							<footer>
-								<button name="action_import_xsd_types"
-										type="object"
-										string="Importuj typy XSD"
-										class="btn-secondary"
-										icon="database"/>
-							</footer>
 						</page>
 
 						<page string="Pliki Typów XSD">

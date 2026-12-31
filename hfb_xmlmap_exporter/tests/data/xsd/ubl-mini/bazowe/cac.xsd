@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+	xmlns="urn:test:cac" xmlns:cbc="urn:test:cbc"
+	targetNamespace="urn:test:cac" elementFormDefault="qualified">
+	<xsd:import namespace="urn:test:cbc" schemaLocation="./cbc.xsd"/>
+	<xsd:element name="Strona" type="StronaType"/>
+	<xsd:complexType name="StronaType">
+		<xsd:sequence>
+			<xsd:element ref="cbc:Nazwa"/>
+		</xsd:sequence>
+	</xsd:complexType>
+</xsd:schema>

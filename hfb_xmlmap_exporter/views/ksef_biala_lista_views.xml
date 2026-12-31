@@ -17,7 +17,8 @@
 				<field name="data_sprawdzenia"/>
 				<field name="nip"/>
 				<field name="rachunek"/>
-				<field name="status"/>
+				<field name="status" column_invisible="1"/>
+				<field name="wynik_etykieta" string="Wynik"/>
 				<field name="status_vat" optional="show"/>
 				<field name="request_id"/>
 				<field name="komunikat" optional="hide"/>
@@ -32,26 +33,52 @@
 		<field name="arch" type="xml">
 			<form string="Sprawdzenie na białej liście VAT" create="false" edit="false" delete="false">
 				<sheet>
+					<!-- 2.219: wynik jednym zdaniem dla użytkownika -->
+					<field name="status" invisible="1"/>
+					<div name="wynik_baner" class="mb-3" role="status">
+						<div class="alert alert-success mb-0" invisible="status != 'correct'">
+							<strong>✔ <field name="wynik_etykieta" readonly="1" class="d-inline"/></strong><br/>
+							<field name="opis" readonly="1" class="d-inline"/>
+						</div>
+						<div class="alert alert-danger mb-0" invisible="status != 'incorrect'">
+							<strong>✖ <field name="wynik_etykieta" readonly="1" class="d-inline"/></strong><br/>
+							<field name="opis" readonly="1" class="d-inline"/>
+						</div>
+						<div class="alert alert-warning mb-0" invisible="status != 'error'">
+							<strong>⚠ <field name="wynik_etykieta" readonly="1" class="d-inline"/></strong><br/>
+							<field name="opis" readonly="1" class="d-inline"/>
+						</div>
+					</div>
 					<group>
-						<group>
+						<group string="Sprawdzenie">
 							<field name="move_id"/>
+							<field name="data_sprawdzenia"/>
 							<field name="create_date" string="Sprawdzono"/>
 							<field name="create_uid" string="Użytkownik"/>
-							<field name="data_sprawdzenia"/>
 							<field name="company_id" groups="base.group_multi_company"/>
 						</group>
-						<group>
+						<group string="Sprawdzane dane">
 							<field name="nip"/>
-							<field name="rachunek"/>
-							<field name="status"/>
-							<field name="konto_przypisane"/>
-							<field name="status_vat"/>
-							<field name="request_id"/>
-							<field name="czas_odpowiedzi"/>
+							<field name="rachunek" invisible="not rachunek"/>
+							<div class="text-muted" colspan="2" invisible="rachunek">Faktura bez rachunku – sprawdzono sam NIP.</div>
+							<field name="status_vat" invisible="not status_vat"/>
 						</group>
 					</group>
-					<field name="komunikat"/>
-					<field name="odpowiedz" groups="base.group_system"/>
+					<notebook>
+						<page name="dane_wykazu" string="Dane z wykazu podatników VAT" invisible="not dane_wykazu">
+							<field name="dane_wykazu" readonly="1" nolabel="1"/>
+						</page>
+						<page name="techniczne" string="Szczegóły techniczne" groups="base.group_system">
+							<group>
+								<field name="request_id"/>
+								<field name="czas_odpowiedzi"/>
+								<field name="konto_przypisane" invisible="not konto_przypisane"/>
+								<field name="komunikat"/>
+							</group>
+							<field name="odpowiedz_sformatowana" readonly="1" nolabel="1"
+								   class="font-monospace" style="white-space: pre-wrap; word-break: break-all;"/>
+						</page>
+					</notebook>
 				</sheet>
 			</form>
 		</field>
@@ -98,6 +125,11 @@
 						invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund') or state == 'cancel'"/>
 			</xpath>
 			<xpath expr="//div[@name='button_box']" position="after">
+				<div name="ksef_bl_dopisek_vat_rr" class="alert alert-info" role="status"
+					 invisible="not ksef_vat_rr or ksef_bl_stan in ('brak', 'correct')">
+					<strong>Biała lista VAT: </strong>rolnik ryczałtowy zwykle nie figuruje na białej liście jako czynny
+					podatnik VAT – wynik sprawdzenia rolnika nie oznacza nieprawidłowości faktury VAT RR.
+				</div>
 				<div class="alert alert-warning" role="alert" invisible="not ksef_bl_ostrzezenie">
 					<strong>Biała lista VAT: </strong><field name="ksef_bl_ostrzezenie" readonly="1" class="d-inline"/>
 				</div>
@@ -185,6 +217,15 @@
 							przy dużych kwotach. Ostrzeżenia nie blokują zatwierdzenia ani płatności.
 							<a class="o_hfb_pomoc_link" href="/hfb_xmlmap_exporter/static/description/doc/uzytkownik/14-biala-lista-mpp.html" target="_blank">Dokumentacja →</a></div>
 					</div>
+					<setting id="ksef_wl_api_srodowisko" string="API białej listy VAT"
+							 help="Adres API wykazu podatników VAT (MF). Produkcja – wykazpodatnikowvat.mf.gov.pl; Test – wykazpodatnikowvat-test.mf.gov.pl; Inny adres – gdy MF zmieni adres. Ustawienie wspólne dla całej bazy.">
+						<field name="ksef_wl_api_srodowisko"/>
+						<field name="ksef_wl_api_url" placeholder="https://…"
+							   invisible="ksef_wl_api_srodowisko != 'inny'" required="ksef_wl_api_srodowisko == 'inny'"/>
+						<div class="text-warning" invisible="ksef_wl_api_srodowisko != 'test'">
+							Środowisko testowe MF – wynik nie potwierdza rachunków do prawdziwych płatności.
+						</div>
+					</setting>
 					<setting id="ksef_bl_auto_sprzedaz" string="Automatycznie – faktury sprzedaży" company_dependent="1"
 							 help="Przy zatwierdzeniu faktury sprzedaży sprawdzany jest NIP firmy i rachunek z faktury. Wyłączone: tylko przyciskiem „Sprawdź na białej liście”.">
 						<field name="ksef_bl_auto_sprzedaz"/>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+	xmlns="urn:test:cbc" targetNamespace="urn:test:cbc" elementFormDefault="qualified">
+	<xsd:element name="ID" type="xsd:string"/>
+	<xsd:element name="Nazwa" type="NazwaType"/>
+	<xsd:element name="Kwota" type="KwotaType"/>
+	<xsd:complexType name="KwotaType">
+		<xsd:simpleContent>
+			<xsd:extension base="KwotaBazowaType"/>
+		</xsd:simpleContent>
+	</xsd:complexType>
+	<xsd:complexType name="KwotaBazowaType">
+		<xsd:simpleContent>
+			<xsd:extension base="xsd:decimal">
+				<xsd:attribute name="currencyID" type="xsd:token" use="required"/>
+			</xsd:extension>
+		</xsd:simpleContent>
+	</xsd:complexType>
+	<xsd:simpleType name="NazwaType">
+		<xsd:restriction base="xsd:string">
+			<xsd:maxLength value="64"/>
+		</xsd:restriction>
+	</xsd:simpleType>
+</xsd:schema>

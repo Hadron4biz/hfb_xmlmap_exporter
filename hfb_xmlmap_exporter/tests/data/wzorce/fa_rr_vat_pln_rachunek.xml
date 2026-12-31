@@ -1,0 +1,70 @@
+<Faktura xmlns="http://crd.gov.pl/wzor/2026/03/06/14189/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ns="http://crd.gov.pl/wzor/2026/03/06/14189/" xsi:schemaLocation="http://crd.gov.pl/wzor/2026/03/06/14189/ schemat_FA_RR(1)_v1-1E.xsd">
+  <Naglowek>
+    <KodFormularza kodSystemowy="FA_RR (1)" wersjaSchemy="1-1E">FA_RR</KodFormularza>
+    <WariantFormularza>1</WariantFormularza>
+    <DataWytworzeniaFa>STALA</DataWytworzeniaFa>
+    <SystemInfo>Odoo XET Base</SystemInfo>
+  </Naglowek>
+  <Podmiot1>
+    <DaneIdentyfikacyjne>
+      <NIP>7777777777</NIP>
+      <Nazwa>Gospodarstwo Rolne Testowe</Nazwa>
+    </DaneIdentyfikacyjne>
+    <Adres>
+      <KodKraju>PL</KodKraju>
+      <AdresL1>Wieś 12, 57-300 Kłodzko</AdresL1>
+    </Adres>
+  </Podmiot1>
+  <Podmiot2>
+    <DaneIdentyfikacyjne>
+      <NIP>1234563218</NIP>
+      <Nazwa>Firma Testowa Sp. z o.o.</Nazwa>
+    </DaneIdentyfikacyjne>
+    <Adres>
+      <KodKraju>PL</KodKraju>
+      <AdresL1>ul. Testowa 1, 00-001 Warszawa</AdresL1>
+    </Adres>
+  </Podmiot2>
+  <FakturaRR>
+    <KodWaluty>PLN</KodWaluty>
+    <P_1M>Warszawa</P_1M>
+    <P_4A>2026-04-10</P_4A>
+    <P_4B>2026-04-12</P_4B>
+    <P_4C>VRR/2026/04/0001</P_4C>
+    <P_11_1>8800.00</P_11_1>
+    <P_11_2>616.00</P_11_2>
+    <P_12_1>9416.00</P_12_1>
+    <P_12_2>dziewięć tysięcy czterysta szesnaście zł 00/100</P_12_2>
+    <RodzajFaktury>VAT_RR</RodzajFaktury>
+    <FakturaRRWiersz>
+      <NrWierszaFa>1</NrWierszaFa>
+      <P_5>ziemniaki</P_5>
+      <P_6A>t</P_6A>
+      <P_6B>2</P_6B>
+      <P_6C>1</P_6C>
+      <P_7>1400</P_7>
+      <P_8>2800.00</P_8>
+      <P_9>7</P_9>
+      <P_10>196.00</P_10>
+      <P_11>2996.00</P_11>
+    </FakturaRRWiersz>
+    <FakturaRRWiersz>
+      <NrWierszaFa>2</NrWierszaFa>
+      <P_5>marchew</P_5>
+      <P_6A>t</P_6A>
+      <P_6B>3</P_6B>
+      <P_6C>1</P_6C>
+      <P_7>2000</P_7>
+      <P_8>6000.00</P_8>
+      <P_9>7</P_9>
+      <P_10>420.00</P_10>
+      <P_11>6420.00</P_11>
+    </FakturaRRWiersz>
+    <Platnosc>
+      <FormaPlatnosci>1</FormaPlatnosci>
+      <RachunekBankowy1>
+        <NrRB>PL61109010140000071219812874</NrRB>
+      </RachunekBankowy1>
+    </Platnosc>
+  </FakturaRR>
+</Faktura>

@@ -515,7 +515,7 @@ class AccountMoveLatarnia(models.Model):
 
 	def _compute_ksef_stan_latarni(self):
 		for move in self:
-			config = move._ksef_konfiguracja_ksef() if move.move_type in ('out_invoice', 'out_refund') else None
+			config = move._ksef_konfiguracja_ksef() if move._ksef_wystawiana() else None
 			if config and 'ksef_stan' in config._fields:
 				config.invalidate_recordset(['ksef_stan', 'ksef_stan_opis'])
 				move.ksef_stan_latarni, move.ksef_stan_latarni_opis = config.ksef_stan, config.ksef_stan_opis

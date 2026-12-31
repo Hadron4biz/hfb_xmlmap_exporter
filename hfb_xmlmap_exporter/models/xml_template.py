@@ -52,6 +52,10 @@ import logging
 from .ksef_secrets import log_error
 _logger = logging.getLogger(__name__)
 
+
+class _XsdNodeLimit(Exception):
+	"""2.202: liczenie węzłów przed importem przekroczyło próg pełnego importu."""
+
 def safe_int(pattern):
 	try:
 		return int(pattern)
@@ -277,7 +281,38 @@ class XmlExportTemplate(models.Model):
 	# ============================================================
 	# 💡 Mapowanie XSD na NODE
 	# ============================================================
+	# 2.201: górny limit węzłów importu struktury – ochrona przed schematami,
+	# których pełne drzewo jest praktycznie nieskończone (UBL/PEF).
+	_XSD_IMPORT_MAX_NODES = 10000
+	# 2.202: schemat większy niż próg importowany do _XSD_IMPORT_LIMITED_LEVELS
+	# poziomów pod elementem głównym; dalsze gałęzie – przycisk „Rozwiń”.
+	_XSD_IMPORT_FULL_MAX_NODES = 5000
+	_XSD_IMPORT_LIMITED_LEVELS = 3
+
 	def action_import_from_schema(self):
+		"""Import struktury z XSD: pełny, a dla dużych schematów ograniczony."""
+		self.ensure_one()
+		try:
+			self._import_structure_from_schema(
+				count_limit=self._XSD_IMPORT_FULL_MAX_NODES,
+			)
+			max_level = None
+		except _XsdNodeLimit:
+			max_level = self._XSD_IMPORT_LIMITED_LEVELS
+		self._import_structure_from_schema(max_level=max_level)
+		return True
+
+	def _import_structure_from_schema(self, max_level=None, expand_node=None, count_limit=None):
+		"""
+		Buduje węzły szablonu z XSD.
+
+		max_level – ostatni tworzony poziom (element główny = 0); węzły
+		złożone na tym poziomie dostają xsd_expandable.
+		expand_node – rozwinięcie jednego węzła o jeden poziom (istniejące
+		węzły zostają).
+		count_limit – tylko liczenie węzłów (bez zapisu); po przekroczeniu
+		_XsdNodeLimit.
+		"""
 		self.ensure_one()
 
 		if not self.xsd_attachment_id:
@@ -297,7 +332,9 @@ class XmlExportTemplate(models.Model):
 		# ------------------------------------------------------------
 		# Clear existing nodes
 		# ------------------------------------------------------------
-		self.node_ids.unlink()
+		count_only = count_limit is not None
+		if not count_only and not expand_node:
+			self.node_ids.unlink()
 
 		# ------------------------------------------------------------
 		# Build XSD lookup maps (local only)
@@ -331,6 +368,113 @@ class XmlExportTemplate(models.Model):
 			for g in schema_root.findall(".//xsd:attributeGroup", ns)
 			if g.get("name")
 		}
+
+		# ------------------------------------------------------------
+		# 2.201: komponenty globalne głównego XSD i plików zależnych
+		# (xsd_type_attachment_ids) wg (namespace, nazwa). Deklaracje
+		# z głównego XSD rozwiązywane jak dotąd po nazwie lokalnej;
+		# rejestr uzupełnia odwołania ref= do elementów z innych plików
+		# (UBL/PEF) i wszystkie odwołania w deklaracjach z tych plików.
+		# ------------------------------------------------------------
+		xsd_tag = "{%s}" % ns["xsd"]
+		main_namespace = schema_root.get("targetNamespace") or ""
+		template_namespace = self.namespace or main_namespace
+		global_components = {
+			kind: {}
+			for kind in (
+				"element", "complexType", "simpleType",
+				"group", "attributeGroup",
+			)
+		}
+		unresolved_refs = []
+
+		def register_schema(root):
+			namespace = root.get("targetNamespace") or ""
+			for child in root:
+				if not isinstance(child.tag, str) or not child.tag.startswith(xsd_tag):
+					continue
+				kind = child.tag[len(xsd_tag):]
+				name = child.get("name")
+				if kind in global_components and name:
+					global_components[kind].setdefault((namespace, name), child)
+
+		register_schema(schema_root)
+		dependency_parser = etree.XMLParser(
+			resolve_entities=False,
+			no_network=True,
+			recover=False,
+		)
+		for attachment in self.xsd_type_attachment_ids.sorted("id"):
+			if attachment == self.xsd_attachment_id:
+				continue
+			try:
+				dependency_root = etree.fromstring(
+					attachment.raw.content,
+					parser=dependency_parser,
+				)
+			except Exception as error:
+				unresolved_refs.append(_(
+					"Nie można sparsować XSD „%(name)s”: %(error)s",
+					name=attachment.name,
+					error=error,
+				))
+				continue
+			if etree.QName(dependency_root).namespace == ns["xsd"]:
+				register_schema(dependency_root)
+
+		max_nodes = self._XSD_IMPORT_MAX_NODES
+		node_count = {"val": 0, "expandable": 0}
+		Node = self.env["xml.export.node"]
+
+		target_xpath = expand_node.xpath if expand_node else None
+		if expand_node:
+			max_level = target_xpath.count("/") + 1
+			existing_nodes = {node.xpath: node for node in self.node_ids}
+		else:
+			existing_nodes = {}
+
+		def child_xpath(parent, name):
+			return f"{parent['xpath']}/{name}" if parent else name
+
+		def outside_target(xpath):
+			"""Rozwijanie: ścieżka poza gałęzią rozwijanego węzła i jego przodkami."""
+			if not target_xpath:
+				return False
+			return not (
+				xpath == target_xpath
+				or target_xpath.startswith(xpath + "/")
+				or xpath.startswith(target_xpath + "/")
+			)
+
+		def emit(vals, parent):
+			"""Tworzy węzeł (albo zwraca istniejący / liczy); None = pominięty."""
+			xpath = child_xpath(parent, vals["name"])
+			handle = {"xpath": xpath, "id": False, "node": Node, "new": False}
+			if xpath in existing_nodes:
+				handle["node"] = existing_nodes[xpath]
+				handle["id"] = handle["node"].id
+				return handle
+			if outside_target(xpath) or (target_xpath and not xpath.startswith(target_xpath + "/")):
+				return None
+			node_count["val"] += 1
+			if count_only:
+				if node_count["val"] > count_limit:
+					raise _XsdNodeLimit()
+				return handle
+			if node_count["val"] > max_nodes:
+				raise UserError(_(
+					"Schemat XSD daje ponad %(limit)s węzłów – import struktury przerwany.",
+					limit=max_nodes,
+				))
+			vals = dict(vals, parent_id=parent["id"] if parent else False)
+			handle["node"] = Node.create(vals)
+			handle["id"] = handle["node"].id
+			handle["new"] = True
+			return handle
+
+		def write_new(handle, vals):
+			if handle["new"]:
+				handle["node"].write(vals)
 
 		# ------------------------------------------------------------
 		# Sequence generator (flat, deterministic)
@@ -376,6 +520,66 @@ class XmlExportTemplate(models.Model):
 				or schema_target_namespace(context_node),
 				value,
 			)
+
+		def in_main_schema(xml_node):
+			return xml_node.getroottree().getroot() is schema_root
+
+		def report_unresolved(kind, qname, context_node):
+			namespace_uri, unused_name = resolve_qname(qname, context_node)
+			message = _(
+				"Brak definicji %(kind)s „%(qname)s” (namespace „%(namespace)s”).",
+				kind=kind,
+				qname=qname,
+				namespace=namespace_uri or "(brak)",
+			)
+			if message not in unresolved_refs:
+				unresolved_refs.append(message)
+
+		def lookup(kind, qname, context_node, local_map=None, report=True):
+			"""
+			Definicja komponentu dla QName z deklaracji context_node.
+
+			Główny XSD: najpierw mapa po nazwie lokalnej (zachowanie sprzed
+			2.201); z rejestru tylko elementy (ref=). Pliki zależne: rejestr
+			wg (namespace, nazwa).
+			"""
+			if not qname:
+				return None
+			main = in_main_schema(context_node)
+			if main and local_map is not None:
+				found = local_map.get(qname.split(":")[-1])
+				if found is not None:
+					return found
+				if kind != "element":
+					return None
+			namespace_uri, local_name = resolve_qname(qname, context_node)
+			if namespace_uri == ns["xsd"]:
+				return None
+			found = global_components[kind].get((namespace_uri, local_name))
+			if found is None and report:
+				report_unresolved(kind, qname, context_node)
+			return found
+
+		def element_namespace(declaration, global_declaration):
+			"""Namespace elementu w dokumencie XML (targetNamespace albo brak)."""
+			root = declaration.getroottree().getroot()
+			if (
+				global_declaration
+				or declaration.get("form") == "qualified"
+				or (
+					declaration.get("form") is None
+					and root.get("elementFormDefault") == "qualified"
+				)
+			):
+				return root.get("targetNamespace") or ""
+			return ""
+
+		def namespace_prefix(namespace_uri, *context_nodes):
+			for context_node in context_nodes:
+				for prefix, uri in context_node.nsmap.items():
+					if prefix and uri == namespace_uri:
+						return prefix
+			return False
 
 		def find_xsd_type(type_name, context_node):
 			"""
@@ -461,18 +665,21 @@ class XmlExportTemplate(models.Model):
 				return "builtin"
 			return default
 
-		def walk_attributes(container, parent_id):
+		def walk_attributes(container, parent_id, seen=None):
 			for attr in container.findall("xsd:attribute", ns):
 				name = attr.get("name")
 				if not name:
 					continue
+				if seen is not None:
+					if name in seen:
+						continue
+					seen.add(name)
 
 				type_name = effective_type_name(attr)
 				xsd_type_rec = find_xsd_type(type_name, attr)
 
-				self.env["xml.export.node"].create({
+				emit({
 					"template_id": self.id,
-					"parent_id": parent_id,
 					"sequence": next_seq(),
 					"name": name,
 					"node_kind": "attribute",
@@ -485,22 +692,50 @@ class XmlExportTemplate(models.Model):
 					"xsd_min_occurs": 0 if attr.get("use") != "required" else 1,
 					"xsd_max_occurs": 1,
 					'company_id': self.company_id.id,
-				})
+				}, parent_id)
 
 			for grp in container.findall("xsd:attributeGroup", ns):
 				ref = grp.get("ref")
 				if ref:
-					g = attribute_groups.get(ref.split(":")[-1])
-					if g:
-						walk_attributes(g, parent_id)
+					g = lookup("attributeGroup", ref, grp, attribute_groups)
+					if g is not None:
+						walk_attributes(g, parent_id, seen)
 
 		def walk_complex_children(container, parent_id, depth):
+			"""
+			Dzieci complexType / extension / restriction / group.
+
+			2.205: cząstki (particles) obsługiwane rekurencyjnie – także
+			xs:sequence/xs:all zagnieżdżone w sekwencji i w wariancie
+			xs:choice (np. blok korekty w Fa, Nazwa w TPodmiot2).
+			"""
+			def walk_particles(particle_parent, parent_id, depth, choice_meta=None):
+				for child in particle_parent:
+					if not isinstance(child.tag, str) or not child.tag.startswith(xsd_tag):
+						continue
+					kind = child.tag[len(xsd_tag):]
+					if kind == "element":
+						walk_element(child, parent_id, depth + 1, choice_meta=choice_meta)
+					elif kind in ("sequence", "all"):
+						walk_particles(child, parent_id, depth + 1, choice_meta)
+					elif kind == "choice":
+						handle_choice(child, parent_id, depth + 1)
+					elif kind == "group":
+						ref = child.get("ref")
+						if ref:
+							g = lookup("group", ref, child, groups)
+							if g is not None:
+								walk_complex_children(g, parent_id, depth + 1)
+
 			def handle_choice(choice_node, parent_id, depth):
 				choice_key = next_choice_key()
 
 				for child in choice_node:
+					if not isinstance(child.tag, str) or not child.tag.startswith(xsd_tag):
+						continue
+					kind = child.tag[len(xsd_tag):]
 					# wariant prosty: <xsd:element>
-					if child.tag.endswith("element"):
+					if kind == "element":
 						walk_element(
 							child,
 							parent_id,
@@ -511,70 +746,51 @@ class XmlExportTemplate(models.Model):
 								"role": "single",
 							}
 						)
+					# wariant złożony: <xsd:sequence> / <xsd:all> (elementy, grupy, choice, sekwencje)
+					elif kind in ("sequence", "all"):
+						walk_particles(
+							child,
+							parent_id,
+							depth,
+							choice_meta={
+								"choice": choice_key,
+								"variant": f"{choice_key}_seq",
+								"role": "sequence",
+							},
+						)
+					elif kind == "choice":
+						handle_choice(child, parent_id, depth + 1)
+					elif kind == "group":
+						ref = child.get("ref")
+						if ref:
+							g = lookup("group", ref, child, groups)
+							if g is not None:
+								walk_complex_children(g, parent_id, depth + 1)
 
-					# wariant złożony: <xsd:sequence> lub <xsd:all>
-					elif child.tag.endswith("sequence") or child.tag.endswith("all"):
-						variant_key = f"{choice_key}_seq"
+			# sequence / all / choice / group bezpośrednio w kontenerze
+			walk_particles(container, parent_id, depth)
 
-						# UWAGA: sekwencja w choice może zawierać elementy, grupy i (czasem) kolejne choice
-						for sub in child:
-							if sub.tag.endswith("element"):
-								walk_element(
-									sub,
-									parent_id,
-									depth + 1,
-									choice_meta={
-										"choice": choice_key,
-										"variant": variant_key,
-										"role": "sequence",
-									}
-								)
-							elif sub.tag.endswith("group"):
-								ref = sub.get("ref")
-								if ref:
-									g = groups.get(ref.split(":")[-1])
-									if g:
-										walk_complex_children(g, parent_id, depth + 1)
-							elif sub.tag.endswith("choice"):
-								# bardzo rzadkie, ale bezpieczne
-								handle_choice(sub, parent_id, depth + 1)
-
-			# 1) Obsłuż sequence/all – ale iteruj po WSZYSTKICH dzieciach, nie tylko po elementach
-			for block in ("sequence", "all"):
-				node = container.find(f"xsd:{block}", ns)
-				if node is not None:
-					for child in node:
-						if child.tag.endswith("element"):
-							walk_element(child, parent_id, depth + 1)
-
-						elif child.tag.endswith("group"):
-							ref = child.get("ref")
-							if ref:
-								g = groups.get(ref.split(":")[-1])
-								if g:
-									walk_complex_children(g, parent_id, depth + 1)
-
-						elif child.tag.endswith("choice"):
-							# TO JEST KLUCZ: choice w środku sequence (TPodmiot3)
-							handle_choice(child, parent_id, depth + 1)
-
-					# po przetworzeniu sequence/all nie kończ – bo container może mieć jeszcze inne bloki
-					# (w praktyce rzadko, ale to bezpieczniejsze niż return)
-
-			# 2) Obsłuż choice bezpośrednio pod complexType/extension (Twoja poprzednia ścieżka)
-			choice = container.find("xsd:choice", ns)
-			if choice is not None:
-				handle_choice(choice, parent_id, depth)
-
-			# 3) Obsłuż grupy bezpośrednio (jeżeli są)
-			for grp in container.findall("xsd:group", ns):
-				ref = grp.get("ref")
-				if ref:
-					g = groups.get(ref.split(":")[-1])
-					if g:
-						walk_complex_children(g, parent_id, depth + 1)
-
-
+		def walk_simple_content_attributes(type_def, parent_id, seen, depth):
+			"""Atrybuty complexType/simpleContent wraz z typami bazowymi (bez duplikatów)."""
+			if depth > 20:
+				return
+			simple_content = type_def.find("xsd:simpleContent", ns)
+			if simple_content is None:
+				walk_attributes(type_def, parent_id, seen)
+				return
+			for derivation in simple_content:
+				if not isinstance(derivation.tag, str):
+					continue
+				if derivation.tag not in (f"{xsd_tag}extension", f"{xsd_tag}restriction"):
+					continue
+				walk_attributes(derivation, parent_id, seen)
+				base = derivation.get("base")
+				base_type = (
+					lookup("complexType", base, derivation, complex_types, report=False)
+					if base else None
+				)
+				if base_type is not None:
+					walk_simple_content_attributes(base_type, parent_id, seen, depth + 1)
 
 		# ------------------------------------------------------------
 		# CORE – new walk_element (KSeF incoming)
@@ -584,32 +800,50 @@ class XmlExportTemplate(models.Model):
 				return
 
 			# resolve ref
+			ref_context = el
+			is_global = el.getparent() is not None and el.getparent().tag == f"{xsd_tag}schema"
 			if el.get("ref"):
-				ref_name = el.get("ref").split(":")[-1]
-				el = elements_by_name.get(ref_name)
-				if not el:
+				resolved = lookup("element", el.get("ref"), el, elements_by_name)
+				if resolved is None:
 					return
+				el = resolved
+				is_global = True
 
 			name = el.get("name")
 			if not name:
 				return
 
+			xpath = child_xpath(parent_id, name)
+			if outside_target(xpath):
+				return
+			level = xpath.count("/")
+			if max_level is not None and level > max_level:
+				return
+			stop_here = max_level is not None and level == max_level
+
 			declared_type_name = el.get("type")
 			effective_type = effective_type_name(el)
 			node_vals = {
 				"template_id": self.id,
-				"parent_id": parent_id,
 				"sequence": next_seq(),
 				"name": name,
 				"node_kind": "element",
-				"xsd_min_occurs": int(el.get("minOccurs", "1")),
+				# krotność z miejsca użycia (przy ref= – z elementu odwołującego się)
+				"xsd_min_occurs": int(ref_context.get("minOccurs", "1")),
 				"xsd_max_occurs": (
-					0 if el.get("maxOccurs") == "unbounded"
-					else int(el.get("maxOccurs", "1"))
+					0 if ref_context.get("maxOccurs") == "unbounded"
+					else int(ref_context.get("maxOccurs", "1"))
 				),
 				"xsd_nillable": el.get("nillable") == "true",
 				'company_id': self.company_id.id,
 			}
+			if not in_main_schema(el):
+				element_ns = element_namespace(el, is_global)
+				if element_ns and element_ns != template_namespace:
+					node_vals["namespace_uri"] = element_ns
+					node_vals["ns_prefix"] = namespace_prefix(
+						element_ns, ref_context, el,
+					)
 
 			# -----------------------------
 			# TYPE resolution (xml.xsd.type first)
@@ -626,7 +860,9 @@ class XmlExportTemplate(models.Model):
 					default="complex",
 				)
 
-			node = self.env["xml.export.node"].create(node_vals)
+			node = emit(node_vals, parent_id)
+			if node is None:
+				return
 
 			# -----------------------------
 			# Inline simpleType
@@ -641,7 +877,7 @@ class XmlExportTemplate(models.Model):
 						if e.get("value")
 					]
 					if enums:
-						node.write({"xsd_enumeration": ",".join(enums)})
+						write_new(node, {"xsd_enumeration": ",".join(enums)})
 				return
 
 			# -----------------------------
@@ -650,10 +886,19 @@ class XmlExportTemplate(models.Model):
 			type_def = None
 
 			if declared_type_name:
-				clean = declared_type_name.split(":")[-1]
-				type_def = complex_types.get(clean)
+				type_def = lookup(
+					"complexType", declared_type_name, el, complex_types, report=False,
+				)
 				if type_def is None:
-					type_def = simple_types.get(clean)
+					type_def = lookup(
+						"simpleType", declared_type_name, el, simple_types, report=False,
+					)
+				if (
+					type_def is None
+					and not in_main_schema(el)
+					and resolve_qname(declared_type_name, el)[0] != ns["xsd"]
+				):
+					report_unresolved("type", declared_type_name, el)
 
 			if type_def is None:
 				type_def = el.find("xsd:complexType", ns)
@@ -673,7 +918,17 @@ class XmlExportTemplate(models.Model):
 						if e.get("value")
 					]
 					if enums:
-						node.write({"xsd_enumeration": ",".join(enums)})
+						write_new(node, {"xsd_enumeration": ",".join(enums)})
+				return
+
+			# -----------------------------
+			# 2.202: ostatni poziom importu ograniczonego – bez dzieci
+			# -----------------------------
+			if stop_here:
+				if not node["new"] and not count_only:
+					return
+				node_count["expandable"] += 1
+				write_new(node, {"xsd_expandable": True})
 				return
 
 			# -----------------------------
@@ -685,24 +940,38 @@ class XmlExportTemplate(models.Model):
 				if extension is not None:
 					base = extension.get("base")
 					if base:
-						base_name = base.split(":")[-1]
-						base_type = complex_types.get(base_name)
+						base_type = lookup("complexType", base, extension, complex_types)
 						if base_type is not None:
-							walk_complex_children(base_type, node.id, depth + 1)
-					walk_complex_children(extension, node.id, depth + 1)
-					walk_attributes(extension, node.id)
+							walk_complex_children(base_type, node, depth + 1)
+					walk_complex_children(extension, node, depth + 1)
+					walk_attributes(extension, node)
 					return
+				# 2.205: complexContent/restriction – model treści podany wprost
+				restriction = complex_content.find("xsd:restriction", ns)
+				if restriction is not None:
+					walk_complex_children(restriction, node, depth + 1)
+					walk_attributes(restriction, node)
+					return
+
+			# -----------------------------
+			# simpleContent: atrybuty (np. currencyID w UBL, kodSystemowy w FA)
+			# 2.201 – pliki zależne, 2.205 – także główny XSD
+			# -----------------------------
+			if type_def.find("xsd:simpleContent", ns) is not None:
+				walk_simple_content_attributes(type_def, node, set(), 0)
+				return
 
 			# -----------------------------
 			# regular complexType
 			# -----------------------------
-			walk_complex_children(type_def, node.id, depth + 1)
-			walk_attributes(type_def, node.id)
+			walk_complex_children(type_def, node, depth + 1)
+			walk_attributes(type_def, node)
 
 		# ------------------------------------------------------------
 		# Determine root element
 		# ------------------------------------------------------------
-		if not self.root_tag:
+		root_tag = self.root_tag
+		if not root_tag:
 			roots = [
 				el.get("name")
 				for el in schema_root.findall("xsd:element", ns)
@@ -710,16 +979,61 @@ class XmlExportTemplate(models.Model):
 			]
 			if not roots:
 				raise UserError("Nie znaleziono elementu root w XSD")
-			self.root_tag = roots[0]
+			root_tag = roots[0]
+			if not count_only:
+				self.root_tag = root_tag
 
-		root_el = elements_by_name.get(self.root_tag)
+		root_el = elements_by_name.get(root_tag)
 		if root_el is None:
-			raise UserError(f"Nie znaleziono root elementu: {self.root_tag}")
+			raise UserError(f"Nie znaleziono root elementu: {root_tag}")
 
 		# ------------------------------------------------------------
 		# Start import
 		# ------------------------------------------------------------
 		walk_element(root_el)
+
+		if count_only:
+			return node_count["val"]
+
+		if expand_node:
+			if not node_count["val"]:
+				raise UserError(_(
+					"Nie znaleziono w XSD elementów do rozwinięcia pod węzłem „%s”.",
+					target_xpath,
+				))
+			expand_node.xsd_expandable = False
+			return True
+
+		if not self.namespace and main_namespace:
+			self.namespace = main_namespace
+
+		if max_level is not None:
+			self.message_post(
+				body=_(
+					"Import struktury z XSD: schemat ma ponad %(limit)s węzłów – "
+					"zaimportowano %(levels)s poziomy pod elementem głównym. "
+					"Węzły do rozwinięcia: %(count)s (przycisk „Rozwiń” przy węźle).",
+					limit=self._XSD_IMPORT_FULL_MAX_NODES,
+					levels=max_level,
+					count=node_count["expandable"],
+				),
+				message_type="comment",
+				subtype_xmlid="mail.mt_note",
+			)
+
+		if unresolved_refs:
+			body = Markup("%s<ul>%s</ul>") % (
+				_("Import struktury z XSD: nierozwiązane odwołania (pominięte). "
+				  "Dołącz brakujące pliki w zakładce „Pliki Typów XSD”."),
+				Markup("").join(
+					Markup("<li>%s</li>") % message for message in unresolved_refs
+				),
+			)
+			self.message_post(
+				body=body,
+				message_type="comment",
+				subtype_xmlid="mail.mt_note",
+			)
 
 		return True
 	# ============================================================
@@ -867,6 +1181,10 @@ class XmlExportTemplate(models.Model):
 		}
 		if self.ns_prefix:
 			nsmap[self.ns_prefix] = ns_uri
+		# 2.201: prefiksy przestrzeni nazw nadpisanych w węzłach (np. cac/cbc w UBL)
+		for prefix, uri in self._node_namespace_prefixes().items():
+			if prefix not in nsmap and uri not in nsmap.values():
+				nsmap[prefix] = uri
 
 		# 2. Pobierz root node
 		root_nodes = self.node_ids.filtered(lambda n: not n.parent_id)
@@ -881,7 +1199,7 @@ class XmlExportTemplate(models.Model):
 
 		# 3. Utworzenie ROOT elementu z tagiem root_node
 		root_elem = etree.Element(
-			f"{{{ns_uri}}}{root_node.tag}", 
+			self._qualify_tag(root_node),
 			nsmap=nsmap
 		)
 		_logger.debug("Created root element: %s", root_elem.tag)
@@ -1201,6 +1519,7 @@ class XmlExportTemplate(models.Model):
 					
 					for child in children:
 						self._render_node(child, item, elem, visited.copy(), iter_skip_prefixes)
+					self._drop_empty_element(node, elem)
 			else:
 				_logger.debug("LOOP: Empty collection for %s", node.name)
 			
@@ -1260,7 +1579,38 @@ class XmlExportTemplate(models.Model):
 		for child in children:
 			self._render_node(child, record, elem, visited.copy(), skip_xpath_prefixes)
 
+		self._drop_empty_element(node, elem)
 		return elem	
+
+	@staticmethod
+	def _is_empty_element(elem):
+		return (
+			not (elem.text or "").strip()
+			and len(elem) == 0
+			and not elem.attrib
+		)
+
+	def _drop_empty_element(self, node, elem):
+		"""
+		2.203: „Emisja pustych” (emit_empty) dla elementu bez wartości,
+		atrybutów i dzieci:
+		- always – zostaje (jak przed 2.203),
+		- never – usuwany,
+		- if-required – usuwany, gdy XSD dopuszcza brak (minOccurs = 0);
+		  puste minOccurs (węzeł dodany ręcznie) – zostaje.
+		"""
+		if not self._is_empty_element(elem):
+			return
+		policy = node.emit_empty or "if-required"
+		if policy == "always":
+			return
+		if policy == "if-required":
+			min_occurs = (node.xsd_min_occurs or "").strip()
+			if min_occurs != "0":
+				return
+		parent = elem.getparent()
+		if parent is not None:
+			parent.remove(elem)
 
 	# ============================================================
 	# WARTOŚĆ NODE'U
@@ -1372,9 +1722,23 @@ class XmlExportTemplate(models.Model):
 	# NAMESPACE TAG
 	# ============================================================
 	def _qualify_tag(self, node):
-		"""Zwraca kwalifikowany tag z namespace."""
-		ns_uri = self.namespace or ""
+		"""Zwraca kwalifikowany tag z namespace węzła (namespace_uri) albo szablonu."""
+		ns_uri = node.namespace_uri or self.namespace or ""
 		return f"{{{ns_uri}}}{node.tag}"
+
+	def _node_namespace_prefixes(self):
+		"""{prefiks: URI} z węzłów elementów, które nadpisują przestrzeń nazw szablonu."""
+		self.ensure_one()
+		prefixes = {}
+		for node in self.node_ids:
+			if (
+				node.node_kind == "element"
+				and node.namespace_uri
+				and node.ns_prefix
+				and node.namespace_uri != (self.namespace or "")
+			):
+				prefixes.setdefault(node.ns_prefix, node.namespace_uri)
+		return prefixes
 
 
 	## pomocnicze
@@ -1477,30 +1841,6 @@ class XmlExportTemplate(models.Model):
 		help="Załączniki zawierające definicje typów (np. schema.xsd, StrukturyDanych_v10-0E.xsd, dodatkowe include/import)."
 	)
 
-	def action_import_xsd_types(self):
-		self.ensure_one()
-		from lxml import etree
-		ns = {"xsd": "http://www.w3.org/2001/XMLSchema"}
-
-		xml_data = self.xsd_attachment_id.raw.content
-		_logger.debug("action_import_xsd_types\nxml_data")
-		root = etree.fromstring(xml_data)
-		imports = root.findall(".//xsd:import", ns) + root.findall(".//xsd:include", ns)
-		urls = [x.attrib.get("schemaLocation") for x in imports if x.attrib.get("schemaLocation")]
-
-		if urls:
-			return {
-				"type": "ir.actions.act_window",
-				"res_model": "xml.xsd.import.wizard",
-				"view_mode": "form",
-				"target": "new",
-				"context": {"active_id": self.id},
-			}
-
-		# jeśli nie ma importów → normalny import lokalny
-		return self._import_xsd_types_from_attachments()
-
-	################################################################################################################ NEW Inline
 	def _import_xsd_types_from_attachments(self):
 		"""
 		Importuje katalog nazwanych typów XSD i ich elementów.
@@ -2261,18 +2601,16 @@ class XmlExportTemplate(models.Model):
 		}
 
 	################################################################################################################ END Inline
-	def action_open_xsd_upload_wizard(self):
-		"""Otwiera wizard do wgrania pliku XSD i podpięcia jako attachment.
-		Widoczny/wywoływany, gdy xsd_attachment_id jest puste."""
+	def action_open_xsd_schema_wizard(self):
+		"""2.205: kreator „Import schematu XSD” w trybie aktualizacji tego szablonu."""
 		self.ensure_one()
 		return {
 			"type": "ir.actions.act_window",
-			"res_model": "xml.template.xsd.upload.wizard",
+			"name": _("Aktualizuj schemat XSD"),
+			"res_model": "xml.xsd.schema.wizard",
 			"view_mode": "form",
 			"target": "new",
-			"context": {
-				"default_template_id": self.id,
-			},
+			"context": {"default_template_id": self.id},
 		}
 
 	def _set_xsd_attachment(self, attachment):
@@ -2434,6 +2772,18 @@ class XmlExportNode(models.Model):
 	xsd_fixed = fields.Char(string="fixed")
 	xsd_documentation = fields.Text(string="Dokumentacja XSD")
 	xsd_enumeration = fields.Text(string="Dopuszczalne wartości (enum)", help="Lista/JSON/CSV – do walidacji biznesowej.")
+	xsd_expandable = fields.Boolean(
+		string="Do rozwinięcia",
+		default=False,
+		help="Węzeł złożony bez zaimportowanych dzieci (import ograniczony dużego schematu). "
+		     "Przycisk „Rozwiń” dodaje jeden poziom z XSD.",
+	)
+
+	def action_expand_xsd_node(self):
+		"""2.202: dodaje z XSD jeden poziom dzieci i atrybutów tego węzła."""
+		for node in self:
+			node.template_id._import_structure_from_schema(expand_node=node)
+		return True
 
 	# ----------------------
 	# ŹRÓDŁO WARTOŚCI (ODOO)

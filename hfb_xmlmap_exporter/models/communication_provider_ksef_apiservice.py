@@ -802,9 +802,43 @@ class ProviderKsefApiService:
 			"initializationVector": base64.b64encode(raw_iv).decode(),
 		}
 
+	# formCode sesji, gdy XML w logu nie ma pełnego nagłówka (zachowanie sprzed 2.208)
+	KOD_FORMULARZA_DOMYSLNY = {"systemCode": "FA (3)", "schemaVersion": "1-0E", "value": "FA"}
+
+	def _kod_formularza(self):
+		"""formCode sesji z nagłówka XML faktury w logu (2.208, #49).
+
+		`Naglowek/KodFormularza`: tekst → `value`, atrybuty `kodSystemowy` → `systemCode`,
+		`wersjaSchemy` → `schemaVersion` – np. FA(3) i FA_RR(1). Brak XML albo niepełny
+		nagłówek → `KOD_FORMULARZA_DOMYSLNY`.
+		"""
+		dane = self.log.file_data
+		xml_bytes = getattr(dane, "content", dane) if dane else b""
+		if not xml_bytes:
+			return dict(self.KOD_FORMULARZA_DOMYSLNY)
+		try:
+			parser = etree.XMLParser(resolve_entities=False, no_network=True)
+			root = etree.fromstring(xml_bytes, parser=parser)
+		except (etree.XMLSyntaxError, ValueError, TypeError):
+			_logger.warning("[KSeF] XML w logu %s nieczytelny – formCode domyślny", self.log.id)
+			return dict(self.KOD_FORMULARZA_DOMYSLNY)
+		kody = root.xpath("*[local-name()='Naglowek']/*[local-name()='KodFormularza']")
+		if kody:
+			kod = kody[0]
+			wartosci = {
+				"systemCode": (kod.get("kodSystemowy") or "").strip(),
+				"schemaVersion": (kod.get("wersjaSchemy") or "").strip(),
+				"value": (kod.text or "").strip(),
+			}
+			if all(wartosci.values()):
+				return wartosci
+		_logger.warning("[KSeF] Brak pełnego KodFormularza w XML logu %s – formCode domyślny", self.log.id)
+		return dict(self.KOD_FORMULARZA_DOMYSLNY)
+
 	def open_session(self):
 		"""
 		Otwiera sesję - używa access token Z LOGU, zapisuje klucze sesji W LOGU.
+		formCode z nagłówka XML faktury w logu (`_kod_formularza`, 2.208).
 		"""
 		# Upewnij się, że mamy ważny access token W LOGU
 		token_validation = self.validate_tokens()
@@ -820,11 +854,7 @@ class ProviderKsefApiService:
 				'POST', 
 				'/sessions/online',
 				json={
-					"formCode": {
-						"systemCode": "FA (3)", 
-						"schemaVersion": "1-0E", 
-						"value": "FA"
-					},
+					"formCode": self._kod_formularza(),
 					"encryption": encryption,
 				}
 			)

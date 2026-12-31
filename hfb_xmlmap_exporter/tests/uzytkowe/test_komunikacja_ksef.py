@@ -571,3 +571,52 @@ class TestKomunikacjaKsef(KsefTestCommon):
 		setrlimit.assert_called_once_with(modul.resource.RLIMIT_AS, (8 * 1024 ** 3, 8 * 1024 ** 3))
 		_wynik, popen = self._java_z_poleceniem("java")
 		self.assertIs(popen.call_args.kwargs.get("preexec_fn"), modul._java_bez_limitu_pamieci_odoo)
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_uzytkowe")
+class TestStatusFakturyKsef(KsefTestCommon):
+	"""2.216: status faktury KSeF 2.0 (backend Python) – kody 100/150 czekają, 200 sukces,
+	405–550 kończą przetwarzanie błędem (open-api: InvoiceStatusInfo)."""
+
+	def _log(self, faktura):
+		return self.env["communication.log"].sudo().create({
+			"direction": "export", "provider_id": self.hfb_provider_importu().id,
+			"document_model": "account.move", "document_id": faktura.id,
+			"ksef_operation": "check_status", "state": "sent",
+		})
+
+	@staticmethod
+	def _wynik(kod, opis="", szczegoly=None, upo=None):
+		dane = {"status": {"code": kod, "description": opis, "details": szczegoly or []}}
+		if upo:
+			dane["upoDownloadUrl"] = upo
+		return {"success": True, "data": dane}
+
+	def test_nastepna_operacja_utrwalenie(self):
+		log = self._log(self.hfb_faktura())
+		nastepna = log._determine_next_operation_based_on_result
+		self.assertEqual(nastepna("check_status", self._wynik(200, upo="https://example.test/upo")), "download_upo")
+		self.assertEqual(nastepna("check_status", self._wynik(200)), "check_status")
+		self.assertEqual(nastepna("check_status", self._wynik(150)), "check_status")
+		self.assertEqual(nastepna("check_status", self._wynik(100)), "check_status")
+		self.assertEqual(nastepna("check_status", self._wynik(440)), "failed")
+
+	def test_kody_konczace_przetwarzanie(self):
+		log = self._log(self.hfb_faktura())
+		nastepna = log._determine_next_operation_based_on_result
+		for kod in (405, 410, 415, 430, 435, 450, 500, 550):
+			self.assertEqual(nastepna("check_status", self._wynik(kod)), "failed", kod)
+			self.assertTrue(log._ksef_status_faktury_odrzucona(kod), kod)
+		for kod in (None, "", 0, 100, 150, 200, "abc"):
+			self.assertFalse(log._ksef_status_faktury_odrzucona(kod), kod)
+		# oś faktury: te same kody to błąd przyjęcia
+		self.assertEqual(log._ksef_stan_przyjecia(self._wynik(410)["data"]), "error")
+
+	def test_opis_odrzucenia_ze_szczegolami(self):
+		faktura = self.hfb_faktura()
+		log = self._log(faktura)
+		opis = log._ksef_opis_odrzucenia(450, "Błąd weryfikacji semantyki dokumentu faktury", ["Pole P_1 nieprawidłowe"])
+		self.assertEqual(opis, "Błąd weryfikacji semantyki dokumentu faktury (Pole P_1 nieprawidłowe)")
+		# 410 przy zwykłej fakturze sprzedaży – bez komunikatu VAT RR
+		opis = log._ksef_opis_odrzucenia(410, "Nieprawidłowy zakres uprawnień", [])
+		self.assertEqual(opis, "Nieprawidłowy zakres uprawnień")

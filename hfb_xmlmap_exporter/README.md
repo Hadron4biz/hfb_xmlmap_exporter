@@ -54,7 +54,6 @@ Warstwa odpowiedzialna za definicję struktury danych i mapowanie:
 - `xml_template`
 - `xml_export_template`
 - `xml_validation_log`
-- `xml_xsd_import_wizard`
 
 ---
 

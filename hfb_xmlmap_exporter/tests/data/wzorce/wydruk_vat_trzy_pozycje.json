@@ -1,0 +1,182 @@
+{
+ "additional_info": [],
+ "advance": {},
+ "annotations": {
+  "cash_accounting": false,
+  "exempt": false,
+  "exemption_basis": "",
+  "margin": false,
+  "margin_type": "",
+  "new_transport": false,
+  "reverse_charge": false,
+  "self_billing": false,
+  "simplified_triangular": false,
+  "split_payment": false
+ },
+ "correction": {},
+ "correction_tax_analysis": {},
+ "counterparty": {
+  "address": {
+   "country_code": "PL",
+   "line1": "ul. Przykładowa 2, 00-002 Warszawa",
+   "line2": null
+  },
+  "country_code": null,
+  "customer_number": null,
+  "email": null,
+  "foreign_tax_id": null,
+  "is_domestic": true,
+  "is_gv": false,
+  "is_jst": false,
+  "name": "Klient Testowy Sp. z o.o.",
+  "nip": "2222222222",
+  "no_tax_id": false,
+  "phone": null
+ },
+ "invoice": {
+  "currency": "PLN",
+  "issue_date": "2026-11-02",
+  "number": "INV/2026/00001",
+  "place_issue": "Warszawa",
+  "sale_date": null,
+  "type": "VAT"
+ },
+ "issuer": {
+  "address": {
+   "country_code": "PL",
+   "line1": "ul. Testowa 1, 00-001 Warszawa",
+   "line2": null
+  },
+  "country_code": null,
+  "customer_number": null,
+  "email": null,
+  "foreign_tax_id": null,
+  "is_domestic": true,
+  "is_gv": false,
+  "is_jst": false,
+  "name": "Firma Testowa Sp. z o.o.",
+  "nip": "1234563218",
+  "no_tax_id": false,
+  "phone": null
+ },
+ "lines": [
+  {
+   "discount": null,
+   "exchange_rate": null,
+   "gross": "",
+   "identifiers": [],
+   "is_before_correction": false,
+   "line_number": "1",
+   "name": "Usługa testowa",
+   "net": "20.00",
+   "price": "10.00",
+   "price_gross": "",
+   "qty": "2.00",
+   "unit": "Units",
+   "vat": "",
+   "vat_rate": "23",
+   "vat_rate_label": "23%"
+  },
+  {
+   "discount": null,
+   "exchange_rate": null,
+   "gross": "",
+   "identifiers": [],
+   "is_before_correction": false,
+   "line_number": "2",
+   "name": "Usługa testowa",
+   "net": "99.99",
+   "price": "99.99",
+   "price_gross": "",
+   "qty": "1.00",
+   "unit": "Units",
+   "vat": "",
+   "vat_rate": "23",
+   "vat_rate_label": "23%"
+  },
+  {
+   "discount": null,
+   "exchange_rate": null,
+   "gross": "",
+   "identifiers": [],
+   "is_before_correction": false,
+   "line_number": "3",
+   "name": "Usługa testowa",
+   "net": "0.99",
+   "price": "0.33",
+   "price_gross": "",
+   "qty": "3.00",
+   "unit": "Units",
+   "vat": "",
+   "vat_rate": "23",
+   "vat_rate_label": "23%"
+  }
+ ],
+ "original_invoice": {},
+ "our_company": {
+  "address": {
+   "country_code": "PL",
+   "line1": "ul. Testowa 1, 00-001 Warszawa",
+   "line2": null
+  },
+  "country_code": null,
+  "customer_number": null,
+  "email": null,
+  "foreign_tax_id": null,
+  "is_domestic": true,
+  "is_gv": false,
+  "is_jst": false,
+  "name": "Firma Testowa Sp. z o.o.",
+  "nip": "1234563218",
+  "no_tax_id": false,
+  "phone": null
+ },
+ "our_role": "issuer",
+ "payment": {},
+ "recipient": {
+  "address": {
+   "country_code": "PL",
+   "line1": "ul. Przykładowa 2, 00-002 Warszawa",
+   "line2": null
+  },
+  "country_code": null,
+  "customer_number": null,
+  "email": null,
+  "foreign_tax_id": null,
+  "is_domestic": true,
+  "is_gv": false,
+  "is_jst": false,
+  "name": "Klient Testowy Sp. z o.o.",
+  "nip": "2222222222",
+  "no_tax_id": false,
+  "phone": null
+ },
+ "registries": {},
+ "settlement": {},
+ "third_parties": [],
+ "totals": {
+  "currency_rate": null,
+  "gross": "148.81",
+  "net": "120.98",
+  "vat": "27.83",
+  "vat_breakdown": [
+   {
+    "description": "Sprzedaż opodatkowana stawką podstawową",
+    "gross": "148.81",
+    "net": "120.98",
+    "net_field": "P_13_1",
+    "rate": "23",
+    "rate_label": "23%",
+    "source": "summary",
+    "vat": "27.83",
+    "vat_field": "P_14_1",
+    "vat_pln_field": "P_14_1W"
+   }
+  ]
+ },
+ "transaction_conditions": {
+  "orders": [],
+  "wz_documents": []
+ },
+ "type": "VAT"
+}

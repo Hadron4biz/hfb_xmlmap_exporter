@@ -237,12 +237,21 @@ class CommunicationProviderKsefToken(models.Model):
 					if kod not in kody:
 						uwagi.append(_("Zalecane uprawnienie „%s” – nie jest konieczne (UPO pobierane w ramach "
 							"wystawiania faktur).") % NAZWY_UPRAWNIEN[kod])
-				nadmiar = [NAZWY_UPRAWNIEN[k] for k in NADMIAROWE if k in kody]
+				uwagi.extend(rec._ksef_token_uwagi_dodatkowe(kody))
+				nadmiar = [NAZWY_UPRAWNIEN[k] for k in rec._ksef_token_nadmiarowe() if k in kody]
 				if nadmiar:
 					uwagi.append(_("Token ma uprawnienia, których moduł nie używa: %s – rozważ wygenerowanie tokenu "
 						"tylko z potrzebnymi uprawnieniami.") % ", ".join(nadmiar))
 			rec.ksef_token_bledy = "\n".join(bledy) or False
 			rec.ksef_token_uwagi = "\n".join(uwagi) or False
+
+	def _ksef_token_nadmiarowe(self):
+		"""Uprawnienia tokenu, których moduł nie używa (rozszerzane, np. VAT RR – #49)."""
+		return NADMIAROWE
+
+	def _ksef_token_uwagi_dodatkowe(self, kody):
+		"""Dodatkowe uwagi do uprawnień tokenu (rozszerzane, np. VAT RR – #49)."""
+		return []
 
 	# ------------------------------------------------------------------
 	# Zapis danych tokenu i kontrola przed operacją

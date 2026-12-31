@@ -1,7 +1,9 @@
+import json
 from unittest.mock import patch
 
 import requests
 
+from odoo.exceptions import UserError
 from odoo.tests import tagged
 
 from ..common import KsefTestCommon
@@ -14,7 +16,7 @@ class Odpowiedz:
 	def __init__(self, status_code, dane):
 		self.status_code = status_code
 		self.dane = dane
-		self.text = str(dane)
+		self.text = json.dumps(dane, ensure_ascii=False)  # 2.219: jak API MF (JSON)
 
 	def json(self):
 		return self.dane
@@ -240,3 +242,120 @@ class TestBialaLista(KsefTestCommon):
 		from lxml import etree
 		arch = etree.fromstring(self.env["product.template"].get_view(view_type="form")["arch"])
 		self.assertTrue(arch.xpath("//field[@name='ksef_zal_15']"))
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_uzytkowe")
+class TestBialaListaAdres(KsefTestCommon):
+	"""2.218: adres API wykazu podatników VAT – wykazpodatnikowvat.mf.gov.pl (wl-api.mf.gov.pl wyłączony przez MF)."""
+
+	_rachunek = TestBialaLista._rachunek
+	_sprzedaz = TestBialaLista._sprzedaz
+
+	def test_adres_api_mf(self):
+		faktura = self._sprzedaz()
+		with patch(ZAPYTANIE, side_effect=tak) as zap:
+			faktura.action_ksef_bl_sprawdz()
+		self.assertTrue(zap.call_args.args[0].startswith(
+			"https://wykazpodatnikowvat.mf.gov.pl/api/check/nip/1234563218/bank-account/"), zap.call_args.args[0])
+		self.assertNotIn("wl-api", zap.call_args.args[0])
+
+	def test_adres_z_ustawien(self):
+		"""Ustawienia: produkcja (domyślnie, także bez wpisu), test, własny adres https; inny niż https – odmowa."""
+		BL = self.env["ksef.biala.lista"]
+		self.assertEqual(BL._ksef_wl_api_url(), "https://wykazpodatnikowvat.mf.gov.pl")
+		ustawienia = self.env["res.config.settings"].create({"ksef_wl_api_srodowisko": "test"})
+		ustawienia.execute()
+		self.assertEqual(BL._ksef_wl_api_url(), "https://wykazpodatnikowvat-test.mf.gov.pl")
+		faktura = self._sprzedaz()
+		with patch(ZAPYTANIE, side_effect=tak) as zap:
+			faktura.action_ksef_bl_sprawdz()
+		self.assertTrue(zap.call_args.args[0].startswith("https://wykazpodatnikowvat-test.mf.gov.pl/api/check/"))
+		self.env["res.config.settings"].create({
+			"ksef_wl_api_srodowisko": "inny", "ksef_wl_api_url": "https://wl.example.test/"}).execute()
+		self.assertEqual(BL._ksef_wl_api_url(), "https://wl.example.test")
+		with self.assertRaisesRegex(UserError, "https://"):
+			self.env["res.config.settings"].create({
+				"ksef_wl_api_srodowisko": "inny", "ksef_wl_api_url": "http://wl.example.test"}).execute()
+		self.env["res.config.settings"].create({"ksef_wl_api_srodowisko": "prod"}).execute()
+		self.assertEqual(BL._ksef_wl_api_url(), "https://wykazpodatnikowvat.mf.gov.pl")
+
+	def test_dopisek_vat_rr(self):
+		from lxml import etree
+		arch = etree.fromstring(self.env["account.move"].get_view(
+			self.env.ref("account.view_move_form").id, "form")["arch"])
+		self.assertTrue(arch.xpath("//button[@name='action_ksef_bl_sprawdz']"))
+		dopisek = arch.xpath("//div[@name='ksef_bl_dopisek_vat_rr']")
+		self.assertTrue(dopisek and "ksef_vat_rr" in dopisek[0].get("invisible"))
+		self.assertIn("rolnik ryczałtowy", etree.tostring(dopisek[0], encoding="unicode"))
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_uzytkowe")
+class TestBialaListaPrezentacja(KsefTestCommon):
+	"""2.219: wynik sprawdzenia czytelny dla użytkownika – etykieta, jedno zdanie, dane z wykazu, błędy po polsku."""
+
+	_rachunek = TestBialaLista._rachunek
+	_sprzedaz = TestBialaLista._sprzedaz
+	_bez_rachunku = TestBialaLista._bez_rachunku
+
+	PODMIOT = {"name": "ACME SP. Z O.O.", "nip": "1234563218", "statusVat": "Czynny", "regon": "123456785",
+		"krs": None, "residenceAddress": "UL. TESTOWA 1, 00-001 WARSZAWA", "workingAddress": None,
+		"registrationLegalDate": "2020-01-02", "accountNumbers": [RACHUNEK, "11109010140000071219812875"]}
+
+	def _sprawdz(self, faktura, odp):
+		with patch(ZAPYTANIE, side_effect=odp):
+			faktura.action_ksef_bl_sprawdz()
+		return faktura.ksef_bl_ids.sorted("id")[-1:]  # ostatnie sprawdzenie
+
+	def test_sam_nip_czynny_nie_mowi_o_rachunku(self):
+		spr = self._sprawdz(self._bez_rachunku(), lambda *a, **k: Odpowiedz(200, {"result": {
+			"subject": self.PODMIOT, "requestDateTime": "02-11-2026 10:00:00", "requestId": "nip-9"}}))
+		self.assertEqual(spr.status, "correct")
+		self.assertEqual(spr.wynik_etykieta, "Czynny podatnik VAT (bez rachunku)")
+		self.assertEqual(spr.opis, "ACME SP. Z O.O. (NIP 1234563218) – czynny podatnik VAT na dzień 02.11.2026. "
+			"Faktura bez rachunku – rachunku nie sprawdzano.")
+		for tekst in ("ACME SP. Z O.O.", "123456785", "UL. TESTOWA 1", "2020-01-02", "Rachunki w wykazie (2)", RACHUNEK):
+			self.assertIn(tekst, spr.dane_wykazu)
+		self.assertNotIn("rachunek z faktury", spr.dane_wykazu)
+		self.assertIn('\n  "result": {', spr.odpowiedz_sformatowana)
+
+	def test_sam_nip_brak_w_wykazie_i_zwolniony(self):
+		spr = self._sprawdz(self._bez_rachunku(), lambda *a, **k: Odpowiedz(200, {"result": {"subject": None, "requestId": "n"}}))
+		self.assertEqual(spr.wynik_etykieta, "Brak w wykazie podatników VAT")
+		self.assertIn("NIP 1234563218 – podmiotu nie ma w wykazie podatników VAT na dzień 02.11.2026", spr.opis)
+		self.assertFalse(spr.dane_wykazu)
+		spr = self._sprawdz(self._bez_rachunku(), lambda *a, **k: Odpowiedz(200, {"result": {
+			"subject": dict(self.PODMIOT, statusVat="Zwolniony"), "requestId": "z"}}))
+		self.assertEqual(spr.wynik_etykieta, "Nie jest czynnym podatnikiem VAT")
+		self.assertIn("status VAT na dzień 02.11.2026: Zwolniony", spr.opis)
+
+	def test_rachunek_tak_nie(self):
+		faktura = self._sprzedaz()
+		spr = self._sprawdz(faktura, tak)
+		self.assertEqual(spr.wynik_etykieta, "Rachunek na białej liście")
+		self.assertEqual(spr.opis, "Rachunek %s jest przypisany do czynnego podatnika VAT NIP 1234563218 na dzień 02.11.2026." % RACHUNEK)
+		spr = self._sprawdz(faktura, nie)
+		self.assertEqual(spr.wynik_etykieta, "Rachunku nie ma na białej liście")
+		self.assertIn("przed przelewem potwierdź rachunek u kontrahenta", spr.opis)
+
+	def test_bledy_po_polsku(self):
+		faktura = self._sprzedaz()
+		spr = self._sprawdz(faktura, brak_sieci)
+		self.assertEqual(spr.wynik_etykieta, "Nie udało się sprawdzić")
+		self.assertIn("Nie udało się połączyć z serwisem Ministerstwa Finansów", spr.opis)
+		self.assertNotIn("brak sieci", spr.opis)
+		self.assertIn("brak sieci", spr.komunikat)
+		spr = self._sprawdz(faktura, blad_mf)
+		self.assertEqual(spr.opis, "Ministerstwo Finansów odrzuciło zapytanie: Pole 'NIP' ma nieprawidłową długość (WL-113).")
+		spr = self._sprawdz(faktura, lambda *a, **k: Odpowiedz(503, {}))
+		self.assertEqual(spr.opis, "Serwis Ministerstwa Finansów jest chwilowo niedostępny (błąd 503) – spróbuj ponownie później.")
+
+	def test_formularz(self):
+		from lxml import etree
+		arch = etree.fromstring(self.env["ksef.biala.lista"].get_view(
+			self.env.ref("hfb_xmlmap_exporter.view_ksef_biala_lista_form").id, "form")["arch"])
+		self.assertTrue(arch.xpath("//div[@name='wynik_baner']//field[@name='opis']"))
+		self.assertTrue(arch.xpath("//page[@name='dane_wykazu']//field[@name='dane_wykazu']"))
+		techniczne = arch.xpath("//page[@name='techniczne']")
+		self.assertTrue(techniczne and techniczne[0].xpath(".//field[@name='odpowiedz_sformatowana']"))
+		self.assertFalse(arch.xpath("//field[@name='odpowiedz']"))
+
