@@ -31,3 +31,21 @@ class TestOpisModulu(TransactionCase):
 		self.assertTrue(wersja.endswith("." + wpis.group(1)), "Najnowszy wpis changelogu nie dotyczy wersji z manifestu")
 		self.assertEqual(data.group(1), "%s.%s.%s" % (wpis.group(4), wpis.group(3), wpis.group(2)),
 			"Data wydania w index.html różni się od najnowszego wpisu changelogu")
+
+
+@tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_konfiguracja")
+class TestDokumentacjaOdooApps(TransactionCase):
+	"""18.0.2.122: zakładka „Documentation” w Odoo Apps – plik doc/index.rst, poprawny, czysty reStructuredText."""
+
+	def test_doc_index_rst(self):
+		import io
+		from docutils.core import publish_doctree
+		tresc = _czytaj("doc", "index.rst")
+		bledy = io.StringIO()
+		publish_doctree(tresc, settings_overrides={
+			"report_level": 2, "halt_level": 5, "warning_stream": bledy,
+			"raw_enabled": False, "file_insertion_enabled": False})
+		self.assertEqual(bledy.getvalue(), "", "doc/index.rst – ostrzeżenia docutils")
+		self.assertIn("Odoo 18", tresc.splitlines()[1])
+		self.assertNotRegex(tresc, r"/hfb_xmlmap_exporter/static|\.\. raw::|\.\. include::")
+
