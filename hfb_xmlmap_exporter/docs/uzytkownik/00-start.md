@@ -35,6 +35,8 @@ faktury i panel **Historia komunikacji**, który pokazuje, na jakim etapie jest 
 | [Zaliczka i faktura końcowa od dostawcy](12-zaliczki-zakup.md) | Dostałeś fakturę zaliczkową lub końcową. |
 | [Korekta od dostawcy](13-korekta-od-dostawcy.md) | Dostawca przysłał korektę. |
 | [Biała lista VAT i podzielona płatność (MPP)](14-biala-lista-mpp.md) | Przed zapłatą chcesz sprawdzić rachunek albo widzisz ostrzeżenie o białej liście lub MPP. |
+| [Faktura VAT RR – zakup od rolnika ryczałtowego](15-faktura-vat-rr.md) | Kupujesz od rolnika ryczałtowego i wystawiasz fakturę VAT RR. |
+| [Korekta faktury VAT RR](16-korekta-vat-rr.md) | Na fakturze VAT RR wysłanej do KSeF jest pomyłka. |
 | [Coś nie działa](20-cos-nie-dziala.md) | Widzisz komunikat, czerwony krok albo brakuje przycisku. |
 | [Słowniczek](90-slowniczek.md) | Nie wiesz, co znaczy słowo albo skrót. |
 

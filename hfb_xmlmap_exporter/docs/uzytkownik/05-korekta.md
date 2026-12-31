@@ -28,6 +28,7 @@ są zielone. Pole **Nr Faktury Korygowanej** pokazuje numer KSeF faktury pierwot
 ## Dobrze wiedzieć
 - Przy korekcie Odoo tworzy też notę kredytową, która w księgach zeruje fakturę pierwotną (numer zaczyna się zwykle od „RFV”). To zapis księgowy – do KSeF wysyłasz tylko fakturę korygującą (**KOR**).
 - Korektę też można skorygować – tym samym przyciskiem **Korekta KSeF** na fakturze korygującej.
+- Korekta faktury VAT RR (zakup od rolnika ryczałtowego) – [Korekta faktury VAT RR](16-korekta-vat-rr.md).
 - Korekta faktury zaliczkowej albo końcowej działa tak samo; Odoo samo ustawi właściwy rodzaj (**KOR_ZAL**, **KOR_ROZ**).
 
 ## Jeśli coś nie działa

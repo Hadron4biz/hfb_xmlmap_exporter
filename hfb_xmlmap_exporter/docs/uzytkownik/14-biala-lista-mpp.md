@@ -18,7 +18,10 @@ Ta sama strona opisuje ostrzeżenie o podzielonej płatności (MPP) dla towarów
    ![Przycisk Sprawdź na białej liście w pasku nad fakturą i żółta ramka ostrzeżenia Biała lista VAT](img/biala-lista-ostrzezenie.png)
 3. Odoo pokazuje wynik w okienku w rogu ekranu, a na zakładce **Biała lista VAT** faktury dopisuje
    wiersz: dzień, na który sprawdzono, NIP, rachunek, wynik i **Identyfikator zapytania MF**.
-   ![Zakładka Biała lista VAT na fakturze: stan i lista sprawdzeń z wynikiem (dane zamazane)](img/biala-lista-zakladka.png)
+   ![Zakładka Biała lista VAT na fakturze: stan i lista sprawdzeń z wynikiem i identyfikatorem zapytania MF](img/biala-lista-zakladka.png)
+4. Kliknij wiersz sprawdzenia, żeby zobaczyć szczegóły: wynik w jednym zdaniu i zakładkę **Dane z wykazu podatników VAT**
+   (nazwa, status VAT, REGON, KRS, adres i rachunki z wykazu).
+   ![Okno sprawdzenia na białej liście: wynik Czynny podatnik VAT (bez rachunku), sprawdzone dane i dane z wykazu podatników VAT](img/biala-lista-wynik.png)
 
 > **Efekt:** **Biała lista VAT** = **Rachunek na białej liście**. Wpis o sprawdzeniu jest też w historii
 > faktury i w rejestrze **Księgowość** → **Dostawcy** → **Biała lista VAT**.
@@ -62,6 +65,7 @@ Jeśli produkt ma znacznik, a pozycja nie, ostrzeżenie MPP podpowie, które poz
 - Po zmianie rachunku na fakturze wynik wraca do **Nie sprawdzono** – sprawdź ponownie.
 - Administrator może włączyć sprawdzanie automatyczne – osobno dla sprzedaży i zakupów. Odoo sprawdza
   wtedy fakturę przy zatwierdzeniu, a fakturę zakupu z KSeF także przy pobraniu.
+- Odoo łączy się z wykazem Ministerstwa Finansów pod adresem ustawionym przez administratora (zwykle produkcyjnym).
 - Filtry na liście faktur: **Biała lista: brak pozytywnego sprawdzenia**, **MPP: zał. 15 bez P_18A**.
 
 ## Jeśli coś nie działa

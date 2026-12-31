@@ -1,5 +1,13 @@
 # Historia zmian
 
+## [2.222] – 2026-12-31
+
+Wersja modułu: `20.0.2.222`. Instrukcja użytkownika – faktury VAT RR i biała lista VAT.
+
+- Nowe strony instrukcji: **„Faktura VAT RR – zakup od rolnika ryczałtowego”** i **„Korekta faktury VAT RR”** – kroki, wydruk, komunikaty i co z nimi zrobić; zrzuty ekranu.
+- Strona „Biała lista VAT i podzielona płatność (MPP)”: okno szczegółów sprawdzenia, nowe zrzuty ekranu, adres API ustawiany przez administratora.
+- Spis stron, odnośnik ze strony o korekcie, słowniczek (VAT_RR, KOR_VAT_RR, rolnik ryczałtowy, ZZP).
+
 ## [2.221] – 2026-12-31
 
 Wersja modułu: `20.0.2.221`. Korekta faktury VAT RR (KOR_VAT_RR, #49).
