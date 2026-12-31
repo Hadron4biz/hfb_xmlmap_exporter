@@ -36,12 +36,17 @@ Nic się nie dzieje do „Utwórz korektę”: wtedy powstaje nota techniczna od
 w szkicu (`account.move.action_create_ksef_correction`) z przyczyną, typem skutku, datą i dziennikami z kreatora.
 Typy skutku korekty – schemat FA(3), `TTypKorekty`.
 """
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 TYPY_KOREKTY = [
 	("1", "1 – w dacie ujęcia faktury pierwotnej"),
 	("2", "2 – w dacie wystawienia faktury korygującej"),
 	("3", "3 – w innej dacie (także gdy daty różnią się dla pozycji)"),
+]
+# 2.221: faktura VAT RR (schemat FA_RR(1)) – dodatkowo typ 4
+TYPY_KOREKTY_RR = TYPY_KOREKTY + [
+	("4", "4 – w dacie dokonania zwrotu całości lub części należności (tylko VAT RR)"),
 ]
 
 
@@ -58,23 +63,37 @@ class KsefKorektaWizard(models.TransientModel):
 
 	przyczyna = fields.Char(string="Przyczyna korekty", required=True,
 		help="PrzyczynaKorekty w XML faktury korygującej, np. „Rabat po sprzedaży”, „Zwrot towaru”")
-	typ_korekty = fields.Selection(TYPY_KOREKTY, string="Typ skutku korekty", required=True,
-		help="TypKorekty – skutek korekty w ewidencji VAT (schemat FA(3), TTypKorekty)")
+	typ_korekty = fields.Selection(TYPY_KOREKTY_RR, string="Typ skutku korekty", required=True,
+		help="TypKorekty – skutek korekty w ewidencji VAT (schemat FA(3) / FA_RR(1), TTypKorekty); "
+			 "typ 4 – tylko faktura VAT RR")
+	vat_rr = fields.Boolean(string="Faktura VAT RR", compute="_compute_vat_rr")
+	typ_dziennika = fields.Char(compute="_compute_vat_rr")
 	data = fields.Date(string="Data faktury korygującej", required=True, default=fields.Date.context_today)
 	dziennik_id = fields.Many2one("account.journal", string="Dziennik korekt KSeF", required=True,
-		domain="[('type', '=', 'sale'), ('company_id', '=', company_id)]")
+		domain="[('type', '=', typ_dziennika), ('company_id', '=', company_id)]")
 	dziennik_noty_id = fields.Many2one("account.journal", string="Dziennik not technicznych", required=True,
-		domain="[('type', '=', 'sale'), ('company_id', '=', company_id)]")
+		domain="[('type', '=', typ_dziennika), ('company_id', '=', company_id)]")
 
 	@api.model
 	def default_get(self, fields_list):
 		wartosci = super().default_get(fields_list)
 		faktura = self.env["account.move"].browse(wartosci.get("move_id") or self.env.context.get("default_move_id"))
 		if faktura:
-			firma = faktura.company_id
-			wartosci.setdefault("dziennik_id", (firma.ksef_correction_journal_id or faktura.journal_id).id)
-			wartosci.setdefault("dziennik_noty_id", (firma.ksef_technical_refund_journal_id or faktura.journal_id).id)
+			if faktura.ksef_vat_rr:
+				# 2.221: korekta w dzienniku VAT RR, nota techniczna w dzienniku zakupów spoza VAT RR
+				wartosci.setdefault("dziennik_id", faktura.journal_id.id)
+				wartosci.setdefault("dziennik_noty_id", faktura._ksef_rr_dziennik_noty(faktura.company_id).id or False)
+			else:
+				firma = faktura.company_id
+				wartosci.setdefault("dziennik_id", (firma.ksef_correction_journal_id or faktura.journal_id).id)
+				wartosci.setdefault("dziennik_noty_id", (firma.ksef_technical_refund_journal_id or faktura.journal_id).id)
 		return wartosci
+
+	@api.depends("move_id")
+	def _compute_vat_rr(self):
+		for wizard in self:
+			wizard.vat_rr = bool(wizard.move_id.ksef_vat_rr)
+			wizard.typ_dziennika = "purchase" if wizard.vat_rr else "sale"
 
 	@api.depends("move_id")
 	def _compute_rodzaj_korekty(self):
@@ -83,6 +102,8 @@ class KsefKorektaWizard(models.TransientModel):
 
 	def action_confirm(self):
 		self.ensure_one()
+		if self.typ_korekty == "4" and not self.vat_rr:
+			raise UserError(_("Typ skutku korekty 4 (w dacie dokonania zwrotu) jest tylko dla faktur VAT RR."))
 		return self.move_id.action_create_ksef_correction(
 			przyczyna=self.przyczyna,
 			typ_korekty=self.typ_korekty,

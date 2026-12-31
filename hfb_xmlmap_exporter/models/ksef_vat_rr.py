@@ -134,7 +134,7 @@ class AccountMoveLine(models.Model):
 		for line in self:
 			move = line.move_id
 			pozycje = move._ksef_rr_pozycje() if move else line.browse()
-			line.ksef_rr_nr_wiersza = (pozycje.ids.index(line.id) + 1) if line.id in pozycje.ids else 0
+			line.ksef_rr_nr_wiersza = move._ksef_rr_numery_wierszy().get(line.id, 0) if move else 0
 			podatek = move._ksef_rr_podatek(line) if move else False
 			line.ksef_rr_stawka = ("%g" % podatek.amount) if podatek else False
 			line.ksef_rr_p4aa = move._ksef_rr_daty_nabycia()[1].get(line, False) if move and line.id in pozycje.ids else False
@@ -256,6 +256,11 @@ class ResPartner(models.Model):
 class AccountMove(models.Model):
 	_inherit = "account.move"
 
+	# 2.221: TypKorekty 4 – tylko faktura VAT RR (TTypKorekty schematu FA_RR(1))
+	ksef_correction_type = fields.Selection(selection_add=[
+		("4", "Korekta skutkująca w dacie dokonania zwrotu całości lub części należności (VAT RR)"),
+	], ondelete={"4": "set default"})
+
 	ksef_vat_rr = fields.Boolean(
 		string="Faktura VAT RR",
 		compute="_compute_ksef_vat_rr",
@@ -332,6 +337,69 @@ class AccountMove(models.Model):
 	def _ksef_business_errors(self):
 		return super()._ksef_business_errors() + self._ksef_vat_rr_bledy()
 
+	# ------------------------------------------------------------------
+	# 2.221: korekta KOR_VAT_RR – jak korekta FA(3): nota techniczna (odwrócenie, poza KSeF)
+	# i faktura korygująca w szkicu w dzienniku VAT RR, pozycje „przed” i „po”
+	# ------------------------------------------------------------------
+	def _ksef_korekta_warunki(self):
+		self.ensure_one()
+		if not self._ksef_vat_rr():
+			return super()._ksef_korekta_warunki()
+		if self.move_type != "in_invoice" or self.state != "posted" or not self.ksef_number:
+			raise UserError(_("Korektę można utworzyć tylko dla zatwierdzonej faktury VAT RR przyjętej przez KSeF "
+				"(z numerem KSeF)."))
+
+	@api.model
+	def _ksef_rr_dziennik_noty(self, company):
+		"""Dziennik noty technicznej VAT RR: dziennik zakupów spoza VAT RR (nota nie bierze numeru faktury VAT RR)."""
+		return self.env["account.journal"].search([
+			*self.env["account.journal"]._check_company_domain(company),
+			("type", "=", "purchase"),
+			("ksef_vat_rr", "=", False),
+		], limit=1)
+
+	def _ksef_korekta_dzienniki(self, dziennik=None, dziennik_noty=None):
+		self.ensure_one()
+		if not self._ksef_vat_rr():
+			return super()._ksef_korekta_dzienniki(dziennik, dziennik_noty)
+		dziennik = dziennik or self.journal_id
+		dziennik_noty = dziennik_noty or self._ksef_rr_dziennik_noty(self.company_id)
+		if not dziennik.ksef_vat_rr:
+			raise UserError(_("Faktura korygująca VAT RR musi być w dzienniku VAT RR (%s).") % dziennik.display_name)
+		if not dziennik_noty or dziennik_noty.ksef_vat_rr or dziennik_noty.type != "purchase":
+			raise UserError(_("Nota techniczna korekty VAT RR musi być w dzienniku zakupów spoza VAT RR "
+				"(np. „Noty techniczne VAT RR”) – nie zabiera wtedy numeru z numeracji faktur VAT RR."))
+		return dziennik, dziennik_noty
+
+	def _ksef_korekta_szablon(self):
+		self.ensure_one()
+		if not self._ksef_vat_rr():
+			return super()._ksef_korekta_szablon()
+		return self.journal_id.ksef_vat_rr_template_id or self.xml_export_template_id
+
+	def _ksef_korekta_przyczyna_w_ref(self):
+		return False if self._ksef_vat_rr() else super()._ksef_korekta_przyczyna_w_ref()
+
+	def _get_ksef_correction_type(self):
+		self.ensure_one()
+		if self._ksef_vat_rr():
+			return "KOR_VAT_RR"
+		return super()._get_ksef_correction_type()
+
+	def action_create_ksef_correction(self, przyczyna=None, typ_korekty=None, data=None, dziennik=None,
+			dziennik_noty=None):
+		if typ_korekty == "4" and not self._ksef_vat_rr():
+			raise UserError(_("Typ skutku korekty 4 (w dacie dokonania zwrotu) jest tylko dla faktur VAT RR."))
+		akcja = super().action_create_ksef_correction(przyczyna=przyczyna, typ_korekty=typ_korekty, data=data,
+			dziennik=dziennik, dziennik_noty=dziennik_noty)
+		if self._ksef_vat_rr():
+			korekta = self.browse(akcja["res_id"])
+			# daty nabycia (P_4A / P_4AA) nie są kopiowane z faktury – w korekcie jak w fakturze korygowanej
+			korekta.ksef_rr_data_nabycia = self.ksef_rr_data_nabycia
+			for line in korekta.invoice_line_ids.filtered("ksef_corrected_line_id"):
+				line.ksef_rr_data_nabycia = line.ksef_corrected_line_id.ksef_rr_data_nabycia
+		return akcja
+
 	@api.depends_context("uid")
 	def _compute_ksef_rr_xml(self):
 		for move in self:
@@ -366,8 +434,52 @@ class AccountMove(models.Model):
 		return False, daty
 
 	def _ksef_rr_kwota_slownie(self):
+		"""P_12_2; korekta KOR_VAT_RR – różnica należności ogółem (2.221)."""
 		self.ensure_one()
-		return kwota_slownie(self.amount_total, self.currency_id.name)
+		return kwota_slownie(self.amount_total - self.ksef_corrects_move_id.amount_total, self.currency_id.name)
+
+	def _ksef_rr_numery_wierszy(self):
+		"""{id pozycji: NrWierszaFa} – 1..n w kolejności z faktury; korekta KOR_VAT_RR (2.221): pozycja „po”
+		dostaje numer pozycji korygowanej, pozycje dodane w korekcie – kolejne numery."""
+		self.ensure_one()
+		pozycje = self._ksef_rr_pozycje()
+		if self.ksef_rodzaj_faktury != "KOR_VAT_RR" or not self.ksef_corrects_move_id:
+			return {line.id: nr for nr, line in enumerate(pozycje, 1)}
+		pierwotne = self.ksef_corrects_move_id._ksef_rr_numery_wierszy()
+		numery = {line.id: pierwotne[line.ksef_corrected_line_id.id] for line in pozycje
+			if line.ksef_corrected_line_id.id in pierwotne}
+		nastepny = max(pierwotne.values(), default=0)
+		for line in pozycje:
+			if line.id not in numery:
+				nastepny += 1
+				numery[line.id] = nastepny
+		return numery
+
+	def _ksef_rr_korekta_pozycje(self):
+		"""FakturaRRWiersz korekty KOR_VAT_RR (2.221): para [przed, po] dla pozycji korygowanej, [po] dla pozycji
+		dodanej, [przed] dla pozycji usuniętej z korekty; kolejność wg NrWierszaFa."""
+		self.ensure_one()
+		Line = self.env["account.move.line"]
+		pierwotna = self.ksef_corrects_move_id
+		numery = self._ksef_rr_numery_wierszy()
+		numery_pierwotne = pierwotna._ksef_rr_numery_wierszy() if pierwotna else {}
+		grupy = []
+		uzyte = Line
+		for idx, line in enumerate(self._ksef_rr_pozycje()):
+			orig = line.ksef_corrected_line_id
+			if orig and orig.id in numery_pierwotne:
+				uzyte |= orig
+				grupy.append((numery[line.id], idx, orig | line))
+			else:
+				grupy.append((numery[line.id], idx, line))
+		if pierwotna:
+			for orig in pierwotna._ksef_rr_pozycje() - uzyte:
+				grupy.append((numery_pierwotne[orig.id], -1, orig))
+		wynik = Line
+		for _nr, _idx, linie in sorted(grupy, key=lambda g: (g[0], g[1])):
+			wynik += linie
+		# szablon: wiersz spoza korekty (faktury korygowanej) = „stan przed” (StanPrzed)
+		return wynik.with_context(ksef_rr_korekta_id=self.id)
 
 	def _ksef_vat_rr_bledy(self):
 		"""Błędy blokujące wysyłkę faktury VAT RR (FA_RR)."""

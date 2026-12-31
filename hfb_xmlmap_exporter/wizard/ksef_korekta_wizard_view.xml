@@ -9,6 +9,8 @@
 			<form string="Korekta KSeF">
 				<field name="move_id" invisible="1"/>
 				<field name="company_id" invisible="1"/>
+				<field name="vat_rr" invisible="1"/>
+				<field name="typ_dziennika" invisible="1"/>
 				<!-- Pomoc kontekstowa (2.61) -->
 				<div class="o_hfb_pomoc" role="note">
 					<div>Korekta faktury wysłanej do KSeF. Przyczyna i typ skutku korekty trafią do XML faktury korygującej; jeśli nie wiesz, jaki typ wybrać – zapytaj księgową.
@@ -27,8 +29,9 @@
 				</group>
 				<group string="Księgowanie">
 					<field name="dziennik_id" options="{'no_create': True}"/>
-					<!-- dziennik not technicznych: z ustawień (#24), niewidoczny (2.61) -->
-					<field name="dziennik_noty_id" invisible="1"/>
+					<!-- dziennik not technicznych: z ustawień (#24), niewidoczny (2.61); VAT RR – wybierany (2.221) -->
+					<field name="dziennik_noty_id" invisible="not vat_rr" options="{'no_create': True}"
+						   help="Dziennik zakupów spoza VAT RR – nota techniczna nie zabiera numeru z numeracji faktur VAT RR."/>
 				</group>
 				<div class="alert alert-info" role="status">
 					<strong>Po kliknięciu „Utwórz korektę”:</strong>

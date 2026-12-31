@@ -1368,10 +1368,8 @@ class AccountMoveKsef(models.Model):
 		# 1. Wywołanie standardowego wizardu Odoo (identycznie jak z UI)
 		# ---------------------------------------------------------------------
 		# Nota techniczna (pełne odwrócenie faktury) - w dzienniku not technicznych z ustawień (#24)
-		company = self.company_id
 		data = data or fields.Date.context_today(self)
-		dziennik_noty = dziennik_noty or company.ksef_technical_refund_journal_id or self.journal_id
-		dziennik = dziennik or company.ksef_correction_journal_id
+		dziennik, dziennik_noty = self._ksef_korekta_dzienniki(dziennik, dziennik_noty)
 		wizard = self.env['account.move.reversal'].with_context(
 			active_ids=[self.id],
 			active_model='account.move',
@@ -1385,8 +1383,10 @@ class AccountMoveKsef(models.Model):
 
 		# W trybie „Odwróć i utwórz nową” new_move_ids zawiera tylko nową fakturę - notę
 		# odwracającą szukamy po reversed_entry_id
-		correction = wizard.new_move_ids.filtered(lambda m: m.move_type == 'out_invoice')[:1]
-		refund = self.reversal_move_ids.filtered(lambda m: m.move_type == 'out_refund').sorted('id')[-1:]
+		# 2.221: faktura sprzedaży (FA(3)) albo faktura VAT RR (in_invoice) – nota techniczna to odwrócenie
+		typ_noty = {'out_invoice': 'out_refund', 'in_invoice': 'in_refund'}[self.move_type]
+		correction = wizard.new_move_ids.filtered(lambda m: m.move_type == self.move_type)[:1]
+		refund = self.reversal_move_ids.filtered(lambda m: m.move_type == typ_noty).sorted('id')[-1:]
 
 		if not correction:
 			raise UserError(_("Nie udało się utworzyć faktury korekty."))
@@ -1407,10 +1407,7 @@ class AccountMoveKsef(models.Model):
 		# ---------------------------------------------------------------------
 		# Szablon eksportu: providera, przez którego wysłano fakturę korygowaną;
 		# bez niego - providera firmy; w ostateczności szablon faktury korygowanej
-		template = (
-			self._ksef_provider_export_template(self.company_id, self.ksef_log_id.provider_id)
-			or self.xml_export_template_id
-		)
+		template = self._ksef_korekta_szablon()
 		correction.write({
 			'ksef_rodzaj_faktury': correction_type,
 			'ksef_corrects_move_id': self.id,
@@ -1420,7 +1417,10 @@ class AccountMoveKsef(models.Model):
 		})
 		# Ustawienia z kreatora (2.60): PrzyczynaKorekty (szablon czyta pole ref), TypKorekty, data korekty
 		if przyczyna:
-			correction.write({'ref': przyczyna, 'ksef_przyczyna_korekty': przyczyna})
+			wartosci = {'ksef_przyczyna_korekty': przyczyna}
+			if self._ksef_korekta_przyczyna_w_ref():
+				wartosci['ref'] = przyczyna
+			correction.write(wartosci)
 		if typ_korekty:
 			correction.ksef_correction_type = typ_korekty
 		correction.invoice_date = data
@@ -1445,6 +1445,27 @@ class AccountMoveKsef(models.Model):
 			'view_mode': 'form',
 			'target': 'current',
 		}
+
+	def _ksef_korekta_dzienniki(self, dziennik=None, dziennik_noty=None):
+		"""(dziennik korekty, dziennik noty technicznej): z kreatora, z ustawień firmy (#24) albo dziennik faktury.
+		Faktura VAT RR – nadpisane w ksef_vat_rr (2.221)."""
+		self.ensure_one()
+		company = self.company_id
+		return (dziennik or company.ksef_correction_journal_id,
+			dziennik_noty or company.ksef_technical_refund_journal_id or self.journal_id)
+
+	def _ksef_korekta_szablon(self):
+		"""Szablon eksportu korekty: providera, przez którego wysłano fakturę korygowaną; bez niego – providera
+		firmy; w ostateczności szablon faktury korygowanej. Faktura VAT RR – nadpisane (szablon FA_RR)."""
+		self.ensure_one()
+		return (
+			self._ksef_provider_export_template(self.company_id, self.ksef_log_id.provider_id)
+			or self.xml_export_template_id
+		)
+
+	def _ksef_korekta_przyczyna_w_ref(self):
+		"""FA(3): szablon czyta PrzyczynaKorekty z pola ref. Faktura VAT RR – nie (ref = numer dostawcy)."""
+		return True
 
 	###  'KOR_ZAL': 'KOR_ZAL',
 	def _get_ksef_correction_type(self):

@@ -1,5 +1,15 @@
 # Historia zmian
 
+## [2.221] – 2026-12-31
+
+Wersja modułu: `20.0.2.221`. Korekta faktury VAT RR (KOR_VAT_RR, #49).
+
+- Przycisk **„Korekta KSeF”** na fakturze VAT RR przyjętej przez KSeF. Kreator jak przy korekcie FA(3): przyczyna, typ skutku korekty (dla VAT RR także **4 – w dacie dokonania zwrotu całości lub części należności**), data, dziennik korekty i dziennik noty technicznej.
+- Powstają: **nota techniczna** odwracająca fakturę VAT RR (dziennik zakupów spoza VAT RR – nie zabiera numeru z numeracji faktur VAT RR, nie trafia do KSeF) i **faktura korygująca w szkicu** w dzienniku VAT RR (ta sama numeracja co faktury VAT RR) z pozycjami powiązanymi z pozycjami faktury korygowanej i z datami nabycia.
+- XML FA_RR(1): `RodzajFaktury` KOR_VAT_RR, `PrzyczynaKorekty`, `TypKorekty`, `DaneFaKorygowanej` z numerem KSeF; `P_11_1`, `P_11_2`, `P_12_1` (i …W) oraz słownie `P_12_2` jako różnica względem faktury korygowanej; wiersze „przed” (`StanPrzed`) i „po” z numerem pozycji korygowanej (pozycja dodana – kolejny numer, usunięta – sam wiersz „przed”). XML samej faktury korygowanej bez zmian.
+- Wydruk „Faktura VAT RR KOREKTA”: dane faktury korygowanej, kolumna „Stan przed”, dopisek przy sumach, że to różnica.
+- Bez obsługi (zgodnie z decyzją w #49): korekta faktury VAT RR wystawionej poza KSeF (`NrKSeFN`), korekta danych stron (`Podmiot1K`/`Podmiot2K`) i błędnego numeru (`NrFaKorygowany`).
+
 ## [2.220] – 2026-12-31
 
 Wersja modułu: `20.0.2.220`. Zakładka „Documentation” w Odoo Apps.

@@ -119,6 +119,31 @@ class TestWydrukFaRr(WydrukCommon):
 					self.assertNotIn(fraza, tekst)
 				self.assertTekstWzorca(nazwa, tekst)
 
+	def test_parser_korekta_kor_vat_rr(self):
+		"""2.221: korekta KOR_VAT_RR – dane faktury korygowanej, wiersze „przed”, sumy jako różnica."""
+		dane = self._dane(_xml("fa_rr_kor_pln"), nip="1234563218")
+		self.assertEqual(dane["type"], "KOR_VAT_RR")
+		korekta = dane["correction"]
+		self.assertTrue(korekta["exists"])
+		self.assertEqual((korekta["reason"], korekta["type_code"]), ("Zmiana ceny ziemniaków", "2"))
+		self.assertEqual(korekta["corrected_invoices"][0]["ksef_id"], "7777777777-20260412-0A1B2C3D4E5F-01")
+		self.assertEqual([l["is_before_correction"] for l in dane["lines"]], [True, False, True, False])
+		self.assertEqual((dane["totals"]["net"], dane["totals"]["gross"]), ("-200.00", "-214.00"))
+		self.assertFalse(self._dane(_xml("fa_rr_vat_pln"), nip="1234563218")["correction"])
+
+	def test_tekst_wydruku_kor_vat_rr(self):
+		faktura = self.hfb_faktura()
+		for nazwa in ("fa_rr_kor_pln", "fa_rr_kor_eur"):
+			with self.subTest(wzorzec=nazwa):
+				tekst = self._tekst(faktura, self._dane(_xml(nazwa), nip="1234563218"))
+				for fraza in ("Faktura VAT RR KOREKTA", "Dane faktury korygowanej", "Przyczyna korekty:",
+						"Zmiana ceny ziemniaków", "Typ skutku korekty:", "Stan przed",
+						"Kwoty korekty – różnica względem faktury korygowanej", "7777777777-20260412-0A1B2C3D4E5F-01",
+						"Źródło: KSeF XML (FA_RR(1))"):
+					self.assertIn(fraza, tekst)
+				self.assertNotIn("Brak w XML", tekst)
+				self.assertTekstWzorca(nazwa, tekst)
+
 	def test_stopka_wersja_xet_base(self):
 		faktura = self.hfb_faktura()
 		raport = self.env.ref("hfb_xmlmap_exporter.action_report_ksef_invoice")
@@ -140,7 +165,7 @@ class TestWydrukFaRrPdf(HttpCase):
 	def test_pdf_wkhtmltopdf(self):
 		faktura = self.env["account.move"].create({"move_type": "entry"})
 		raport = self.env.ref("hfb_xmlmap_exporter.action_report_ksef_invoice")
-		for nazwa in ("fa_rr_vat_pln", "fa_rr_vat_eur", "vat_jedna_pozycja"):
+		for nazwa in ("fa_rr_vat_pln", "fa_rr_vat_eur", "fa_rr_kor_pln", "vat_jedna_pozycja"):
 			with self.subTest(wzorzec=nazwa):
 				dane = KSeFParserFA3(_xml(nazwa).decode(), company_nip="1234563218").parse()
 				kontekst = {"move_id": faktura.id, "ksef_preview_data": dane, "print_datetime": "2026-12-30 12:00:00"}

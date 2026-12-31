@@ -343,7 +343,8 @@
 					   type="object"
 					   string="Korekta KSeF"
 					   class="btn-info"
-					   invisible="move_type in ['in_invoice', 'in_refund'] or not ksef_number and xsd_validation_state in ['none','invalid']" />
+					   invisible="(move_type in ['in_invoice', 'in_refund'] and not ksef_vat_rr) or not ksef_number and xsd_validation_state in ['none','invalid']" />
+				<field name="ksef_vat_rr" invisible="1"/>
 
 				<button name="action_send_manual"
 						type="object"

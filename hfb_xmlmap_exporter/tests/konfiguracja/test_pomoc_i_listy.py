@@ -32,7 +32,8 @@ class TestPomocKontekstowa(KsefTestCommon):
 	def test_dziennik_not_niewidoczny_w_kreatorze_korekty(self):
 		arch = etree.fromstring(self.env["ksef.korekta.wizard"].get_view(view_type="form")["arch"])
 		pole = arch.xpath("//field[@name='dziennik_noty_id']")[0]
-		self.assertTrue(pole.get("invisible") in ("1", "True", "true"), pole.get("invisible"))
+		# 2.221: przy fakturze VAT RR dziennik noty wybierany w kreatorze; korekta FA(3) (vat_rr = False) – ukryty
+		self.assertTrue(pole.get("invisible") in ("1", "True", "true", "not vat_rr"), pole.get("invisible"))
 
 
 @tagged("post_install", "-at_install", "hfb_ksef", "hfb_ksef_konfiguracja")

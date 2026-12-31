@@ -1316,6 +1316,14 @@ class XmlExportTemplate(models.Model):
 					and record.ksef_correction_type in ("1", "2", "3")
 				):
 					collection = record._prepare_ksef_correction_lines()
+				elif (
+					field_name == "invoice_line_ids"
+					and record._name == "account.move"
+					and record.ksef_rodzaj_faktury == "KOR_VAT_RR"
+					and record.ksef_corrects_move_id
+				):
+					# 2.221: korekta faktury VAT RR – wiersze „przed” (StanPrzed) i „po”
+					collection = record._ksef_rr_korekta_pozycje()
 				elif field_name == "invoice_line_ids" and record._name == "account.move":
 					# kolejność jak na fakturze (zgodna z NrWierszaFa), nie wg ID
 					collection = record.invoice_line_ids.sorted(key=lambda l: (l.sequence, l.id))

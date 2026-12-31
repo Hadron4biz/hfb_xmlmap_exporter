@@ -5,7 +5,9 @@ i z mapowania MAPOWANIE poniżej. Test porównuje szablon w templates/ z wygener
 HFB_KSEF_ZAPISZ_WZORCE=1 zapisuje szablon i wzorce XML.
 
 Mapowanie: faktura VAT RR = faktura dostawcy w dzienniku VAT RR; Podmiot1 = rolnik (dostawca),
-Podmiot2 = firma (nabywca, wystawca). Korekta KOR_VAT_RR – kolejna wersja (węzły korekty wyłączone).
+Podmiot2 = firma (nabywca, wystawca). Korekta KOR_VAT_RR (2.221): RodzajFaktury z pola, DaneFaKorygowanej,
+sumy jako różnica, wiersze „przed” (StanPrzed) i „po”; Podmiot1K/Podmiot2K, NrFaKorygowany i faktura
+korygowana spoza KSeF (NrKSeFN) – wyłączone.
 """
 import ast
 import json
@@ -35,6 +37,9 @@ WYLACZONY = "False"
 WALUTA_OBCA = "record.currency_id.name != 'PLN'"
 WALUTA_OBCA_WIERSZ = "record.move_id.currency_id.name != 'PLN'"
 ROLNIK = "record.partner_id.commercial_partner_id"
+# 2.221: korekta KOR_VAT_RR – sumy jako różnica „korekta − faktura korygowana” (bez korekty: odjemna 0)
+KOREKTA = "record.ksef_rodzaj_faktury == 'KOR_VAT_RR'"
+KORYGOWANA = "record.ksef_corrects_move_id"
 
 
 def stala(wartosc):
@@ -96,18 +101,27 @@ MAPOWANIE = {
 	"Faktura/FakturaRR/P_4A": pole("ksef_rr_p4a"),
 	"Faktura/FakturaRR/P_4B": pole("invoice_date"),
 	"Faktura/FakturaRR/P_4C": pole("name"),
-	"Faktura/FakturaRR/P_11_1": kwota("record.amount_untaxed"),
-	"Faktura/FakturaRR/P_11_1W": dict(kwota("abs(record.amount_untaxed_signed)"), **warunek(WALUTA_OBCA)),
-	"Faktura/FakturaRR/P_11_2": kwota("record.amount_tax"),
-	"Faktura/FakturaRR/P_11_2W": dict(kwota("abs(record.amount_tax_signed)"), **warunek(WALUTA_OBCA)),
-	"Faktura/FakturaRR/P_12_1": kwota("record.amount_total"),
-	"Faktura/FakturaRR/P_12_1W": dict(kwota("abs(record.amount_total_signed)"), **warunek(WALUTA_OBCA)),
+	"Faktura/FakturaRR/P_11_1": kwota("record.amount_untaxed - %s.amount_untaxed" % KORYGOWANA),
+	# kwoty w PLN: faktura dostawcy ma kwoty *_signed ujemne – zmiana znaku (bez korekty = abs)
+	"Faktura/FakturaRR/P_11_1W": dict(kwota("-(record.amount_untaxed_signed - %s.amount_untaxed_signed)" % KORYGOWANA),
+		**warunek(WALUTA_OBCA)),
+	"Faktura/FakturaRR/P_11_2": kwota("record.amount_tax - %s.amount_tax" % KORYGOWANA),
+	"Faktura/FakturaRR/P_11_2W": dict(kwota("-(record.amount_tax_signed - %s.amount_tax_signed)" % KORYGOWANA),
+		**warunek(WALUTA_OBCA)),
+	"Faktura/FakturaRR/P_12_1": kwota("record.amount_total - %s.amount_total" % KORYGOWANA),
+	"Faktura/FakturaRR/P_12_1W": dict(kwota("-(record.amount_total_signed - %s.amount_total_signed)" % KORYGOWANA),
+		**warunek(WALUTA_OBCA)),
 	"Faktura/FakturaRR/P_12_2": pole("ksef_rr_kwota_slownie"),
-	"Faktura/FakturaRR/RodzajFaktury": stala("VAT_RR"),
-	# korekta KOR_VAT_RR – kolejna wersja
-	"Faktura/FakturaRR/PrzyczynaKorekty": warunek(WYLACZONY),
-	"Faktura/FakturaRR/TypKorekty": warunek(WYLACZONY),
-	"Faktura/FakturaRR/DaneFaKorygowanej": warunek(WYLACZONY),
+	"Faktura/FakturaRR/RodzajFaktury": wyrazenie("'KOR_VAT_RR' if %s else 'VAT_RR'" % KOREKTA),
+	# korekta KOR_VAT_RR (2.221)
+	"Faktura/FakturaRR/PrzyczynaKorekty": dict(pole("ksef_przyczyna_korekty"), **warunek(KOREKTA)),
+	"Faktura/FakturaRR/TypKorekty": dict(pole("ksef_correction_type"), **warunek(KOREKTA)),
+	"Faktura/FakturaRR/DaneFaKorygowanej": warunek(KOREKTA),
+	"Faktura/FakturaRR/DaneFaKorygowanej/DataWystFaKorygowanej": wyrazenie("%s.invoice_date" % KORYGOWANA),
+	"Faktura/FakturaRR/DaneFaKorygowanej/NrFaKorygowanej": wyrazenie("%s.name" % KORYGOWANA),
+	"Faktura/FakturaRR/DaneFaKorygowanej/NrKSeF": stala("1"),
+	"Faktura/FakturaRR/DaneFaKorygowanej/NrKSeFFaKorygowanej": pole("ksef_numer_korygowanej"),
+	"Faktura/FakturaRR/DaneFaKorygowanej/NrKSeFN": warunek(WYLACZONY),
 	"Faktura/FakturaRR/NrFaKorygowany": warunek(WYLACZONY),
 	"Faktura/FakturaRR/Podmiot1K": warunek(WYLACZONY),
 	"Faktura/FakturaRR/Podmiot2K": warunek(WYLACZONY),
@@ -129,7 +143,10 @@ MAPOWANIE = {
 	"Faktura/FakturaRR/FakturaRRWiersz/P_9": pole("ksef_rr_stawka"),
 	"Faktura/FakturaRR/FakturaRRWiersz/P_10": kwota("record.price_total - record.price_subtotal"),
 	"Faktura/FakturaRR/FakturaRRWiersz/P_11": kwota("record.price_total"),
-	"Faktura/FakturaRR/FakturaRRWiersz/StanPrzed": warunek(WYLACZONY),
+	# wiersz „stan przed” – pozycja faktury korygowanej w pętli korekty (_ksef_rr_korekta_pozycje, kontekst
+	# ksef_rr_korekta_id); XML samej faktury korygowanej – bez StanPrzed
+	"Faktura/FakturaRR/FakturaRRWiersz/StanPrzed": dict(stala("1"),
+		**warunek("record.move_id.id != record.env.context.get('ksef_rr_korekta_id', record.move_id.id)")),
 	"Faktura/FakturaRR/FakturaRRWiersz/KursWaluty": dict(
 		liczba("1 / record.move_id.invoice_currency_rate if record.move_id.invoice_currency_rate else 0", 6),
 		**warunek(WALUTA_OBCA_WIERSZ)),

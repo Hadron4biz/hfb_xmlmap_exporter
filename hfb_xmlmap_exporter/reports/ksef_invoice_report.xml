@@ -1339,6 +1339,7 @@
 		<t t-set="linie" t-value="ksef.get('lines', [])"/>
 		<t t-set="daty_pozycji" t-value="any(l.get('purchase_date') for l in linie)"/>
 		<t t-set="kurs_pozycji" t-value="any(l.get('exchange_rate') for l in linie)"/>
+		<t t-set="korekta_rr" t-value="ksef.get('type') == 'KOR_VAT_RR'"/>
 		<div class="mt-4">
 			<h4>Pozycje</h4>
 			<table class="table table-bordered">
@@ -1356,6 +1357,7 @@
 						<th class="text-right">Kwota ZZP</th>
 						<th class="text-right">Wartość z ZZP</th>
 						<th class="text-right" t-if="kurs_pozycji">Kurs waluty</th>
+						<th class="text-center" t-if="korekta_rr">Stan przed</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -1373,6 +1375,7 @@
 							<td class="text-right"><t t-out="line.get('refund') or '-'"/></td>
 							<td class="text-right"><t t-out="line.get('gross') or '-'"/></td>
 							<td class="text-right" t-if="kurs_pozycji"><t t-out="line.get('exchange_rate') or '-'"/></td>
+							<td class="text-center" t-if="korekta_rr"><t t-if="line.get('is_before_correction')">Tak</t></td>
 						</tr>
 					</t>
 					<tr t-if="not linie">
@@ -1380,7 +1383,8 @@
 					</tr>
 				</tbody>
 			</table>
-			<p class="text-muted ksef-small-text">ZZP – zryczałtowany zwrot podatku</p>
+			<p class="text-muted ksef-small-text">ZZP – zryczałtowany zwrot podatku<t t-if="korekta_rr">;
+				„Stan przed” – pozycja faktury korygowanej przed korektą</t></p>
 		</div>
 	</template>
 
@@ -1389,6 +1393,9 @@
 		<t t-set="waluta" t-value="ksef.get('invoice', {}).get('currency') or 'PLN'"/>
 		<table style="width: 100%; margin-top: 14px; margin-bottom: 16px; border: 1px solid #d0d0d0;
 				border-collapse: collapse; background-color: #f3f3f3; page-break-inside: avoid;">
+			<tr t-if="ksef.get('type') == 'KOR_VAT_RR'">
+				<td colspan="2" style="padding: 6px 14px; text-align: right; font-style: italic;">Kwoty korekty – różnica względem faktury korygowanej</td>
+			</tr>
 			<tr>
 				<td style="padding: 6px 14px; text-align: right;">Wartość nabytych produktów rolnych lub wykonanych usług rolniczych:</td>
 				<td style="padding: 6px 14px; white-space: nowrap;">
@@ -1835,6 +1842,8 @@
 				<div class="page ksef-report" t-if="ksef.get('is_rr')">
 					<!-- 2.217: faktura VAT RR (FA_RR(1)) -->
 					<t t-call="hfb_xmlmap_exporter.ksef_report_header"/>
+					<!-- 2.221: korekta KOR_VAT_RR – dane faktury korygowanej -->
+					<t t-call="hfb_xmlmap_exporter.ksef_report_correction"/>
 					<t t-call="hfb_xmlmap_exporter.ksef_report_rr_parties"/>
 					<t t-call="hfb_xmlmap_exporter.ksef_report_rr_meta"/>
 					<t t-call="hfb_xmlmap_exporter.ksef_report_rr_lines"/>

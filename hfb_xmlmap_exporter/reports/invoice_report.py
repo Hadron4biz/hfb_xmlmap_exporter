@@ -60,6 +60,11 @@ class KSeFParserFA3:
 		"3": "Korekta skutkująca w dacie innej, w tym gdy dla różnych pozycji faktury korygującej daty te są różne",
 	}
 
+	# 2.221: schemat FA_RR(1) – dodatkowo typ 4
+	CORRECTION_TYPE_LABELS_RR = dict(CORRECTION_TYPE_LABELS, **{
+		"4": "Korekta skutkująca w dacie dokonania zwrotu całości lub części należności",
+	})
+
 	PAYMENT_METHODS = {
 		"1": "Gotówka",
 		"2": "Karta",
@@ -342,7 +347,24 @@ class KSeFParserFA3:
 				"refund": self._format_optional_amount(self._safe(node, "P_10")),
 				"gross": self._format_optional_amount(self._safe(node, "P_11")),
 				"exchange_rate": self._safe(node, "KursWaluty"),
+				"is_before_correction": self._safe(node, "StanPrzed") == "1",
 			})
+		# 2.221: korekta KOR_VAT_RR – dane faktury korygowanej (sekcja jak w korekcie FA(3))
+		correction = {}
+		if invoice_type == "KOR_VAT_RR":
+			type_code = self._safe(rr, "TypKorekty")
+			correction = {
+				"exists": True,
+				"reason": self._safe(rr, "PrzyczynaKorekty"),
+				"type_code": type_code,
+				"type_label": self.CORRECTION_TYPE_LABELS_RR.get(type_code, type_code or ""),
+				"corrected_invoice_number": self._safe(rr, "NrFaKorygowany"),
+				"corrected_invoices": [],
+			}
+			for node in rr.findall("fa:DaneFaKorygowanej", namespaces=self.ns):
+				item = self._parse_corrected_invoice(node)
+				if any(item.values()):
+					correction["corrected_invoices"].append(item)
 		totals = {
 			"net": self._format_optional_amount(self._safe(rr, "P_11_1")),
 			"refund": self._format_optional_amount(self._safe(rr, "P_11_2")),
@@ -385,6 +407,7 @@ class KSeFParserFA3:
 			"lines": lines,
 			"totals": totals,
 			"payment": payment,
+			"correction": correction,
 		}
 
 	# Dodatkowe helpery
